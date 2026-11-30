@@ -8,7 +8,11 @@
 <link rel="stylesheet" href="css/sistema.css">
 <style>
 /* ---------- específico desta página ---------- */
-.placar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 10px; }
+.placar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 10px; }
+/* Cards clicáveis: filtram a lista na mesma tela; o selecionado fica destacado */
+.pc[data-card] { cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.pc[data-card]:hover { border-color: var(--c); }
+.pc.sel { outline: 2px solid var(--c); outline-offset: -1px; }
 /* Cards do placar no formato dos cards do Financeiro: título em cima, valor, linha pequena */
 .pc .tx { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 .pc .tx span { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -59,6 +63,7 @@ html.tema-claro .falta { color: #b91c1c; }
 .rod-tab { display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 14px; font-size: 11.5px; color: var(--texto-suave); border-top: 1px solid var(--linha); }
 .rod-tab i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 
+@media (max-width: 1200px) { .placar { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 900px) { .placar { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .placar { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .tab-wrap { max-height: none; } .filtros .f-busca { min-width: 100%; } }
@@ -124,6 +129,7 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
 
   let dados = { mes: '', meta: 0, planejado: 0, faturado: 0, itens: [] };
   let editando = false, salvando = false, soPlano = false;
+  let filtroCard = '';   // card clicado: PLANO · FORA · FATURADO · LIBERADO ('' = todas)
   let ordem = { col: '', asc: true };
   const marcadas = {};    // id_item → true (entrar) / false (sair): só o que mudou
   let metaDigitada = null;
@@ -192,6 +198,19 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
       return r;
     }, { valor: 0, n: 0 });
   }
+  // Filtro de cada card do placar
+  function passaCard(x) {
+    if (filtroCard === 'PLANO') return noPlano(x);
+    if (filtroCard === 'FORA') return !noPlano(x);                                   // candidatas a entrar no plano
+    if (filtroCard === 'FATURADO') return noPlano(x) && Number(x.faturadoNoMes) > 0;
+    if (filtroCard === 'LIBERADO') return noPlano(x) && Number(x.valorLiberado) > 0;
+    return true;
+  }
+  // Faturado do plano = NFs do mês das OPs que estão no plano; o resto do faturado do mês é "fora do plano"
+  function faturadoPlanoTela() {
+    return dados.itens.reduce(function (s, x) { return s + (noPlano(x) ? Number(x.faturadoNoMes) || 0 : 0); }, 0);
+  }
+
   // OP com NF neste mês: fica no plano deste mês (o servidor também recusa tirar)
   function travada(x) { return x.mesPlano === dados.mes && Number(x.faturadoNoMes) > 0; }
 
@@ -204,16 +223,26 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
     const nomeMes = $('#fMes').selectedOptions[0] ? $('#fMes').selectedOptions[0].textContent : '';
     const nPlano = dados.itens.filter(noPlano).length;
     const lib = liberadoTela();
+    const fatPlano = faturadoPlanoTela();
+    const fatFora = Math.max((Number(dados.faturado) || 0) - fatPlano, 0);
+    const nFat = dados.itens.filter(function (x) { return noPlano(x) && Number(x.faturadoNoMes) > 0; }).length;
+    const pctDe = function (v) { return meta > 0 ? Math.round(v / meta * 100) : 0; };
+    const ops = function (n) { return n + ' OP' + (n === 1 ? '' : 's'); };
     const conta = moeda(dados.faturado) + ' faturado no mês + ' + moeda(aFaturarTela()) + ' a faturar do plano';
-    const card = function (cor, ic, titulo, valor, sub, dica) {
-      return '<div class="pc" style="--c:' + cor + '"' + (dica ? ' title="' + Ui.esc(dica) + '"' : '') + '><div class="tx"><span>' + titulo + '</span><b>' + valor + '</b><small>' + sub + '</small></div>' + Ui.ic(ic) + '</div>';
+    const card = function (filtro, cor, ic, titulo, valor, sub, dica) {
+      return '<button type="button" class="pc' + (filtroCard === filtro && filtro ? ' sel' : '') + '" data-card="' + filtro + '" style="--c:' + cor + '"' +
+        (dica ? ' title="' + Ui.esc(dica) + '"' : '') + '><div class="tx"><span>' + titulo + '</span><b>' + valor + '</b><small>' + sub + '</small></div>' + Ui.ic(ic) + '</button>';
     };
     $('#placar').innerHTML =
-      card('#3b82f6', 'i-graf', 'Meta', moeda(meta), Ui.esc(nomeMes)) +
-      card('#16a34a', 'i-check', 'Planejado', moeda(plan), pct + '% da meta · ' + nPlano + ' OP' + (nPlano === 1 ? '' : 's'), conta) +
-      card('#eab308', 'i-relogio', 'Liberado aguardando NF', moeda(lib.valor), lib.n ? lib.n + ' OP' + (lib.n === 1 ? '' : 's') + ' do plano, sem NF' : 'nada esperando NF',
-           'Expedido pelo gerente e ainda sem NF. Já está dentro do Planejado (não soma de novo).') +
-      card(falta > 0 ? '#dc2626' : '#16a34a', falta > 0 ? 'i-alerta' : 'i-check', falta > 0 ? 'Falta para a meta' : 'Meta coberta', moeda(falta), falta > 0 ? 'meta − planejado' : 'planejado ≥ meta');
+      card('', '#3b82f6', 'i-graf', 'Meta', moeda(meta), Ui.esc(nomeMes), 'Clique para ver todas as OPs') +
+      card('PLANO', '#16a34a', 'i-check', 'Planejado', moeda(plan), pct + '% da meta · ' + ops(nPlano), conta) +
+      card('FORA', falta > 0 ? '#dc2626' : '#16a34a', falta > 0 ? 'i-alerta' : 'i-check', 'Falta para a meta', moeda(falta),
+           falta > 0 ? 'meta − planejado' : 'meta coberta', 'Meta − Planejado: o que ainda falta entrar na produção. Clique para ver as OPs fora do plano.') +
+      card('FATURADO', '#0ea5e9', 'i-moeda', 'Faturado do plano', moeda(fatPlano),
+           fatFora > 0 ? pctDe(fatPlano) + '% da meta · + ' + moeda(fatFora) + ' fora do plano' : pctDe(fatPlano) + '% da meta · ' + ops(nFat),
+           'NFs do mês das OPs que estão no plano' + (fatFora > 0 ? ' · ' + moeda(fatFora) + ' faturado de OPs fora do plano (já está dentro do Planejado)' : '')) +
+      card('LIBERADO', '#eab308', 'i-relogio', 'Liberado aguardando NF', moeda(lib.valor), lib.n ? ops(lib.n) + ' do plano, sem NF' : 'nada esperando NF',
+           'Expedido pelo gerente e ainda sem NF. Já está dentro do Planejado (não soma de novo).');
     $('#barra i').style.width = Math.min(pct, 100) + '%';
     $('#barra').classList.toggle('ok', pct >= 100);
   }
@@ -222,6 +251,7 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
     const b = $('#busca').value.toUpperCase().trim();
     const lista = dados.itens.filter(function (x) {
       if (soPlano && !noPlano(x)) return false;
+      if (filtroCard && !passaCard(x)) return false;
       if (b && (x.op + ' ' + x.pedido + ' ' + x.cliente + ' ' + x.codigo + ' ' + x.descricao).toUpperCase().indexOf(b) === -1) return false;
       return true;
     });
@@ -285,6 +315,14 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
   });
   $('#busca').addEventListener('input', desenharLista);
   $('#chipPlano').addEventListener('click', function () { soPlano = !soPlano; desenharLista(); });
+  // Card clicado filtra a lista; clicar de novo (ou na Meta) volta para todas
+  $('#placar').addEventListener('click', function (ev) {
+    const c = ev.target.closest('[data-card]'); if (!c) return;
+    const f = c.dataset.card;
+    filtroCard = f && filtroCard !== f ? f : '';
+    if (!f) soPlano = false;
+    desenharPlacar(); desenharLista();
+  });
   $('#meta').addEventListener('input', function () { metaDigitada = $('#meta').value; desenharPlacar(); atualizarBarra(); });
   $('#meta').addEventListener('change', function () { const v = lerValor($('#meta').value); if (v !== null) $('#meta').value = fmtNum(v); });
   document.querySelector('thead').addEventListener('click', function (ev) {
@@ -346,10 +384,20 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
     } catch (e) { Ui.erro(e); }
     finally { salvando = false; $('#bt-salvar .rot').textContent = 'Salvar'; atualizarBarra(); }
   });
-  // ---------- Impressão: o que está na tela (busca / "Só o plano"), na ordem da tela ----------
-  $('#bt-imp').addEventListener('click', function () {
+  // ---------- Impressão: o que está na tela (busca / "Só o plano" / card), na ordem da tela ----------
+  // Pergunta antes: com valores (Financeiro) ou sem valores (produção: sai toda informação em R$).
+  const NOME_CARD = { PLANO: 'Planejado', FORA: 'Fora do plano', FATURADO: 'Faturado do plano', LIBERADO: 'Liberado aguardando NF' };
+  $('#bt-imp').addEventListener('click', async function () {
+    if (!visiveis().length) { Ui.toast('Nenhuma OP para imprimir.', 'aviso'); return; }
+    const modo = await Ui.janela({
+      titulo: 'Imprimir', largura: 420,
+      corpo: '<p style="margin:0">Imprimir a lista com os valores em R$ ou sem valores?</p>',
+      botoes: [{ texto: 'Voltar', valor: null }, { texto: 'Sem valores', valor: 'sem' }, { texto: 'Com valores', classe: 'pri', valor: 'com' }]
+    });
+    if (modo) imprimir(modo === 'com');
+  });
+  function imprimir(comValor) {
     const lista = visiveis();
-    if (!lista.length) { Ui.toast('Nenhuma OP para imprimir.', 'aviso'); return; }
     const e = Ui.esc;
     const meta = metaAtual(), plan = planejadoTela(), falta = Math.max(meta - plan, 0);
     const pct = meta > 0 ? Math.round(plan / meta * 100) : 0;
@@ -361,7 +409,7 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
       return '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + e(x.op || '-') + '</td><td>' + e(x.pedido || '-') + '</td><td>' + e(x.cliente || '-') + '</td>' +
         '<td>' + e(x.codigo || '-') + '</td><td>' + e(x.descricao || '-') + '</td><td>' + e(x.prazo || '-') + '</td>' +
         '<td>' + e(x.status === 'FINALIZADA' ? 'FATURADA' : (x.processo || '-')) + '</td>' +
-        '<td style="text-align:right;white-space:nowrap">' + (Number(x.valorop) > 0 ? moeda(x.valorAFaturar) : 'Sem valor') + '</td><td>' + e(plano) + '</td></tr>';
+        (comValor ? '<td style="text-align:right;white-space:nowrap">' + (Number(x.valorop) > 0 ? moeda(x.valorAFaturar) : 'Sem valor') + '</td>' : '') + '<td>' + e(plano) + '</td></tr>';
     }).join('');
     const w = window.open('', '_blank');
     if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return; }
@@ -375,14 +423,14 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
     th{font-weight:bold}
   </style></head>
   <body><h2>PLANO DO MÊS — ${e(nomeMes.toUpperCase())}</h2>
-  <div class="sub">Meta: ${moeda(meta)} &nbsp;|&nbsp; Planejado: ${moeda(plan)} (${pct}% da meta) &nbsp;|&nbsp; Falta para a meta: ${moeda(falta)}<br>
-  Emitido em: ${new Date().toLocaleString('pt-BR')} &nbsp;|&nbsp; ${lista.length} OP${lista.length === 1 ? '' : 's'}${soPlano ? ' (só o plano)' : ''} &nbsp;|&nbsp; Total a faturar: ${moeda(total)}</div>
+  <div class="sub">${comValor ? `Meta: ${moeda(meta)} &nbsp;|&nbsp; Planejado: ${moeda(plan)} (${pct}% da meta) &nbsp;|&nbsp; Falta para a meta: ${moeda(falta)}<br>` : ''}
+  Emitido em: ${new Date().toLocaleString('pt-BR')} &nbsp;|&nbsp; ${lista.length} OP${lista.length === 1 ? '' : 's'}${soPlano ? ' (só o plano)' : ''}${filtroCard ? ' (' + e(NOME_CARD[filtroCard]) + ')' : ''}${comValor ? ` &nbsp;|&nbsp; Total a faturar: ${moeda(total)}` : ''}</div>
   <table><thead><tr><th style="text-align:center">#</th><th>OP</th><th>PEDIDO</th><th>CLIENTE</th><th>CÓDIGO</th><th>DESCRIÇÃO</th><th>PRAZO</th><th>PROCESSO</th>
-  <th style="text-align:right">A FATURAR</th><th>PLANO</th></tr></thead>
+  ${comValor ? '<th style="text-align:right">A FATURAR</th>' : ''}<th>PLANO</th></tr></thead>
   <tbody>${linhas}</tbody></table>
   <script>window.onload=function(){window.print();};<\/script></body></html>`);
     w.document.close();
-  });
+  }
 
   window.addEventListener('beforeunload', function (ev) { if (nAlteracoes()) { ev.preventDefault(); ev.returnValue = ''; } });
 });
