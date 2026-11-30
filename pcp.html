@@ -672,6 +672,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
         '<div class="fg"><label>Cliente<input readonly value="' + Ui.esc(x.cliente + ' · ped. ' + semZeros(x.pedido)) + '"></label>' +
         '<label>Item<input readonly value="' + Ui.esc(x.codigo) + '"></label></div>' +
         '<div class="efeito"><b>Efeito:</b> a solicitação de embalagem enviada a Compras também é cancelada (se já foi comprada, Compras é avisado).</div>' +
+        '<div class="efeito" data-aviso-plano hidden></div>' +
         '<div class="fg"><label class="full">Motivo do cancelamento<select name="motivo"><option value="">Escolha…</option>' +
         '<option>Pedido cancelado pelo cliente</option><option>OP aberta em duplicidade</option><option>Troca de produto / revisão do pedido</option>' +
         '<option>Outro</option></select></label><label class="full" data-outro hidden>Descreva<input name="outro"></label></div>',
@@ -691,6 +692,24 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     });
     const caixa = document.querySelector('.modal-caixa');
     caixa.querySelector('[name="motivo"]').addEventListener('change', function (ev) { caixa.querySelector('[data-outro]').hidden = ev.target.value !== 'Outro'; });
+    avisarPlano(x, caixa);
+  }
+
+  // Aviso (não bloqueia): a OP está no Plano do Mês do Financeiro (mês atual ou o próximo)
+  function avisarPlano(x, caixa) {
+    const hoje = new Date();
+    const mes = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+    const meses = [mes(hoje), mes(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1))];
+    Promise.all(meses.map(function (m) { return Api.chamar('resumoPlano', { mes: m }).catch(function () { return { ids: [] }; }); }))
+      .then(function (rs) {
+        const i = rs.findIndex(function (r) { return (r.ids || []).indexOf(x.id_item) !== -1; });
+        const el = caixa && caixa.querySelector('[data-aviso-plano]');
+        if (i === -1 || !el) return;
+        const p = meses[i].split('-');
+        const nome = ['', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(p[1])] + '/' + p[0].slice(2);
+        el.innerHTML = '<b>Atenção:</b> esta OP está no Plano do Mês de ' + nome + ' (Financeiro). Se ela for refeita, peça para colocar a OP nova no plano.';
+        el.hidden = false;
+      });
   }
 
   // ---------- Editar / Nova OP no celular (uma por vez) ----------

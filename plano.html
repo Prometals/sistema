@@ -8,7 +8,13 @@
 <link rel="stylesheet" href="css/sistema.css">
 <style>
 /* ---------- específico desta página ---------- */
-.placar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 10px; }
+.placar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 10px; }
+/* Cards do placar no formato dos cards do Financeiro: título em cima, valor, linha pequena */
+.pc .tx { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.pc .tx span { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc .tx small { font-size: 11px; font-weight: 600; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+.trava { display: inline-flex; align-items: center; gap: 4px; }
+.trava svg { width: 13px; height: 13px; color: var(--texto-suave); }
 .pc { display: flex; align-items: center; gap: 12px; background: var(--painel); border: 1px solid var(--linha); border-left: 4px solid var(--c); border-radius: 12px; padding: 12px 16px; min-width: 0; }
 .pc b { font-size: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pc span { font-size: 11px; font-weight: 800; letter-spacing: .6px; color: var(--texto-suave); text-transform: uppercase; flex: 1; min-width: 0; }
@@ -53,7 +59,8 @@ html.tema-claro .falta { color: #b91c1c; }
 .rod-tab { display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 14px; font-size: 11.5px; color: var(--texto-suave); border-top: 1px solid var(--linha); }
 .rod-tab i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 
-@media (max-width: 900px) { .placar { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .placar { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .placar { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .tab-wrap { max-height: none; } .filtros .f-busca { min-width: 100%; } }
 </style>
 </head>
@@ -171,17 +178,22 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
   function metaAtual() { const v = lerValor($('#meta').value); return v === null ? dados.meta : v; }
   function metaAlterada() { return metaDigitada !== null && lerValor(metaDigitada) !== null && lerValor(metaDigitada) !== Number(dados.meta || 0); }
 
-  // Planejado na tela = o do servidor + o efeito do que foi marcado/desmarcado
-  function planejadoTela() {
-    let p = Number(dados.planejado) || 0;
-    dados.itens.forEach(function (x) {
-      if (!(x.id_item in marcadas)) return;
-      const valor = (Number(x.valorAFaturar) || 0) + (Number(x.faturadoNoMes) || 0);
-      if (marcadas[x.id_item] && x.mesPlano !== dados.mes) p += valor;
-      if (!marcadas[x.id_item] && x.mesPlano === dados.mes) p -= valor;
-    });
-    return Math.max(p, 0);
+  // Planejado na tela = faturado no mês (servidor) + a faturar das OPs marcadas no plano.
+  // O faturado do mês já conta inteiro, então marcar/desmarcar mexe só no "a faturar".
+  function aFaturarTela() {
+    return dados.itens.reduce(function (s, x) { return s + (noPlano(x) ? Number(x.valorAFaturar) || 0 : 0); }, 0);
   }
+  function planejadoTela() { return (Number(dados.faturado) || 0) + aFaturarTela(); }
+  // Liberado aguardando NF = OPs do plano já expedidas pelo gerente e ainda sem NF
+  function liberadoTela() {
+    return dados.itens.reduce(function (r, x) {
+      const v = noPlano(x) ? Number(x.valorLiberado) || 0 : 0;
+      if (v > 0) { r.valor += v; r.n++; }
+      return r;
+    }, { valor: 0, n: 0 });
+  }
+  // OP com NF neste mês: fica no plano deste mês (o servidor também recusa tirar)
+  function travada(x) { return x.mesPlano === dados.mes && Number(x.faturadoNoMes) > 0; }
 
   // ---------- Desenho ----------
   function desenhar() { desenharPlacar(); desenharLista(); atualizarBarra(); }
@@ -191,10 +203,17 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
     const pct = meta > 0 ? Math.round(plan / meta * 100) : 0;
     const nomeMes = $('#fMes').selectedOptions[0] ? $('#fMes').selectedOptions[0].textContent : '';
     const nPlano = dados.itens.filter(noPlano).length;
+    const lib = liberadoTela();
+    const conta = moeda(dados.faturado) + ' faturado no mês + ' + moeda(aFaturarTela()) + ' a faturar do plano';
+    const card = function (cor, ic, titulo, valor, sub, dica) {
+      return '<div class="pc" style="--c:' + cor + '"' + (dica ? ' title="' + Ui.esc(dica) + '"' : '') + '><div class="tx"><span>' + titulo + '</span><b>' + valor + '</b><small>' + sub + '</small></div>' + Ui.ic(ic) + '</div>';
+    };
     $('#placar').innerHTML =
-      '<div class="pc" style="--c:#3b82f6"><b>' + moeda(meta) + '</b><span>Meta · ' + Ui.esc(nomeMes) + '</span>' + Ui.ic('i-graf') + '</div>' +
-      '<div class="pc" style="--c:#16a34a"><b>' + moeda(plan) + '</b><span>Planejado<small>' + pct + '% da meta · ' + nPlano + ' OP' + (nPlano === 1 ? '' : 's') + '</small></span>' + Ui.ic('i-check') + '</div>' +
-      '<div class="pc" style="--c:' + (falta > 0 ? '#dc2626' : '#16a34a') + '"><b>' + moeda(falta) + '</b><span>' + (falta > 0 ? 'Falta para a meta' : 'Meta coberta') + '</span>' + Ui.ic(falta > 0 ? 'i-alerta' : 'i-check') + '</div>';
+      card('#3b82f6', 'i-graf', 'Meta', moeda(meta), Ui.esc(nomeMes)) +
+      card('#16a34a', 'i-check', 'Planejado', moeda(plan), pct + '% da meta · ' + nPlano + ' OP' + (nPlano === 1 ? '' : 's'), conta) +
+      card('#eab308', 'i-relogio', 'Liberado aguardando NF', moeda(lib.valor), lib.n ? lib.n + ' OP' + (lib.n === 1 ? '' : 's') + ' do plano, sem NF' : 'nada esperando NF',
+           'Expedido pelo gerente e ainda sem NF. Já está dentro do Planejado (não soma de novo).') +
+      card(falta > 0 ? '#dc2626' : '#16a34a', falta > 0 ? 'i-alerta' : 'i-check', falta > 0 ? 'Falta para a meta' : 'Meta coberta', moeda(falta), falta > 0 ? 'meta − planejado' : 'planejado ≥ meta');
     $('#barra i').style.width = Math.min(pct, 100) + '%';
     $('#barra').classList.toggle('ok', pct >= 100);
   }
@@ -225,7 +244,9 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
       const plano = np ? '<span>' + mesCurto(dados.mes) + '</span>' : (outro ? '<span class="outro" title="Está no plano de outro mês. Marcar aqui tira de lá.">em ' + mesCurto(x.mesPlano) + '</span>' : '<span class="mut">—</span>');
       const valor = Number(x.valorop) > 0 ? '<span class="vl">' + moeda(x.valorAFaturar) + '</span>' : '<span class="falta vl">Sem valor</span>';
       return '<tr data-id="' + Ui.esc(x.id_item) + '" class="' + (np ? 'no-plano ' : '') + (mudou ? 'mudou' : '') + '">' +
-        '<td><input type="checkbox" class="chk" data-plano' + (np ? ' checked' : '') + dis + '></td>' +
+        (travada(x)
+          ? '<td><span class="trava" title="Já faturada em ' + mesCurto(dados.mes) + ': não sai do plano deste mês"><input type="checkbox" class="chk" checked disabled>' + Ui.ic('i-cadeado') + '</span></td>'
+          : '<td><input type="checkbox" class="chk" data-plano' + (np ? ' checked' : '') + dis + '></td>') +
         '<td><b>' + Ui.esc(x.op || '—') + '</b></td><td>' + Ui.esc(x.pedido) + '</td><td>' + Ui.esc(x.cliente) + '</td>' +
         '<td class="mut">' + Ui.esc(x.codigo) + '</td><td class="desc" title="' + Ui.esc(x.descricao) + '">' + Ui.esc(x.descricao) + '</td>' +
         '<td>' + Ui.esc(x.prazo ? x.prazo.slice(0, 5) : '—') + '</td><td>' + Ui.esc(x.status === 'FINALIZADA' ? 'FATURADA' : x.processo) + '</td>' +
@@ -284,7 +305,7 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
   });
   $('#chk-todos').addEventListener('change', function () {
     const sim = $('#chk-todos').checked;
-    visiveis().forEach(function (x) { marcar(x, sim); });
+    visiveis().forEach(function (x) { if (!travada(x)) marcar(x, sim); });
     desenhar();
   });
   $('#bt-editar').addEventListener('click', function () {
