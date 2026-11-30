@@ -47,7 +47,10 @@ html.tema-claro .tab-wrap table.tab thead th { background: #f1f5f9; }
 .chk { width: 16px; height: 16px; accent-color: var(--destaque); cursor: pointer; }
 table.tab select.in, table.tab input.in { height: 30px; font-size: 12.5px; padding: 0 8px; border-radius: 7px; width: auto; }
 table.tab select.in { min-width: 150px; }
-table.tab td.desc { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.tab td.desc { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Cliente mais curto (nome inteiro no balão) e Qtd centralizada, cabeçalho e valores alinhados, sempre em 1 linha */
+table.tab td.cli { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
+table.tab th.qtd, table.tab td.qtd { text-align: center !important; white-space: nowrap !important; width: 1%; }
 table.tab input.in[type=date] { width: 138px; }
 td.falta { color: #f87171; }
 html.tema-claro td.falta { color: #b91c1c; }
@@ -111,7 +114,7 @@ html.tema-claro .fcr-t { color: #c2410c; }
   <div class="bloco so-desk" style="padding:0">
     <div class="tab-wrap" data-encher>
       <table class="tab">
-        <thead><tr><th><input type="checkbox" class="chk" id="chk-todos" title="Selecionar as OPs visíveis"></th><th>OP</th><th>Pedido</th><th>Cliente</th><th>Código</th><th>Descrição</th><th class="num">Qtd</th><th>Processo</th><th class="num ord-col" data-ord-col="PRAZO" title="Ordenar por prazo">Prazo<i data-seta></i></th><th class="ord-col" data-ord-col="PREV" title="Ordenar por previsão">Previsão<i data-seta></i></th></tr></thead>
+        <thead><tr><th><input type="checkbox" class="chk" id="chk-todos" title="Selecionar as OPs visíveis"></th><th>OP</th><th>Pedido</th><th>Cliente</th><th>Código</th><th>Descrição</th><th class="qtd">Qtd</th><th>Processo</th><th class="num ord-col" data-ord-col="PRAZO" title="Ordenar por prazo">Prazo<i data-seta></i></th><th class="ord-col" data-ord-col="PREV" title="Ordenar por previsão">Previsão<i data-seta></i></th></tr></thead>
         <tbody id="linhas"><tr><td colspan="10"><div class="carregando">Carregando…</div></td></tr></tbody>
       </table>
     </div>
@@ -164,6 +167,7 @@ Sessao.iniciarPagina('gerencial').then(function (ctx) {
   const edicoes = {};            // id_item → { processo?, previsao? (aaaa-mm-dd) } — só o que mudou
   const selecionadas = new Set();  // id_item
   let planoIds = new Set();        // OPs do Plano do Mês (mês atual)
+  let planoMes = '';               // 'aaaa-mm' do plano que o card está contando
   const prioridadeGravada = {};    // setor → ids da última prioridade gravada por esta tela (não regrava igual)
 
   if (!ctx.podeEditar) document.querySelectorAll('[data-editar]').forEach(function (b) { b.hidden = true; });
@@ -200,6 +204,7 @@ Sessao.iniciarPagina('gerencial').then(function (ctx) {
     try {
       const r = await Api.chamar('resumoPlano', {});
       planoIds = new Set(r.ids || []);
+      planoMes = r.mes || '';
     } catch (e) { /* sem o plano, o card fica zerado */ }
     desenhar();
   }
@@ -287,9 +292,14 @@ Sessao.iniciarPagina('gerencial').then(function (ctx) {
       { m: 'FORA_CRONO', c: Cronograma.COR.FORA_CRONO, ic: 'i-cal', n: conta('FORA_CRONO'), d: 'departamento atrasado', mob: 'Fora crono.' },
       { m: 'ENGENHARIA', c: '#a855f7', ic: 'i-clip', n: base.filter(function (x) { return x.ehEng; }).length, d: 'itens sem OP', mob: 'Engenharia' }
     ];
+    // Card do plano mostra o mês que está contando (ex.: "Plano do mês · nov/26")
+    const p = planoMes.split('-');
+    const mesCurto = p.length === 2 ? ['', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(p[1])] + '/' + p[0].slice(2) : '';
+    const rotulo = function (m) { return m === 'PLANO' && mesCurto ? ROTULO[m] + ' · ' + mesCurto : ROTULO[m]; };
+    if (mesCurto) k[1].mob = 'Plano ' + mesCurto;
     $('#cards').innerHTML = k.map(function (x) {
       return '<button class="cf' + (modo === x.m ? ' sel' : '') + (x.pisca ? ' alerta piscando' : '') + '" data-modo="' + x.m + '" style="--c:' + x.c + '" title="' + Ui.esc(x.n + ' · ' + x.d) + '">' +
-        '<b>' + x.n + '</b><span>' + ROTULO[x.m] + '</span>' + Ui.ic(x.ic) + '</button>';
+        '<b>' + x.n + '</b><span>' + rotulo(x.m) + '</span>' + Ui.ic(x.ic) + '</button>';
     }).join('');
     $('#cards-mob').innerHTML = k.map(function (x) {
       return '<button class="km' + (modo === x.m ? ' sel' : '') + (x.pisca ? ' piscando' : '') + '" data-modo="' + x.m + '" style="--c:' + x.c + '"><b>' + x.n + '</b> ' + x.mob + '</button>';
@@ -345,9 +355,9 @@ Sessao.iniciarPagina('gerencial').then(function (ctx) {
       const prev = prevAtualISO(x);
       return '<tr data-id="' + Ui.esc(x.id_item) + '" class="' + (ed.processo !== undefined || ed.previsao !== undefined ? 'alterada ' : '') + (selecionadas.has(x.id_item) ? 'sel' : '') + '">' +
         '<td><input type="checkbox" class="chk" data-sel' + (selecionadas.has(x.id_item) ? ' checked' : '') + '><span class="ord" data-ord></span></td>' +
-        '<td><b>' + Ui.esc(x.op || '—') + '</b></td><td>' + Ui.esc(x.pedido || '—') + '</td><td>' + Ui.esc(x.cliente || '—') + '</td>' +
+        '<td><b>' + Ui.esc(x.op || '—') + '</b></td><td>' + Ui.esc(x.pedido || '—') + '</td><td class="cli" title="' + Ui.esc(x.cliente || '') + '">' + Ui.esc(x.cliente || '—') + '</td>' +
         '<td class="mut">' + Ui.esc(x.codigo || '—') + '</td><td class="desc" title="' + Ui.esc(x.descricao) + '">' + Ui.esc(x.descricao || '—') + '</td>' +
-        '<td class="num"><span style="white-space:nowrap">' + qtdTela(x) + '</span></td>' +
+        '<td class="qtd">' + qtdTela(x) + '</td>' +
         (dis ? '<td>' + Ui.esc(procAtual(x) || '—') + '</td>'
              : '<td><select class="in' + ('processo' in ed ? ' mudou' : '') + '" data-campo="processo">' + opcoesProcesso(procAtual(x)) + '</select></td>') +
         '<td class="num' + corPrazo(x) + '" title="' + Ui.esc(x.st.label) + '">' + Ui.esc(x.prazo ? x.prazo.slice(0, 5) : '—') + '</td>' +
