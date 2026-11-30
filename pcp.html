@@ -469,7 +469,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     const el = ev.target;
     if (!el.dataset.c) return;
     let v = el.value;
-    if (el.dataset.c === 'op' || el.dataset.c === 'pedido') { v = v.replace(/^0+(?=\d)/, ''); if (v !== el.value) el.value = v; }
+    if (el.dataset.c === 'op') { v = v.replace(/^0+(?=\d)/, ''); if (v !== el.value) el.value = v; }
+    if (el.dataset.c === 'pedido') { v = limparPedido(v); if (v !== el.value) el.value = v; }
     if (el.dataset.c === 'pesomoldes') { v = v.replace(/[^0-9,.]/g, ''); if (v !== el.value) el.value = v; }
     if (el.dataset.c === 'qtdmoldes' && numBR(v) < 0) { v = '0'; el.value = v; }
     if (el.dataset.nova) {
@@ -693,6 +694,19 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
   }
 
   // ---------- Editar / Nova OP no celular (uma por vez) ----------
+  // Pedido: só número inteiro, ou "-" quando não tem pedido (estoque). Letras, ponto,
+  // vírgula, barra etc. são apagados enquanto digita (o servidor também recusa).
+  function limparPedido(v) {
+    const d = String(v || '').replace(/\D/g, '');
+    return d ? d.replace(/^0+(?=\d)/, '') : (String(v || '').indexOf('-') !== -1 ? '-' : '');
+  }
+  document.addEventListener('input', function (ev) {
+    const el = ev.target;
+    if (!el.matches || !el.matches('.modal-caixa input[name="pedido"]') || el.readOnly) return;
+    const v = limparPedido(el.value);
+    if (v !== el.value) el.value = v;
+  });
+
   function editarMob(x) {
     const novo = !x;
     const v = function (c) { return novo ? '' : original(x, c); };

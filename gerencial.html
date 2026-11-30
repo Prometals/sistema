@@ -347,7 +347,7 @@ Sessao.iniciarPagina('gerencial').then(function (ctx) {
         '<td><input type="checkbox" class="chk" data-sel' + (selecionadas.has(x.id_item) ? ' checked' : '') + '><span class="ord" data-ord></span></td>' +
         '<td><b>' + Ui.esc(x.op || '—') + '</b></td><td>' + Ui.esc(x.pedido || '—') + '</td><td>' + Ui.esc(x.cliente || '—') + '</td>' +
         '<td class="mut">' + Ui.esc(x.codigo || '—') + '</td><td class="desc" title="' + Ui.esc(x.descricao) + '">' + Ui.esc(x.descricao || '—') + '</td>' +
-        '<td class="num">' + qtdTela(x) + '</td>' +
+        '<td class="num"><span style="white-space:nowrap">' + qtdTela(x) + '</span></td>' +
         (dis ? '<td>' + Ui.esc(procAtual(x) || '—') + '</td>'
              : '<td><select class="in' + ('processo' in ed ? ' mudou' : '') + '" data-campo="processo">' + opcoesProcesso(procAtual(x)) + '</select></td>') +
         '<td class="num' + corPrazo(x) + '" title="' + Ui.esc(x.st.label) + '">' + Ui.esc(x.prazo ? x.prazo.slice(0, 5) : '—') + '</td>' +

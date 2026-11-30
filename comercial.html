@@ -223,8 +223,8 @@ Sessao.iniciarPagina('comercial').then(function (ctx) {
         const foco = document.activeElement;
         if (!ocupado && !salvando && !Object.keys(valores).length && !document.querySelector('.modal-fundo') && !(foco && foco.matches && foco.matches('[data-valor]'))) carregar(true);
       } });
-      // OP sem pedido é estoque: não gera receita, não aparece no Financeiro
-      base = r.itens.filter(function (x) { return !!(x.pedido && x.pedido !== '-'); });
+      // OP sem pedido válido (só número inteiro) é estoque ou erro de digitação: não aparece no Financeiro
+      base = r.itens.filter(function (x) { return pedidoValido(x.pedido); });
       const ids = new Set(base.map(function (x) { return x.id_item; }));
       selecionadas.forEach(function (id) { if (!ids.has(id)) selecionadas.delete(id); });
       montarMeses();
@@ -253,7 +253,9 @@ Sessao.iniciarPagina('comercial').then(function (ctx) {
   function valorDe(x) { return temPedido(x) ? valorNum(x.valorop) : 0; }
   function faltaValor(x) { return temPedido(x) && !temValor(x); }
   const temOP = function (x) { return !!(x.op && x.op !== '-'); };
-  const temPedido = function (x) { return !!(x.pedido && x.pedido !== '-'); };
+  // Pedido válido = só número inteiro (mesma regra do servidor). "Retrabalho", "Protótipo", "12.5"… não valem.
+  function pedidoValido(p) { return /^\d+$/.test(String(p == null ? '' : p).trim()); }
+  const temPedido = function (x) { return pedidoValido(x.pedido); };
   const ehEng = function (x) { return !temOP(x) && temPedido(x); };
   const ehCarteira = function (x) { return temOP(x) && temPedido(x); };
   // Parcial: pronto p/ faturar = peças expedidas e ainda não faturadas (qtdpronta)
