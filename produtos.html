@@ -43,7 +43,8 @@ html.tema-claro .bom.sem { color: #92400e; }
 .bx-cab h3 { margin: 0; font-size: 14px; }
 .bx-cab .s { font-size: 12px; color: var(--texto-suave); }
 .bx-cab .dir { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-.frm { padding: 14px 16px; display: grid; grid-template-columns: 170px 1fr 120px 130px; gap: 12px; }
+.frm { padding: 14px 16px; display: grid; grid-template-columns: 170px 1fr 120px 130px 150px; gap: 12px; }
+.fc select.mud { border-color: var(--destaque); }
 .fc { display: grid; gap: 5px; font-size: 11px; font-weight: 800; color: var(--texto-suave); letter-spacing: .4px; align-content: start; }
 .fc input, .fc select { height: 38px; font-size: 13.5px; padding: 0 10px; }
 .fc input:disabled { opacity: .7; }
@@ -320,8 +321,8 @@ Sessao.iniciarPagina('produtos').then(function (ctx) {
     const orig = p ? {
       cod: String(p.COD_ITEM), descricao: String(p.DESCRICAO || ''), liga: String(p.LIGA_PADRAO || ''),
       moldes: p.MOLDES_POR_PECA === '' || p.MOLDES_POR_PECA === null ? '' : String(p.MOLDES_POR_PECA),
-      obs: String(p.OBS || ''), ativo: p.ATIVO === 'SIM' ? 'SIM' : 'NAO'
-    } : { cod: '', descricao: '', liga: '', moldes: '', obs: '', ativo: 'SIM' };
+      obs: String(p.OBS || ''), ativo: p.ATIVO === 'SIM' ? 'SIM' : 'NAO', lado: String(p.LADO || '') || 'AUTO'
+    } : { cod: '', descricao: '', liga: '', moldes: '', obs: '', ativo: 'SIM', lado: 'AUTO' };
     const bom = estrutura.map(function (e) {
       return { cod: String(e.COD_INSUMO), descricao: e.DESCRICAO, categoria: e.CATEGORIA, unidade: e.UNIDADE, politica: e.POLITICA,
         insumoAtivo: e.INSUMO_ATIVO === 'SIM', qtd: String(e.QTD), base: e.BASE_CALCULO, qtdOrig: String(e.QTD), baseOrig: e.BASE_CALCULO,
@@ -356,6 +357,9 @@ Sessao.iniciarPagina('produtos').then(function (ctx) {
           '<label class="fc">LIGA PADRÃO<input data-campo="liga" list="ligas" autocomplete="off" value="' + Ui.esc(c.liga) + '"' + trava + ' placeholder="—"></label>' +
           '<datalist id="ligas">' + ligas.map(function (l) { return '<option value="' + Ui.esc(l) + '">'; }).join('') + '</datalist>' +
           '<label class="fc">MOLDES POR PEÇA<input data-campo="moldes" inputmode="decimal" value="' + Ui.esc(c.moldes) + '"' + trava + ' placeholder="vazio"><small>usado para calcular os moldes da OP</small></label>' +
+          '<label class="fc" title="Lado que a etiqueta do PCP oferece. Automático: liga SFK = LD + LE (exceto a lista do PCP); as outras ligas = N/A.">LADO NA ETIQUETA<select data-campo="lado"' + trava + '>' +
+            [['AUTO', 'Automático'], ['NA', 'N/A'], ['PAR', 'LD + LE']].map(function (o) { return '<option value="' + o[0] + '"' + (c.lado === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+          '</select><small>pela liga, se automático</small></label>' +
           '<label class="fc largo">OBSERVAÇÃO<input data-campo="obs" value="' + Ui.esc(c.obs) + '"' + trava + ' placeholder="Opcional"></label>' +
         '</div>' +
       '</div>' +
@@ -454,7 +458,7 @@ Sessao.iniciarPagina('produtos').then(function (ctx) {
   function camposMudados() {
     if (!atual) return [];
     const c = atual.campos, o = atual.orig;
-    return ['descricao', 'liga', 'moldes', 'obs', 'ativo'].filter(function (k) { return norm(k, c[k]) !== norm(k, o[k]); });
+    return ['descricao', 'liga', 'moldes', 'lado', 'obs', 'ativo'].filter(function (k) { return norm(k, c[k]) !== norm(k, o[k]); });
   }
   function norm(k, v) {
     v = String(v === null || v === undefined ? '' : v).trim();
@@ -641,11 +645,12 @@ Sessao.iniciarPagina('produtos').then(function (ctx) {
     if (bomMudou && inat) return Ui.toast('O insumo ' + inat.cod + ' está inativo: remova-o da estrutura (×) antes de salvar.', 'erro');
 
     const dadosProd = { cod_item: a.novo ? cod : a.orig.cod };
-    const mud = a.novo ? ['descricao', 'liga', 'moldes', 'obs'] : camposMudados();
+    const mud = a.novo ? ['descricao', 'liga', 'moldes', 'obs'].concat(c.lado !== 'AUTO' ? ['lado'] : []) : camposMudados();
     mud.forEach(function (k) {
       if (k === 'descricao') dadosProd.descricao = c.descricao.trim();
       if (k === 'liga') dadosProd.liga_padrao = c.liga.trim().toUpperCase();
       if (k === 'moldes') dadosProd.moldes_por_peca = c.moldes.trim();
+      if (k === 'lado') dadosProd.lado = c.lado;
       if (k === 'obs') dadosProd.obs = c.obs.trim();
       if (k === 'ativo') dadosProd.ativo = c.ativo;
     });

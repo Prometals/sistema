@@ -803,7 +803,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
   }
 
   // ---------- Etiquetas 100 × 50 mm (layout IDÊNTICO ao painel antigo) ----------
-  // Regra do LADO (automática, sem cadastro):
+  // Regra do LADO: vale primeiro o cadastro do produto (Produtos e Estrutura ›
+  // Lado na etiqueta: N/A ou LD + LE). Se estiver "Automático":
   //   liga SFK → peça com lado (LD + LE), exceto os códigos de SEM_LADO_CODIGOS;
   //   CRK e todas as outras ligas (terceiros) → N/A.
   // Para acrescentar um código sem lado, basta pôr na lista abaixo.
@@ -814,6 +815,11 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     '199900082-E1', '199900099-D1', '199900107-E3', '199900108-E2', '199900109-D2', '199900120-D3'   // Agropalma
   ];
   function itemTemLado(x) {
+    // 1º o cadastro do produto (Produtos e Estrutura › Lado na etiqueta); "Automático" segue a regra abaixo
+    const cad = produtos[normCod(x.codigo)];
+    const lado = cad ? String(cad.LADO || '').toUpperCase() : '';
+    if (lado === 'NA') return false;
+    if (lado === 'PAR') return true;
     const liga = String(x.liga || '').trim().toUpperCase();
     if (!LIGAS_COM_LADO.some(function (l) { return liga.indexOf(l) === 0; })) return false;
     return SEM_LADO_CODIGOS.map(normCod).indexOf(normCod(x.codigo)) === -1;
