@@ -58,6 +58,8 @@ html.tema-claro .resumo-op { background: #f8fafc; }
 .resumo-op span { color: var(--texto-suave); }
 .est-campo { display: grid; gap: 6px; font-size: 12px; font-weight: 700; color: var(--texto-suave); margin-bottom: 12px; }
 .est-campo small { font-weight: 600; }
+.add-op select { width: 100%; height: 38px; }
+.add-tot b.acima { color: #ef4444; }
 .est-passo { display: inline-flex; align-items: center; border: 1px solid var(--destaque); border-radius: 8px; overflow: hidden; height: 38px; width: 150px; }
 .est-passo button { width: 40px; height: 100%; border: 0; background: var(--painel-2); font-size: 16px; font-weight: 700; cursor: pointer; }
 .est-passo input { flex: 1; min-width: 0; height: 100%; border: 0; border-radius: 0; text-align: center; padding: 0; font-weight: 800; color: var(--destaque); }
@@ -269,6 +271,8 @@ Sessao.iniciarPagina('historico').then(function (ctx) {
   function botoesCorrida(c, curto) {
     if (c.status === 'CANCELADA') return '<span class="tag-c"' + (curto ? ' style="grid-column:1/-1;text-align:center"' : '') + '>CANCELADA · moldes devolvidos</span>';
     return '<button class="btn2" data-reimprimir="' + e(c.id_corrida) + '">' + Ui.ic('i-imp') + (curto ? 'Reimprimir' : 'Reimprimir romaneio') + '</button>' +
+      // Adicionar OP: só em corrida ATIVA (para fundir)
+      (ctx.podeEditar && (c.fase || 'ATIVA') === 'ATIVA' ? '<button class="btn2" data-adicionar="' + e(c.id_corrida) + '">' + Ui.ic('i-mais') + (curto ? 'Adicionar' : 'Adicionar OP') + '</button>' : '') +
       (ctx.podeEditar ? '<button class="btn2 perigo" data-cancelar="' + e(c.id_corrida) + '">' + Ui.ic('i-x') + (curto ? 'Cancelar' : 'Cancelar corrida') + '</button>' : '');
   }
 
@@ -340,6 +344,8 @@ Sessao.iniciarPagina('historico').then(function (ctx) {
     if (m) { mesOffset += Number(m.dataset.mes); desenhar(); return; }
     const ri = ev.target.closest('[data-reimprimir]');
     if (ri) { reimprimir(ri.dataset.reimprimir); return; }
+    const ad = ev.target.closest('[data-adicionar]');
+    if (ad) { adicionar(ad.dataset.adicionar); return; }
     const ca = ev.target.closest('[data-cancelar]');
     if (ca) { cancelar(ca.dataset.cancelar); return; }
     const es = ev.target.closest('[data-estornar]');
@@ -387,10 +393,90 @@ Sessao.iniciarPagina('historico').then(function (ctx) {
     return t ? 'Outro: ' + t : '';
   }
 
+  // ---------- Adicionar OP a uma corrida ATIVA (mesmas regras do Plano de Fusão) ----------
+  // Lista: OPs ativas, da mesma liga, com saldo de moldes e que ainda não estão na corrida.
+  // Peso = moldes × peso por molde (peso disponível ÷ moldes disponíveis). Alerta acima de 700 kg.
+  async function adicionar(idCorrida) {
+    const c = acharCorrida(idCorrida);
+    if (!c) return;
+    let base;
+    try {
+      const r = await Api.chamar('listarCarteira', { visao: 'PRODUCAO' });
+      const naCorrida = {};
+      c.itens.forEach(function (it) { if (it.moldes_liquido > 0) naCorrida[it.id_item] = true; });
+      base = (r.itens || []).filter(function (x) {
+        return x.op && ['ABERTA', 'EM_PRODUCAO'].indexOf(x.status) !== -1 && String(x.liga || '').toUpperCase() === String(c.liga || '').toUpperCase() &&
+          Number(x.qtdmoldes || 0) > 0 && Number(x.pesomoldes || 0) > 0 && !naCorrida[x.id_item];
+      }).sort(function (a, b) { return (Number(a.op) || 0) - (Number(b.op) || 0); });
+    } catch (err) { Ui.erro(err); return; }
+    if (!base.length) { Ui.toast('Nenhuma OP da liga ' + c.liga + ' com moldes disponíveis para adicionar.', 'aviso'); return; }
+    const porMolde = function (x) { return Number(x.pesomoldes || 0) / Number(x.qtdmoldes || 1); };
+    const idReq = Api.idReq();
+    const atual = c.peso_liquido;
+    let feito = null;
+    const janela = Ui.janela({
+      titulo: 'Adicionar OP à corrida ' + c.id_corrida,
+      subtitulo: 'A OP entra no fim do romaneio e os moldes saem do saldo dela.',
+      largura: 500,
+      corpo: '<div class="resumo-op"><span>Corrida</span><b>' + e(c.id_corrida) + ' · ' + e(c.liga) + '</b>' +
+        '<span>Peso atual</span><b>' + kg(atual) + ' kg · ' + pl(c.moldes_liquido, 'molde', 'moldes') + '</b></div>' +
+        '<label class="est-campo add-op">OP<select name="op">' + base.map(function (x) {
+          return '<option value="' + e(x.id_item) + '">OP ' + e(x.op) + ' · ' + e(x.cliente || '-') + ' · saldo ' + Number(x.qtdmoldes) + '</option>';
+        }).join('') + '</select></label>' +
+        '<label class="est-campo">Quantos moldes? <small data-saldo></small>' +
+        '<span class="est-passo"><button type="button" data-d="-1">−</button><input name="qtd" inputmode="numeric" value="1"><button type="button" data-d="1">+</button></span></label>' +
+        '<div class="resumo-op add-tot"><span>Peso da OP</span><b data-p-op>—</b><span>Novo total</span><b data-p-tot>—</b></div>' +
+        '<div class="msg-erro"></div>',
+      botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Adicionar OP', classe: 'pri', valor: 'ok' }],
+      antesDeFechar: async function (v, cx) {
+        if (v !== 'ok') return true;
+        const msg = cx.querySelector('.msg-erro');
+        const x = base.find(function (b) { return b.id_item === cx.querySelector('[name="op"]').value; });
+        const q = parseInt(cx.querySelector('[name="qtd"]').value, 10);
+        if (!x) { Ui.msgErro(msg, 'Escolha a OP.'); return false; }
+        if (!q || q <= 0) { Ui.msgErro(msg, 'Quantidade inválida.'); return false; }
+        if (q > Number(x.qtdmoldes)) { Ui.msgErro(msg, 'A OP ' + x.op + ' só tem ' + Number(x.qtdmoldes) + ' moldes disponíveis.'); return false; }
+        const peso = Math.round(q * porMolde(x) * 100) / 100;
+        try {
+          feito = await Api.chamar('adicionarItemCorrida', { idReq: idReq, id_corrida: c.id_corrida, id_item: x.id_item, moldes: q, peso: peso });
+        } catch (err) { Ui.msgErro(msg, err.message || 'Erro ao adicionar.'); return false; }
+        Ui.toast(pl(q, 'molde', 'moldes') + ' da OP ' + x.op + ' na corrida ' + c.id_corrida + '.', 'ok', 'OP adicionada');
+        return true;
+      }
+    });
+    // Liga a janela: saldo, peso da OP e novo total (com o alerta de 700 kg)
+    const cx = document.querySelector('.modal-fundo .modal-caixa');
+    const sel = cx.querySelector('[name="op"]'), inp = cx.querySelector('[name="qtd"]');
+    const atualizar = function () {
+      const x = base.find(function (b) { return b.id_item === sel.value; });
+      const saldo = Number(x.qtdmoldes);
+      let q = parseInt(inp.value, 10) || 0;
+      if (q > saldo) { q = saldo; inp.value = saldo; }
+      const p = q * porMolde(x), tot = atual + p;
+      cx.querySelector('[data-saldo]').textContent = '(saldo da OP: ' + saldo + ')';
+      cx.querySelector('[data-p-op]').textContent = kg(p) + ' kg';
+      const bt = cx.querySelector('[data-p-tot]');
+      bt.textContent = kg(tot) + ' kg' + (tot > LIMITE_FORNO ? ' · acima de ' + LIMITE_FORNO + ' kg' : '');
+      bt.classList.toggle('acima', tot > LIMITE_FORNO);
+    };
+    sel.addEventListener('change', function () { inp.value = 1; atualizar(); });
+    inp.addEventListener('input', atualizar);
+    cx.querySelectorAll('[data-d]').forEach(function (b) {
+      b.addEventListener('click', function () { inp.value = Math.max(1, (parseInt(inp.value, 10) || 0) + Number(b.dataset.d)); atualizar(); });
+    });
+    atualizar();
+    await janela;
+    // (janela fechou) → se adicionou, recarrega e oferece reimprimir
+    if (!feito) return;
+    await carregar();
+    if (await Ui.confirmar({ titulo: 'Romaneio atualizado', texto: 'Imprimir o romaneio ' + c.id_corrida + ' com a OP nova?', ok: 'Imprimir romaneio', cancelar: 'Depois' })) reimprimir(c.id_corrida);
+  }
+
   // ---------- Estorno de uma OP (quantidade + motivo) ----------
   function estornar(idCorrida, idItem) {
     const c = acharCorrida(idCorrida);
-    const it = c && c.itens.find(function (x) { return x.id_item === idItem; });
+    const it = c && (c.itens.find(function (x) { return x.id_item === idItem && x.moldes_liquido > 0; }) ||
+                     c.itens.find(function (x) { return x.id_item === idItem; }));
     if (!it || it.moldes_liquido <= 0) return;
     const max = it.moldes_liquido;
     const idReq = Api.idReq();
