@@ -84,6 +84,15 @@ main.conteudo table.tv-t td.sem { text-align: center; color: var(--texto-suave);
 .bt { height: 30px; background: color-mix(in srgb, var(--painel-2) 70%, transparent); border-radius: 0 5px 5px 0; display: flex; }
 .bt i { display: block; height: 100%; min-width: 0; }
 .leg { display: flex; gap: 28px; font-size: 16px; color: var(--texto-suave); flex-wrap: wrap; }
+/* Moldes: colunas dia a dia (feitos × refugados) */
+.dias { flex: 1; display: grid; gap: 20px; align-items: end; padding: 6px 10px 0; min-height: 0; }
+.dia { display: flex; flex-direction: column; align-items: center; gap: 8px; height: 100%; justify-content: flex-end; min-height: 0; }
+.dia .col { width: 100%; flex: 1; display: flex; gap: 6px; align-items: flex-end; min-height: 0; }
+.dia .col i { flex: 1; border-radius: 6px 6px 0 0; display: flex; justify-content: center; align-items: flex-start; font-style: normal; font-weight: 800; font-size: 18px; padding-top: 6px; color: #0f1720; min-height: 4px; }
+.dia span { font-size: 18px; font-weight: 700; color: var(--texto-suave); }
+.dia.hoje span { color: var(--c-destaque); }
+.dia .pct { font-size: 17px; font-weight: 800; color: var(--c-amar); }
+.bx h4.com-leg { display: flex; justify-content: space-between; align-items: center; }
 .leg i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
 .stack { display: flex; height: 84px; border-radius: 8px; overflow: hidden; gap: 3px; background: var(--painel-2); }
 .stack i { display: grid; place-items: center; color: #fff; font-style: normal; font-weight: 900; font-size: 30px; min-width: 0; overflow: hidden; }
@@ -190,17 +199,26 @@ tr.feita td:nth-child(2), tr.feita td:nth-child(3), tr.feita td:nth-child(4) { t
       </div>
     </section>
 
-    <!-- TELA 3 — REFUGO (o produzido entra quando o Registro de Produção estiver em uso) -->
+    <!-- TELA 3 — REFUGO DE PEÇAS (refugo × retrabalho) -->
     <section class="ws t-prod" data-tela="2">
-      <div class="k" style="grid-template-columns:repeat(4,1fr)" id="kProd"></div>
+      <div class="k" style="grid-template-columns:repeat(4,1fr)" id="kPeca"></div>
       <div class="g2" style="grid-template-columns:1fr 1fr">
-        <div class="bx"><h4 id="prodTit">REFUGO POR PROCESSO NA SEMANA · PEÇAS</h4><div class="barras" id="bProd"></div></div>
-        <div class="bx"><h4>PRINCIPAIS MOTIVOS DA SEMANA · PEÇAS</h4><div class="barras" id="bMot"></div></div>
+        <div class="bx"><h4 class="com-leg">POR PROCESSO NA SEMANA <span class="leg"><span><i style="background:var(--c-verm)"></i>Refugo</span><span><i style="background:var(--c-amar)"></i>Retrabalho</span></span></h4><div class="barras" id="bProc"></div></div>
+        <div class="bx"><h4 class="com-leg">PRINCIPAIS MOTIVOS NA SEMANA <span class="leg"><span><i style="background:var(--c-verm)"></i>Refugo</span><span><i style="background:var(--c-amar)"></i>Retrabalho</span></span></h4><div class="barras" id="bMot"></div></div>
       </div>
     </section>
 
-    <!-- TELA 4 — PRAZO -->
-    <section class="ws t-prazo" data-tela="3">
+    <!-- TELA 4 — MOLDES (produção × refugo de molde) -->
+    <section class="ws t-prod" data-tela="3">
+      <div class="k" style="grid-template-columns:repeat(4,1fr)" id="kMolde"></div>
+      <div class="g2" style="grid-template-columns:1.25fr 1fr">
+        <div class="bx"><h4 class="com-leg">DIA A DIA <span class="leg"><span><i style="background:var(--c-azul)"></i>Feitos</span><span><i style="background:var(--c-verm)"></i>Refugados</span></span></h4><div class="dias" id="dDias"></div></div>
+        <div class="bx"><h4>MOTIVOS DO REFUGO DE MOLDE</h4><div class="barras" id="bMotMolde"></div></div>
+      </div>
+    </section>
+
+    <!-- TELA 5 — PRAZO -->
+    <section class="ws t-prazo" data-tela="4">
       <div class="k" style="grid-template-columns:repeat(3,1fr)" id="kPrazo"></div>
       <div class="g2" style="grid-template-columns:1.45fr 1fr">
         <div class="bx tab">
@@ -215,7 +233,7 @@ tr.feita td:nth-child(2), tr.feita td:nth-child(3), tr.feita td:nth-child(4) { t
     </section>
 
     <!-- TELA 5 — GARGALOS -->
-    <section class="ws" data-tela="4" style="grid-template-columns:1fr 1fr">
+    <section class="ws" data-tela="5" style="grid-template-columns:1fr 1fr">
       <div class="bx"><h4>OPs EM CADA PROCESSO</h4><div class="barras" id="bGarg"></div></div>
       <div class="bx tab">
         <h4>OPs PARADAS · SEM MOVIMENTO HÁ 4 DIAS OU MAIS</h4>
@@ -241,7 +259,7 @@ tr.feita td:nth-child(2), tr.feita td:nth-child(3), tr.feita td:nth-child(4) { t
 Sessao.iniciarPagina('bi').then(function (ctx) {
   const $ = function (id) { return document.getElementById(id); };
   const e = Ui.esc;
-  const NOMES = ['PRIORIDADES POR SETOR', 'PLANO DO MÊS', 'REFUGO', 'PRAZO', 'GARGALOS'];
+  const NOMES = ['PRIORIDADES POR SETOR', 'PLANO DO MÊS', 'REFUGO DE PEÇAS', 'MOLDES', 'PRAZO', 'GARGALOS'];
   const N = NOMES.length;
   const MESES = ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
   const SAIU = ['EXPEDICAO', 'AGUARDANDO_FATURAMENTO', 'FINALIZADA'];
@@ -324,8 +342,9 @@ Sessao.iniciarPagina('bi').then(function (ctx) {
     if (!dados) return true;
     if (i === 0) return dados.prioridade.length > 0;   // setores com prioridade
     if (i === 1) return dados.plano.length > 0;
-    if (i === 2) { const s = dados.prod.semana; return s.refugo + s.moldes + s.refugoMolde + (s.retrabalho || 0) > 0; }
-    if (i === 4) return dados.processos.length > 0;
+    if (i === 2) { const s = dados.prod.semana; return s.refugo + (s.retrabalho || 0) > 0; }
+    if (i === 3) { const s = dados.prod.semana; return s.moldes + s.refugoMolde > 0; }
+    if (i === 5) return dados.processos.length > 0;
     return true;
   }
   function proxima() {
@@ -450,7 +469,7 @@ Sessao.iniciarPagina('bi').then(function (ctx) {
     $('hAtr').textContent = d.vencidas.length;
     $('hFcr').textContent = d.foraCrono.length;
     $('hRef').textContent = num(d.prod.semana.refugo);   // peças, desde segunda (apontamento é no fim do dia)
-    telaPrioridade(d); telaPlano(d, saiu); telaProducao(d); telaPrazo(d); telaGargalos(d);
+    telaPrioridade(d); telaPlano(d, saiu); telaPecas(d); telaMoldes(d); telaPrazo(d); telaGargalos(d);
   }
 
   // Etiqueta de situação (prioridade)
@@ -561,25 +580,64 @@ Sessao.iniciarPagina('bi').then(function (ctx) {
     }).join('') || semLinhas(4, 'Todas as OPs do plano já saíram.');
   }
 
-  // TELA 3 — refugo (o produzido e o índice voltam quando o Registro de Produção estiver em uso)
-  function telaProducao(d) {
-    const p = d.prod, h = p.hoje, s = p.semana;
-    // Apontamentos são feitos no fim do dia: os cards mostram a SEMANA (desde segunda)
-    const desde = 'desde segunda, ' + e(curtoData(p.semanaDesde));
-    $('kProd').innerHTML =
-      '<div class="kc" style="--c:var(--c-verm)"><div class="l">PEÇAS REFUGADAS NA SEMANA</div><b style="color:var(--c-verm)">' + num(s.refugo) + '</b><div class="f">' + desde + '</div></div>' +
-      '<div class="kc" style="--c:var(--c-azul)"><div class="l">MOLDES FEITOS NA SEMANA</div><b>' + num(s.moldes) + '</b><div class="f">' + desde + '</div></div>' +
-      '<div class="kc" style="--c:var(--c-azul)"><div class="l">REFUGO DE MOLDE NA SEMANA</div><b style="color:var(--c-amar)">' + pctTxt(indice(s.refugoMolde, s.moldes)) + '</b><div class="f">' + num(s.refugoMolde) + ' molde(s) refugado(s)</div></div>' +
-      '<div class="kc" style="--c:var(--c-amar)"><div class="l">RETRABALHO NA SEMANA</div><b>' + num(s.retrabalho || 0) + '</b><div class="f">peças recuperadas</div></div>';
-    const procs = p.processos.filter(function (x) { return x.refugo > 0; })
-      .sort(function (a, b) { return b.refugo - a.refugo; }).slice(0, 7)
-      .map(function (x) { return { nome: x.nome, n: x.refugo }; });
-    $('bProd').innerHTML = procs.length ? barras(procs, 0, 'var(--c-verm)') : '<div class="info" style="text-align:center">Nenhuma peça refugada nesta semana.</div>';
-    const mot = (p.motivos || []).map(function (x) { return { nome: x.nome, n: x.qtd }; });
-    $('bMot').innerHTML = mot.length ? barras(mot, 0, 'var(--c-amar)') : '<div class="info" style="text-align:center">Sem motivos nesta semana.</div>';
+  // TELA 3 — REFUGO DE PEÇAS: refugo (jogada fora) × retrabalho (recuperada), na SEMANA
+  // (os apontamentos são feitos no fim do dia)
+  function telaPecas(d) {
+    const p = d.prod, s = p.semana;
+    const desde = 'na semana · desde segunda, ' + e(curtoData(p.semanaDesde));
+    const ref = s.refugo, ret = s.retrabalho || 0, tot = ref + ret;
+    $('kPeca').innerHTML =
+      '<div class="kc" style="--c:var(--c-verm)"><div class="l">PEÇAS REFUGADAS</div><b style="color:var(--c-verm)">' + num(ref) + '</b><div class="f">' + desde + '</div></div>' +
+      '<div class="kc" style="--c:var(--c-amar)"><div class="l">PEÇAS EM RETRABALHO</div><b style="color:var(--c-amar)">' + num(ret) + '</b><div class="f">recuperadas na semana</div></div>' +
+      '<div class="kc" style="--c:var(--c-azul)"><div class="l">TOTAL COM PROBLEMA</div><b>' + num(tot) + '</b><div class="f">refugo + retrabalho</div></div>' +
+      '<div class="kc" style="--c:var(--c-ok)"><div class="l">RECUPERADAS</div><b style="color:var(--c-ok)">' + (tot ? Math.round(ret / tot * 100) + '%' : '—') + '</b><div class="f">retrabalho ÷ total com problema</div></div>';
+    // Por processo: barra vermelha (refugo) + amarela (retrabalho)
+    const procs = p.processos.filter(function (x) { return x.refugo + (x.retrabalho || 0) > 0; })
+      .sort(function (a, b) { return (b.refugo + (b.retrabalho || 0)) - (a.refugo + (a.retrabalho || 0)); }).slice(0, 7);
+    const mx = Math.max.apply(null, procs.map(function (x) { return x.refugo + (x.retrabalho || 0); }).concat([1]));
+    $('bProc').innerHTML = procs.map(function (x) {
+      return '<div class="br" style="grid-template-columns:240px 1fr 120px"><span class="n">' + e(x.nome) + '</span><div class="bt">' +
+        '<i style="width:' + (x.refugo / mx * 100) + '%;background:var(--c-verm)"></i>' +
+        '<i style="width:' + ((x.retrabalho || 0) / mx * 100) + '%;background:var(--c-amar);border-radius:0 5px 5px 0"></i></div>' +
+        '<b>' + num(x.refugo) + ' · ' + num(x.retrabalho || 0) + '</b></div>';
+    }).join('') || '<div class="info" style="text-align:center">Nenhum refugo ou retrabalho nesta semana.</div>';
+    // Motivos: cor do tipo (vermelho = refugo · amarelo = retrabalho)
+    const mot = p.motivosPeca || [];
+    const mm = Math.max.apply(null, mot.map(function (x) { return x.qtd; }).concat([1]));
+    $('bMot').innerHTML = mot.map(function (x) {
+      return '<div class="br"><span class="n">' + e(x.nome) + '</span><div class="bt"><i style="width:' + Math.round(x.qtd / mm * 100) + '%;background:' +
+        (x.tipo === 'RETRABALHO' ? 'var(--c-amar)' : 'var(--c-verm)') + ';border-radius:0 5px 5px 0"></i></div><b>' + num(x.qtd) + '</b></div>';
+    }).join('') || '<div class="info" style="text-align:center">Sem motivos nesta semana.</div>';
   }
 
-  // Barras simples (os N primeiros em laranja)
+  // TELA 4 — MOLDES: feitos (apontamento de produção) × refugados (refugo de molde), na SEMANA
+  function telaMoldes(d) {
+    const p = d.prod, s = p.semana;
+    const desde = 'na semana · desde segunda, ' + e(curtoData(p.semanaDesde));
+    const idx = indice(s.refugoMolde, s.moldes);
+    $('kMolde').innerHTML =
+      '<div class="kc" style="--c:var(--c-azul)"><div class="l">MOLDES FEITOS</div><b>' + num(s.moldes) + '</b><div class="f">' + desde + '</div></div>' +
+      '<div class="kc" style="--c:var(--c-verm)"><div class="l">MOLDES REFUGADOS</div><b style="color:var(--c-verm)">' + num(s.refugoMolde) + '</b><div class="f">na semana</div></div>' +
+      '<div class="kc" style="--c:var(--c-amar)"><div class="l">ÍNDICE DE REFUGO DE MOLDE</div><b style="color:var(--c-amar)">' + pctTxt(idx) + '</b><div class="f">refugados ÷ (feitos + refugados)</div></div>' +
+      '<div class="kc" style="--c:var(--c-ok)"><div class="l">MOLDES BONS</div><b style="color:var(--c-ok)">' + (idx === null ? '—' : pctTxt(100 - idx)) + '</b><div class="f">aproveitamento da semana</div></div>';
+    // Dia a dia: segunda a sexta; o sábado só aparece se teve apontamento
+    const hojeTxt = Fmt.data(new Date()).slice(0, 5);
+    const dias = (p.dias || []).filter(function (x, i) { return i < 5 || x.moldes + x.refugoMolde > 0; });
+    const mx = Math.max.apply(null, dias.map(function (x) { return Math.max(x.moldes, x.refugoMolde); }).concat([1]));
+    $('dDias').style.gridTemplateColumns = 'repeat(' + Math.max(dias.length, 1) + ', 1fr)';
+    $('dDias').innerHTML = dias.map(function (x) {
+      const tem = x.moldes + x.refugoMolde > 0;
+      const alt = function (v) { return Math.max(v / mx * 100, v ? 6 : 0); };
+      return '<div class="dia' + (x.data === hojeTxt ? ' hoje' : '') + '"><div class="pct">' + (tem ? pctTxt(indice(x.refugoMolde, x.moldes)) : '—') + '</div>' +
+        '<div class="col">' + (tem
+          ? '<i style="height:' + alt(x.moldes) + '%;background:var(--c-azul)">' + (x.moldes || '') + '</i><i style="height:' + alt(x.refugoMolde) + '%;background:var(--c-verm)">' + (x.refugoMolde || '') + '</i>'
+          : '<i style="height:2%;background:var(--painel-2)"></i>') + '</div>' +
+        '<span>' + e(x.dia) + ' ' + e(x.data) + '</span></div>';
+    }).join('');
+    const mot = (p.motivosMolde || []).map(function (x) { return { nome: x.nome, n: x.qtd }; });
+    $('bMotMolde').innerHTML = mot.length ? barras(mot, 0, 'var(--c-verm)') : '<div class="info" style="text-align:center">Nenhum molde refugado nesta semana.</div>';
+  }
+
   function barras(itens, destaque, corBase) {
     if (!itens.length) return '<div class="info" style="text-align:center">Sem dados.</div>';
     const mx = Math.max.apply(null, itens.map(function (x) { return x.n; })) || 1;
