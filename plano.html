@@ -415,12 +415,15 @@ Sessao.iniciarPagina('plano').then(function (ctx) {
     if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return; }
     w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>PLANO DO MÊS</title>
   <style>
-    body{font-family:Arial;padding:20px;color:#000;background:#fff}
+    @page{size:A4 landscape;margin:10mm}
+    body{font-family:Arial;margin:0;padding:0;color:#000;background:#fff}
     h2{font-size:16px;margin:0 0 4px}
     .sub{font-size:10px;margin-bottom:12px;font-weight:normal;line-height:1.5}
     table{width:100%;border-collapse:collapse}
     th,td{border:1px solid #000;padding:4px 5px;font-size:10px;text-align:left;font-weight:normal}
     th{font-weight:bold}
+    thead{display:table-header-group}
+    tr{page-break-inside:avoid;break-inside:avoid}
   </style></head>
   <body><h2>PLANO DO MÊS — ${e(nomeMes.toUpperCase())}</h2>
   <div class="sub">${comValor ? `Meta: ${moeda(meta)} &nbsp;|&nbsp; Planejado: ${moeda(plan)} (${pct}% da meta) &nbsp;|&nbsp; Falta para a meta: ${moeda(falta)}<br>` : ''}
