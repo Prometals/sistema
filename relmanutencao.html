@@ -62,7 +62,7 @@ Sessao.iniciarPagina('relmanutencao').then(function (ctx) {
   const e = Ui.esc;
   const CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const UN = { DIAS: ['dia', 'dias'], MESES: ['mês', 'meses'], ANOS: ['ano', 'anos'] };
-  const SERV = { TROCA: 'Troca', LIMPEZA: 'Limpeza', VERIFICACAO: 'Verificação dos componentes' };
+  const SERV = { TROCA: 'Troca', LIMPEZA: 'Limpeza', VERIFICACAO: 'Inspeção' };
   function servico(x) { return SERV[x.servico] || ''; }
   let rel = null;   // resposta do servidor para a máquina escolhida
 

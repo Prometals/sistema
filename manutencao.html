@@ -133,7 +133,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
   // ---------- Apoio ----------
   const UN = { DIAS: ['dia', 'dias'], MESES: ['mês', 'meses'], ANOS: ['ano', 'anos'] };
   function periodo(x) { const u = UN[x.un] || ['', '']; return x.qtd + ' ' + (x.qtd === 1 ? u[0] : u[1]); }
-  const SERV = { TROCA: 'Troca', LIMPEZA: 'Limpeza', VERIFICACAO: 'Verificação dos componentes' };
+  const SERV = { TROCA: 'Troca', LIMPEZA: 'Limpeza', VERIFICACAO: 'Inspeção' };
   const UN_MAT = ['UN', 'M', 'KG', 'L', 'PAR', 'CX', 'KIT'];
   function servico(x) { return SERV[x.servico] || ''; }
   function num(n) { return Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 }); }
@@ -325,7 +325,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
           const v = lerItem(caixa);
           if (!(v.item > 0)) return erroNa(caixa, 'Informe o nº do item.');
           if (!v.descricao) return erroNa(caixa, 'Informe a descrição (peça / componente).');
-          if (!v.servico) return erroNa(caixa, 'Escolha o serviço: troca, limpeza ou verificação.');
+          if (!v.servico) return erroNa(caixa, 'Escolha o serviço: troca, limpeza ou inspeção.');
           if (v.servico === 'TROCA' && v.qtdTroca !== '' && !(Number(v.qtdTroca.replace(',', '.')) > 0)) return erroNa(caixa, 'Qtd. por troca inválida (ex.: 2 ou 1,5).');
           if (v.servico !== 'TROCA') { v.qtdTroca = ''; v.unidade = ''; }
           if (!(v.qtd > 0)) return erroNa(caixa, 'Informe de quanto em quanto tempo (ex.: 60 dias).');
