@@ -1035,10 +1035,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
   // ============================================================
   // IMPORTAR DO NW — lê os 3 modelos de Excel do NW (reconhece pelas
   // colunas), filtra o que interessa e mostra a prévia antes de gravar.
-  // Cada arquivo manda uma coisa só:
-  //   1) Consulta gerencial de OP → só as OPs de ESTOQUE (sem pedido)
-  //   2) OP – programado         → só as OPs COM pedido (linhas com OP)
-  //   3) OP – à programar        → só a ENGENHARIA ("Programado = Não")
+  //   1) Consulta gerencial de OP · 2) OP – programado · 3) OP – à programar
   // Regras de cada linha: 25_ImportarNW.gs (servidor).
   // ============================================================
   const NW_ACAO = {
@@ -1110,16 +1107,15 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       const l = { n: n, op: m.op, pedido: m.pedido, cliente: m.cliente, cod: m.cod, descricao: m.descricao, liga: m.liga, qtdBase: null, nwExp: null };
       if (modelo === 'OP') {
         const sit = t('Situação OP').toUpperCase();
-        if (sit === 'FINAL. PARCIAL') return ign('Finalizada parcial no NW: não sobe.');
-        if (sit !== 'ABERTO') return ign('Situação no NW: ' + (sit || '—') + '.');
-        if (m.pedido !== '-') return ign('OP com pedido: entra pelo arquivo "OP – programado".');
+        if (sit !== 'ABERTO' && sit !== 'FINAL. PARCIAL') return ign('Situação no NW: ' + (sit || '—') + '.');
         l.qtd = inteiroNW(v('Qtde. OP'));
         const base = numNW(v('Qtde. Base'));
         l.qtdBase = base > 0 ? base : null;
         l.prazo = isoNW(v('Prev. Término Revisado')) || isoNW(v('Previsão Término'));
+        // OP com pedido: o prazo do cliente vem da carteira (Dt. Entrega); daqui só para criar
+        if (l.pedido !== '-') l.prazoSoCriar = true;
+        if (sit === 'FINAL. PARCIAL') l.nwExp = Math.floor(numNW(v('Qtde. Produzida')) + 1e-9);
       } else if (modelo === 'PROGRAMADO') {
-        // Programado sem OP = atendido com peça do estoque: não sobe
-        if (!l.op) return ign('Programado sem OP no NW (atendido pelo estoque): não sobe.');
         l.qtd = l.op ? (inteiroNW(v('Qtd. Abertura')) || inteiroNW(v('Qtd. Pedida'))) : inteiroNW(v('Qtd. Pedida'));
         l.prazo = isoNW(v('Dt. Entrega'));
         if (l.op) {
