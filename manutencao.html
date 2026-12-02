@@ -504,8 +504,9 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
         '<td>Visto do PCP: ______________________________ &nbsp; Data: ____/____/______</td></tr></table></div>';
     }).join('');
     w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>MANUTENÇÃO PREVENTIVA</title><style>' + CSS_IMP +
-      '.pg{page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}' +
-      'table.ass{margin-top:22px}table.ass td{border:0;font-size:11px;padding:0 0 4px}</style></head><body>' + paginas +
+      // Cada máquina ocupa a página inteira (A4 deitado: 190 mm úteis) e os vistos ficam no rodapé
+      '.pg{display:flex;flex-direction:column;min-height:186mm;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}' +
+      'table.ass{margin-top:auto;padding-top:22px}table.ass td{border:0;font-size:11px;padding:0 0 4px}</style></head><body>' + paginas +
       '<script>window.onload=function(){window.print();};<\/script></body></html>');
     w.document.close();
     return true;

@@ -242,7 +242,7 @@ Sessao.iniciarPagina('relmanutencao').then(function (ctx) {
   <div class="sub">Setor: ${e(rel.maquina.setor)} &nbsp;|&nbsp; ${rel.itens.length} ite${rel.itens.length === 1 ? 'm' : 'ns'} &nbsp;|&nbsp; Emitido em: ${new Date().toLocaleString('pt-BR')}</div>
   <h3>ITENS</h3>${tabItens}
   ${tabCrono ? '<h3>CRONOGRAMA — ' + rotMes(cr.meses[0]).toUpperCase() + ' A ' + rotMes(cr.meses[11]).toUpperCase() + '</h3>' + tabCrono : ''}
-  <h3>HISTÓRICO DE MANUTENÇÕES${nomeHist()}</h3>${tabHist}
+  ${hist.length ? '<h3>HISTÓRICO DE MANUTENÇÕES' + nomeHist() + '</h3>' + tabHist : ''}
   <script>window.onload=function(){window.print();};<\/script></body></html>`);
     w.document.close();
   }
