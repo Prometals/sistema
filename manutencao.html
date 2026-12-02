@@ -51,7 +51,7 @@ tr.grupo td { background: var(--painel-2); font-size: 12px; font-weight: 700; co
 .per { display: grid; grid-template-columns: 90px 1fr; gap: 8px; }
 .nova-data { margin: 2px 0 0; font-size: 13px; color: var(--texto-suave); }
 .nova-data b { color: var(--texto); }
-.troca[hidden] { display: none !important; }
+.troca[hidden], .p-datas[hidden] { display: none !important; }
 .imp-op { display: grid; gap: 8px; }
 .imp-op label.op { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px; cursor: pointer; font-size: 13px; }
 .imp-op label.op:has(input:checked) { border-color: var(--destaque); background: color-mix(in srgb, var(--destaque) 10%, var(--painel)); }
@@ -353,6 +353,8 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     caixa.querySelector('#i-prox').innerHTML = d && v.qtd > 0 && Math.floor(v.qtd) === v.qtd ? '<b>' + br(somar(d, v.qtd, v.un)) + '</b>' : '—';
   });
   document.addEventListener('change', function (ev) {
+    // Imprimir: "Escolher período" mostra os campos de / até
+    if (ev.target.id === 'p-per') ev.target.closest('.modal-caixa').querySelectorAll('.p-datas').forEach(function (l) { l.hidden = ev.target.value !== 'P'; });
     if (ev.target.id === 'i-un') ev.target.dispatchEvent(new Event('input', { bubbles: true }));
     // Qtd. por troca só aparece quando o serviço é Troca
     if (ev.target.id === 'i-serv') ev.target.closest('.modal-caixa').querySelectorAll('.troca').forEach(function (l) { l.hidden = ev.target.value !== 'TROCA'; });
@@ -411,7 +413,10 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
         '<label class="campo inteira">Máquina<select id="p-maq"><option value="">Todas as máquinas</option>' +
           dados.maquinas.map(function (m) { return '<option value="' + e(m.id) + '"' + ($('#fMaq').value === m.id ? ' selected' : '') + '>' + e(m.nome) + ' · ' + e(m.setor) + '</option>'; }).join('') + '</select></label>' +
         '<label class="campo inteira">Período<select id="p-per">' +
-          '<option value="S0">Esta semana</option><option value="S1">Próxima semana</option><option value="M0">Este mês</option><option value="M1">Próximo mês</option></select></label></div>' +
+          '<option value="S0">Esta semana</option><option value="S1">Próxima semana</option><option value="M0">Este mês</option><option value="M1">Próximo mês</option>' +
+          '<option value="P">Escolher período (de / até)</option></select></label>' +
+        '<label class="campo p-datas" hidden>De<input type="date" id="p-de"></label>' +
+        '<label class="campo p-datas" hidden>Até<input type="date" id="p-ate"></label></div>' +
         '<label class="chk-sab"><input type="checkbox" id="p-sab"> Incluir sábado (manutenção programada no sábado)</label>' +
         '<div class="imp-op">' +
           '<label class="op"><input type="radio" name="p-tipo" value="OPERADOR" checked><span>Folha do operador<small>Uma máquina por página, para ticar, colocar a data e assinar</small></span></label>' +
@@ -423,7 +428,12 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
           maq: caixa.querySelector('#p-maq').value, per: caixa.querySelector('#p-per').value,
           sabado: caixa.querySelector('#p-sab').checked, tipo: caixa.querySelector('input[name=p-tipo]:checked').value
         };
-        const per = periodoImp(op.per, op.sabado);
+        if (op.per === 'P') {
+          op.de = caixa.querySelector('#p-de').value; op.ate = caixa.querySelector('#p-ate').value;
+          if (!op.de || !op.ate) return erroNa(caixa, 'Escolha as duas datas do período (de / até).');
+          if (op.de > op.ate) return erroNa(caixa, 'A data "de" tem que ser antes da data "até".');
+        }
+        const per = periodoImp(op.per, op.sabado, op.de, op.ate);
         const lin = linhasImp(op.maq, per, op.sabado);
         const lista = op.tipo === 'COMPRAS' ? lin.filter(function (l) { return l.x.servico === 'TROCA'; }) : lin;
         if (!lista.length) return erroNa(caixa, op.tipo === 'COMPRAS' ? 'Nenhuma troca no período escolhido.' : 'Nenhuma manutenção no período escolhido.');
@@ -437,10 +447,13 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
   function curta(d) { return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); }
 
   // Janela do período: semana = segunda a domingo (o que cair no fim de semana é antecipado)
-  function periodoImp(cod, sabado) {
+  function periodoImp(cod, sabado, de, ate) {
     const h = hojeD();
     let ini, fim, nome;
-    if (cod.charAt(0) === 'S') {
+    if (cod === 'P') {
+      ini = deISO(de); fim = deISO(ate);
+      nome = 'Período de ' + br(ini) + ' a ' + br(fim);
+    } else if (cod.charAt(0) === 'S') {
       ini = new Date(h.getFullYear(), h.getMonth(), h.getDate() - (h.getDay() + 6) % 7 + (cod === 'S1' ? 7 : 0));
       fim = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + 6);
       const ult = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + (sabado ? 5 : 4));
@@ -480,10 +493,10 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     return w;
   }
   const CSS_IMP = '@page{size:A4 landscape;margin:10mm}body{font-family:Arial;margin:0;padding:0;color:#000;background:#fff}' +
-    'h2{font-size:16px;margin:0 0 4px}.sub{font-size:10px;margin-bottom:10px;line-height:1.5}' +
-    'table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:4px 5px;font-size:10px;text-align:left;font-weight:normal;vertical-align:middle}' +
+    'h2{font-size:18px;margin:0 0 4px}.sub{font-size:12px;margin-bottom:10px;line-height:1.5}' +
+    'table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:5px 6px;font-size:12.5px;text-align:left;font-weight:normal;vertical-align:middle}' +
     'th{font-weight:bold}.c{text-align:center;white-space:nowrap}.n{text-align:right;white-space:nowrap}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}' +
-    '.nota{font-size:10px;margin-top:6px}';
+    '.nota{font-size:11.5px;margin-top:6px}';
 
   function imprimirOperador(lista, per) {
     const w = abrir(); if (!w) return false;
@@ -498,7 +511,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
         dela.map(function (l) {
           return '<tr style="height:30px"><td class="c">' + l.x.item + '</td><td>' + e(l.x.descricao) + '</td><td>' + e(servico(l.x) || '-') + '</td>' +
             '<td class="c">' + (l.vencida ? 'Vencida em ' + br(l.data) : curta(l.data) + ' (' + DIA_SEM[l.data.getDay()] + ')') + '</td>' +
-            '<td class="c" style="font-size:16px">☐</td><td class="c">____/____/______</td><td></td><td></td></tr>';
+            '<td class="c" style="font-size:18px">☐</td><td class="c">____/____/______</td><td></td><td></td></tr>';
         }).join('') + '</tbody></table>' +
         '<table class="ass"><tr><td>Visto do operador: ______________________________ &nbsp; Data: ____/____/______</td>' +
         '<td>Visto do responsável: ______________________________ &nbsp; Data: ____/____/______</td></tr></table></div>';
@@ -506,7 +519,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>MANUTENÇÃO PREVENTIVA</title><style>' + CSS_IMP +
       // Cada máquina ocupa a página inteira (A4 deitado: 190 mm úteis) e os vistos ficam no rodapé
       '.pg{display:flex;flex-direction:column;min-height:186mm;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}' +
-      'table.ass{margin-top:auto;padding-top:22px}table.ass td{border:0;font-size:11px;padding:0 0 4px}</style></head><body>' + paginas +
+      'table.ass{margin-top:auto;padding-top:22px}table.ass td{border:0;font-size:12.5px;padding:0 0 4px}</style></head><body>' + paginas +
       '<script>window.onload=function(){window.print();};<\/script></body></html>');
     w.document.close();
     return true;
