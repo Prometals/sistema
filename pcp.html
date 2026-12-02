@@ -1043,9 +1043,9 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
   // ============================================================
   const NW_ACAO = {
     NOVA: ['t-verde', 'Nova OP'], ENG: ['t-verde', 'Nova em engenharia'], VINCULAR: ['t-amar', 'Vinculada'],
-    PRAZO: ['t-azul', 'Prazo atualizado'], IGNORAR: ['t-cinza', 'Ignorada'], ERRO: ['t-verm', 'Erro']
+    ATUALIZAR: ['t-azul', 'Atualizada'], IGNORAR: ['t-cinza', 'Ignorada'], ERRO: ['t-verm', 'Erro']
   };
-  const NW_GRAVA = ['NOVA', 'ENG', 'VINCULAR', 'PRAZO'];
+  const NW_GRAVA = ['NOVA', 'ENG', 'VINCULAR', 'ATUALIZAR'];
   $('#bt-nw').addEventListener('click', function () {
     if (ocupado()) { Ui.toast('Salve ou descarte as alterações antes de importar.', 'aviso'); return; }
     $('#arq-nw').value = '';
@@ -1162,7 +1162,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     const nGrava = cont(function (x) { return NW_GRAVA.indexOf(x.acao) !== -1; });
     const chips = [['', 'Todas', todas.length]]
       .concat(Object.keys(NW_ACAO).map(function (k) { return [k, NW_ACAO[k][1] === 'Ignorada' ? 'Ignoradas' : (k === 'ERRO' ? 'Erros' : NW_ACAO[k][1]), cont(function (x) { return x.acao === k; })]; }))
-      .concat([['ALERTA', '⚠ Parcial', cont(function (x) { return !!x.alerta; })]])
+      .concat([['ALERTA', '⚠ Avisos', cont(function (x) { return !!x.alerta; })]])
       .filter(function (c) { return c[0] === '' || c[2] > 0; });
     let filtroNW = '';
     const linhaHtml = function (x) {
@@ -1199,7 +1199,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
           if (g.novas) partes.push(g.novas + ' OP' + (g.novas === 1 ? '' : 's') + ' nova' + (g.novas === 1 ? '' : 's'));
           if (g.engenharia) partes.push(g.engenharia + ' em engenharia');
           if (g.vinculadas) partes.push(g.vinculadas + ' vinculada' + (g.vinculadas === 1 ? '' : 's'));
-          if (g.prazos) partes.push(g.prazos + ' prazo' + (g.prazos === 1 ? '' : 's'));
+          if (g.atualizadas) partes.push(g.atualizadas + ' atualizada' + (g.atualizadas === 1 ? '' : 's'));
           Ui.toast(partes.length ? partes.join(' · ') : 'Nada mudou desde a prévia.', 'ok', 'Importação concluída');
           carregar(true);
           return true;
