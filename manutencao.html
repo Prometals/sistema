@@ -51,6 +51,14 @@ tr.grupo td { background: var(--painel-2); font-size: 12px; font-weight: 700; co
 .per { display: grid; grid-template-columns: 90px 1fr; gap: 8px; }
 .nova-data { margin: 2px 0 0; font-size: 13px; color: var(--texto-suave); }
 .nova-data b { color: var(--texto); }
+.troca[hidden] { display: none !important; }
+.imp-op { display: grid; gap: 8px; }
+.imp-op label.op { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px; cursor: pointer; font-size: 13px; }
+.imp-op label.op:has(input:checked) { border-color: var(--destaque); background: color-mix(in srgb, var(--destaque) 10%, var(--painel)); }
+.imp-op label.op small { display: block; color: var(--texto-suave); font-size: 11.5px; }
+.imp-op input[type=radio] { accent-color: var(--destaque); width: 16px; height: 16px; flex: none; }
+.chk-sab { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 2px 0 12px; cursor: pointer; }
+.chk-sab input { width: 16px; height: 16px; accent-color: var(--destaque); }
 
 @media (max-width: 760px) {
   .placar { grid-template-columns: 1fr; }
@@ -77,7 +85,8 @@ tr.grupo td { background: var(--painel-2); font-size: 12px; font-weight: 700; co
     <select id="fMaq" title="Máquina"><option value="">Todas as máquinas</option></select>
     <button class="btn2" id="bt-nova-maq" data-editar title="Nova máquina"><svg class="i"><use href="#i-mais"/></svg>Nova máquina</button>
     <button class="btn2" id="bt-edit-maq" data-editar disabled title="Editar a máquina escolhida"><svg class="i"><use href="#i-lapis"/></svg>Editar máquina</button>
-    <div class="f-busca"><svg class="i"><use href="#i-busca"/></svg><input id="busca" placeholder="Buscar serviço…" autocomplete="off"></div>
+    <div class="f-busca"><svg class="i"><use href="#i-busca"/></svg><input id="busca" placeholder="Buscar item…" autocomplete="off"></div>
+    <button class="btn2" id="bt-imp" title="Imprimir manutenções do período (folha do operador ou lista para compras)"><svg class="i"><use href="#i-imp"/></svg>Imprimir</button>
     <button class="btn2" id="bt-novo-item" data-editar disabled title="Novo item na máquina escolhida"><svg class="i"><use href="#i-mais"/></svg>Novo item</button>
   </div>
 
@@ -85,9 +94,9 @@ tr.grupo td { background: var(--painel-2); font-size: 12px; font-weight: 700; co
     <div class="tab-wrap" data-encher>
       <table class="tab">
         <thead><tr>
-          <th class="num">Item</th><th>Serviço</th><th class="num">Período</th><th class="num">Última</th><th class="num">Próxima</th><th>Situação</th><th class="acoes" id="th-acoes"></th>
+          <th class="num">Item</th><th>Descrição</th><th>Serviço</th><th class="num">Período</th><th class="num">Última</th><th class="num">Próxima</th><th>Situação</th><th class="acoes" id="th-acoes"></th>
         </tr></thead>
-        <tbody id="linhas"><tr><td colspan="7"><div class="carregando">Carregando…</div></td></tr></tbody>
+        <tbody id="linhas"><tr><td colspan="8"><div class="carregando">Carregando…</div></td></tr></tbody>
       </table>
     </div>
   </div>
@@ -117,13 +126,17 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
       desenhar();
     } catch (err) {
       Ui.erro(err);
-      $('#linhas').innerHTML = '<tr><td colspan="7"><div class="vazio">Não foi possível carregar. ' + e(err.message) + '</div></td></tr>';
+      $('#linhas').innerHTML = '<tr><td colspan="8"><div class="vazio">Não foi possível carregar. ' + e(err.message) + '</div></td></tr>';
     }
   }
 
   // ---------- Apoio ----------
   const UN = { DIAS: ['dia', 'dias'], MESES: ['mês', 'meses'], ANOS: ['ano', 'anos'] };
   function periodo(x) { const u = UN[x.un] || ['', '']; return x.qtd + ' ' + (x.qtd === 1 ? u[0] : u[1]); }
+  const SERV = { TROCA: 'Troca', LIMPEZA: 'Limpeza', VERIFICACAO: 'Verificação dos componentes' };
+  const UN_MAT = ['UN', 'M', 'KG', 'L', 'PAR', 'CX', 'KIT'];
+  function servico(x) { return SERV[x.servico] || ''; }
+  function num(n) { return Number(n || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 }); }
   function maquina(id) { return dados.maquinas.find(function (m) { return m.id === id; }); }
   function paraISO(br) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
   function deISO(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; }
@@ -177,7 +190,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     const b = $('#busca').value.toUpperCase().trim();
     return daMaquina().filter(function (x) {
       if (filtroCard && x.status !== filtroCard) return false;
-      if (b && x.descricao.toUpperCase().indexOf(b) === -1) return false;
+      if (b && (x.descricao + ' ' + servico(x)).toUpperCase().indexOf(b) === -1) return false;
       return true;
     });
   }
@@ -188,6 +201,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     const ed = ctx.podeEditar;
     const linha = function (x) {
       return '<tr data-id="' + e(x.id) + '"><td class="num">' + x.item + '</td><td>' + e(x.descricao) + '</td>' +
+        '<td>' + (servico(x) ? e(servico(x)) : '<span class="mut">—</span>') + '</td>' +
         '<td class="num">' + e(periodo(x)) + '</td><td class="num dt">' + e(x.ultima || '—') + '</td><td class="num dt">' + e(x.proxima || '—') + '</td>' +
         '<td>' + situacao(x) + '</td>' +
         (ed ? '<td class="acoes"><div class="acs"><button class="bt-ic feito" data-feito title="Manutenção feita">' + Ui.ic('i-check') + '</button>' +
@@ -199,7 +213,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
       dados.maquinas.forEach(function (m) {
         const dela = lista.filter(function (x) { return x.idMaquina === m.id; });
         if (!dela.length) return;
-        html += '<tr class="grupo"><td colspan="' + (ed ? 7 : 6) + '">' + e(m.nome) + ' · ' + e(m.setor) + '</td></tr>' + dela.map(linha).join('');
+        html += '<tr class="grupo"><td colspan="' + (ed ? 8 : 7) + '">' + e(m.nome) + ' · ' + e(m.setor) + '</td></tr>' + dela.map(linha).join('');
       });
     } else {
       html = lista.map(linha).join('');
@@ -207,7 +221,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     let vazio = 'Nenhum item encontrado.';
     if (!dados.maquinas.length) vazio = ed ? 'Nenhuma máquina cadastrada. Comece pela <b>Nova máquina</b>.' : 'Nenhuma máquina cadastrada.';
     else if (!todas && !daMaquina().length) vazio = ed ? 'Esta máquina ainda não tem itens. Use o <b>Novo item</b>.' : 'Esta máquina ainda não tem itens.';
-    $('#linhas').innerHTML = html || '<tr><td colspan="7"><div class="vazio">' + vazio + '</div></td></tr>';
+    $('#linhas').innerHTML = html || '<tr><td colspan="8"><div class="vazio">' + vazio + '</div></td></tr>';
   }
 
   function atualizarBotoes() {
@@ -290,7 +304,12 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
         '<label class="campo">Nº do item<input id="i-num" type="number" min="1" step="1" inputmode="numeric" value="' + (x ? x.item : proxNum) + '"></label>' +
         '<label class="campo">A cada<span class="per"><input id="i-qtd" type="number" min="1" step="1" inputmode="numeric" value="' + (x ? x.qtd : '') + '" placeholder="60">' +
         '<select id="i-un">' + opUn(x ? x.un : 'DIAS') + '</select></span></label>' +
-        '<label class="campo inteira">Descrição do serviço<input id="i-desc" maxlength="150" value="' + e(x ? x.descricao : '') + '" placeholder="Ex.: Troca da mangueira cristal 1/2&quot; x 2,0 mm"></label>' +
+        '<label class="campo inteira">Descrição (peça / componente)<input id="i-desc" maxlength="150" value="' + e(x ? x.descricao : '') + '" placeholder="Ex.: Mangueira Cristal 1/2&quot; x 2,0 mm"></label>' +
+        '<label class="campo inteira">Serviço<select id="i-serv"><option value="">Escolha…</option>' +
+          Object.keys(SERV).map(function (k) { return '<option value="' + k + '"' + (x && x.servico === k ? ' selected' : '') + '>' + SERV[k] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="campo troca"' + (x && x.servico === 'TROCA' ? '' : ' hidden') + '>Qtd. por troca (opcional)<input id="i-qmat" inputmode="decimal" value="' + (x && x.qtdTroca ? e(num(x.qtdTroca)) : '') + '" placeholder="Ex.: 2"></label>' +
+        '<label class="campo troca"' + (x && x.servico === 'TROCA' ? '' : ' hidden') + '>Unidade<select id="i-umat">' +
+          UN_MAT.map(function (u) { return '<option' + (x && x.unidade === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></label>' +
         '<label class="campo">Última manutenção<input id="i-ult" type="date" max="' + hojeISO + '" value="' + e(x ? paraISO(x.ultima) : '') + '"></label>' +
         '<div class="campo"><span>Próxima</span><p class="nova-data" id="i-prox">—</p></div></div>',
       botoes: botoes,
@@ -305,7 +324,10 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
           }
           const v = lerItem(caixa);
           if (!(v.item > 0)) return erroNa(caixa, 'Informe o nº do item.');
-          if (!v.descricao) return erroNa(caixa, 'Informe a descrição do serviço.');
+          if (!v.descricao) return erroNa(caixa, 'Informe a descrição (peça / componente).');
+          if (!v.servico) return erroNa(caixa, 'Escolha o serviço: troca, limpeza ou verificação.');
+          if (v.servico === 'TROCA' && v.qtdTroca !== '' && !(Number(v.qtdTroca.replace(',', '.')) > 0)) return erroNa(caixa, 'Qtd. por troca inválida (ex.: 2 ou 1,5).');
+          if (v.servico !== 'TROCA') { v.qtdTroca = ''; v.unidade = ''; }
           if (!(v.qtd > 0)) return erroNa(caixa, 'Informe de quanto em quanto tempo (ex.: 60 dias).');
           if (!v.ultima) return erroNa(caixa, 'Informe a data da última manutenção.');
           if (v.ultima > hojeISO) return erroNa(caixa, 'A última manutenção não pode ser depois de hoje.');
@@ -320,7 +342,8 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
   function lerItem(caixa) {
     return {
       item: Number(caixa.querySelector('#i-num').value), descricao: caixa.querySelector('#i-desc').value.trim(),
-      qtd: Number(caixa.querySelector('#i-qtd').value), un: caixa.querySelector('#i-un').value, ultima: caixa.querySelector('#i-ult').value
+      qtd: Number(caixa.querySelector('#i-qtd').value), un: caixa.querySelector('#i-un').value, ultima: caixa.querySelector('#i-ult').value,
+      servico: caixa.querySelector('#i-serv').value, qtdTroca: caixa.querySelector('#i-qmat').value.trim(), unidade: caixa.querySelector('#i-umat').value
     };
   }
   // Próxima data ao vivo na janela do item
@@ -329,7 +352,11 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     const v = lerItem(caixa), d = deISO(v.ultima);
     caixa.querySelector('#i-prox').innerHTML = d && v.qtd > 0 && Math.floor(v.qtd) === v.qtd ? '<b>' + br(somar(d, v.qtd, v.un)) + '</b>' : '—';
   });
-  document.addEventListener('change', function (ev) { if (ev.target.id === 'i-un') ev.target.dispatchEvent(new Event('input', { bubbles: true })); });
+  document.addEventListener('change', function (ev) {
+    if (ev.target.id === 'i-un') ev.target.dispatchEvent(new Event('input', { bubbles: true }));
+    // Qtd. por troca só aparece quando o serviço é Troca
+    if (ev.target.id === 'i-serv') ev.target.closest('.modal-caixa').querySelectorAll('.troca').forEach(function (l) { l.hidden = ev.target.value !== 'TROCA'; });
+  });
 
   async function janelaFeito(x) {
     const m = maquina(x.idMaquina);
@@ -367,6 +394,152 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
       ev.target.closest('.modal-caixa').querySelector('#f-prox').innerHTML = d ? '<b>' + br(somar(d, itemFeito.qtd, itemFeito.un)) + '</b>' : '—';
     });
   });
+
+  // ============================================================
+  // IMPRIMIR — período (semana / mês) · uma máquina ou todas
+  //   Folha do operador: uma máquina por página, para ticar, datar e assinar.
+  //   Lista para compras: só TROCA, componentes iguais somados.
+  // Vencidas entram sempre (ainda não foram feitas). Data que cai no fim
+  // de semana é antecipada para sexta (ou sábado, se marcado).
+  // ============================================================
+  const DIA_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  $('#bt-imp').addEventListener('click', function () {
+    if (!dados.itens.length) { Ui.toast('Nenhum item cadastrado para imprimir.', 'aviso'); return; }
+    Ui.janela({
+      titulo: 'Imprimir manutenções', largura: 480,
+      corpo: '<div class="msg-erro"></div><div class="frm-m">' +
+        '<label class="campo inteira">Máquina<select id="p-maq"><option value="">Todas as máquinas</option>' +
+          dados.maquinas.map(function (m) { return '<option value="' + e(m.id) + '"' + ($('#fMaq').value === m.id ? ' selected' : '') + '>' + e(m.nome) + ' · ' + e(m.setor) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="campo inteira">Período<select id="p-per">' +
+          '<option value="S0">Esta semana</option><option value="S1">Próxima semana</option><option value="M0">Este mês</option><option value="M1">Próximo mês</option></select></label></div>' +
+        '<label class="chk-sab"><input type="checkbox" id="p-sab"> Incluir sábado (manutenção programada no sábado)</label>' +
+        '<div class="imp-op">' +
+          '<label class="op"><input type="radio" name="p-tipo" value="OPERADOR" checked><span>Folha do operador<small>Uma máquina por página, para ticar, colocar a data e assinar</small></span></label>' +
+          '<label class="op"><input type="radio" name="p-tipo" value="COMPRAS"><span>Lista para compras<small>Componentes que vão ser trocados no período, somados</small></span></label>' +
+        '</div>',
+      botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Imprimir', classe: 'pri', valor: 'ok' }],
+      antesDeFechar: function (valor, caixa) {
+        const op = {
+          maq: caixa.querySelector('#p-maq').value, per: caixa.querySelector('#p-per').value,
+          sabado: caixa.querySelector('#p-sab').checked, tipo: caixa.querySelector('input[name=p-tipo]:checked').value
+        };
+        const per = periodoImp(op.per, op.sabado);
+        const lin = linhasImp(op.maq, per, op.sabado);
+        const lista = op.tipo === 'COMPRAS' ? lin.filter(function (l) { return l.x.servico === 'TROCA'; }) : lin;
+        if (!lista.length) return erroNa(caixa, op.tipo === 'COMPRAS' ? 'Nenhuma troca no período escolhido.' : 'Nenhuma manutenção no período escolhido.');
+        return op.tipo === 'COMPRAS' ? imprimirCompras(lista, per, op.maq) : imprimirOperador(lista, per);
+      }
+    });
+  });
+
+  function hojeD() { return deBR(dados.hoje) || new Date(new Date().setHours(0, 0, 0, 0)); }
+  function deBR(t) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t || ''); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; }
+  function curta(d) { return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); }
+
+  // Janela do período: semana = segunda a domingo (o que cair no fim de semana é antecipado)
+  function periodoImp(cod, sabado) {
+    const h = hojeD();
+    let ini, fim, nome;
+    if (cod.charAt(0) === 'S') {
+      ini = new Date(h.getFullYear(), h.getMonth(), h.getDate() - (h.getDay() + 6) % 7 + (cod === 'S1' ? 7 : 0));
+      fim = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + 6);
+      const ult = new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + (sabado ? 5 : 4));
+      nome = 'Semana de ' + curta(ini) + ' a ' + br(ult) + (sabado ? ' (segunda a sábado)' : ' (segunda a sexta)');
+    } else {
+      ini = new Date(h.getFullYear(), h.getMonth() + (cod === 'M1' ? 1 : 0), 1);
+      fim = new Date(ini.getFullYear(), ini.getMonth() + 1, 0);
+      nome = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][ini.getMonth()] + '/' + ini.getFullYear();
+    }
+    return { ini: ini, fim: fim, nome: nome };
+  }
+  // Domingo (e sábado, se não trabalha) volta para o último dia útil; nunca antes de hoje
+  function diaUtil(d, sabado) {
+    const volta = d.getDay() === 0 ? (sabado ? 1 : 2) : (d.getDay() === 6 && !sabado ? 1 : 0);
+    const r = new Date(d.getFullYear(), d.getMonth(), d.getDate() - volta);
+    const h = hojeD();
+    return r < h ? h : r;
+  }
+  // Uma linha por manutenção prevista no período (+ as vencidas)
+  function linhasImp(idMaq, per, sabado) {
+    const h = hojeD(), out = [];
+    dados.itens.forEach(function (x) {
+      if (idMaq && x.idMaquina !== idMaq) return;
+      let d = deBR(x.proxima);
+      if (!d || !(x.qtd > 0)) return;
+      if (d < h) { out.push({ x: x, data: d, vencida: true }); d = somar(h, x.qtd, x.un); }
+      for (let n = 0; d <= per.fim && n < 400; n++) {
+        if (d >= per.ini) out.push({ x: x, data: diaUtil(d, sabado), vencida: false });
+        d = somar(d, x.qtd, x.un);
+      }
+    });
+    return out.sort(function (a, b) { return (b.vencida - a.vencida) || (a.data - b.data) || (a.x.item - b.x.item); });
+  }
+  function abrir() {
+    const w = window.open('', '_blank');
+    if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return null; }
+    return w;
+  }
+  const CSS_IMP = '@page{size:A4 landscape;margin:10mm}body{font-family:Arial;margin:0;padding:0;color:#000;background:#fff}' +
+    'h2{font-size:16px;margin:0 0 4px}.sub{font-size:10px;margin-bottom:10px;line-height:1.5}' +
+    'table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:4px 5px;font-size:10px;text-align:left;font-weight:normal;vertical-align:middle}' +
+    'th{font-weight:bold}.c{text-align:center;white-space:nowrap}.n{text-align:right;white-space:nowrap}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}' +
+    '.nota{font-size:10px;margin-top:6px}';
+
+  function imprimirOperador(lista, per) {
+    const w = abrir(); if (!w) return false;
+    const emitido = new Date().toLocaleString('pt-BR');
+    const paginas = dados.maquinas.map(function (m) {
+      const dela = lista.filter(function (l) { return l.x.idMaquina === m.id; });
+      if (!dela.length) return '';
+      return '<div class="pg"><h2>MANUTENÇÃO PREVENTIVA — ' + e(m.nome) + '</h2>' +
+        '<div class="sub">Setor: ' + e(m.setor) + ' &nbsp;|&nbsp; ' + e(per.nome) + ' &nbsp;|&nbsp; ' + dela.length + ' manutenç' + (dela.length === 1 ? 'ão' : 'ões') + ' &nbsp;|&nbsp; Emitido em: ' + emitido + '</div>' +
+        '<table><thead><tr><th class="c">ITEM</th><th>DESCRIÇÃO</th><th>SERVIÇO</th><th class="c">PREVISTO PARA</th><th class="c">FEITO</th>' +
+        '<th class="c">DATA EM QUE FOI FEITO</th><th style="width:150px">ASSINATURA DO OPERADOR</th><th style="width:170px">OBSERVAÇÃO</th></tr></thead><tbody>' +
+        dela.map(function (l) {
+          return '<tr style="height:30px"><td class="c">' + l.x.item + '</td><td>' + e(l.x.descricao) + '</td><td>' + e(servico(l.x) || '-') + '</td>' +
+            '<td class="c">' + (l.vencida ? 'Vencida em ' + br(l.data) : curta(l.data) + ' (' + DIA_SEM[l.data.getDay()] + ')') + '</td>' +
+            '<td class="c" style="font-size:16px">☐</td><td class="c">____/____/______</td><td></td><td></td></tr>';
+        }).join('') + '</tbody></table>' +
+        '<table class="ass"><tr><td>Visto do operador: ______________________________ &nbsp; Data: ____/____/______</td>' +
+        '<td>Visto do PCP: ______________________________ &nbsp; Data: ____/____/______</td></tr></table></div>';
+    }).join('');
+    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>MANUTENÇÃO PREVENTIVA</title><style>' + CSS_IMP +
+      '.pg{page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}' +
+      'table.ass{margin-top:22px}table.ass td{border:0;font-size:11px;padding:0 0 4px}</style></head><body>' + paginas +
+      '<script>window.onload=function(){window.print();};<\/script></body></html>');
+    w.document.close();
+    return true;
+  }
+
+  function imprimirCompras(lista, per, idMaq) {
+    const w = abrir(); if (!w) return false;
+    const grupos = {};
+    lista.forEach(function (l) {
+      const x = l.x, k = x.descricao.toUpperCase().replace(/\s+/g, ' ').trim() + '|' + (x.qtdTroca ? x.unidade : '');
+      const g = grupos[k] = grupos[k] || { desc: x.descricao, un: x.qtdTroca ? x.unidade : '', trocas: 0, total: 0, porTroca: {}, semQtd: false, maquinas: {}, primeira: l.data, vencida: false };
+      g.trocas++;
+      if (x.qtdTroca > 0) { g.total += x.qtdTroca; g.porTroca[x.qtdTroca] = true; } else g.semQtd = true;
+      const m = maquina(x.idMaquina); g.maquinas[m ? m.nome : x.idMaquina] = true;
+      if (l.data < g.primeira) g.primeira = l.data;
+      if (l.vencida) g.vencida = true;
+    });
+    const linhas = Object.keys(grupos).map(function (k) { return grupos[k]; }).sort(function (a, b) { return (b.vencida - a.vencida) || (a.primeira - b.primeira) || a.desc.localeCompare(b.desc); });
+    const pt = function (g) { const v = Object.keys(g.porTroca); return g.semQtd || !v.length ? '-' : (v.length === 1 ? num(v[0]) + ' ' + g.un : 'varia'); };
+    const nomeMaq = idMaq ? (maquina(idMaq) || {}).nome : 'Todas';
+    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>COMPONENTES PARA MANUTENÇÃO</title><style>' + CSS_IMP + '</style></head><body>' +
+      '<h2>COMPONENTES PARA MANUTENÇÃO PREVENTIVA</h2>' +
+      '<div class="sub">' + e(per.nome) + ' &nbsp;|&nbsp; Máquinas: ' + e(nomeMaq) + ' &nbsp;|&nbsp; ' + linhas.length + ' componente' + (linhas.length === 1 ? '' : 's') + ' &nbsp;|&nbsp; Emitido em: ' + new Date().toLocaleString('pt-BR') + '</div>' +
+      '<table><thead><tr><th>COMPONENTE</th><th class="c">TROCAS NO PERÍODO</th><th class="c">QTD. POR TROCA</th><th class="c">TOTAL</th><th>MÁQUINAS</th><th class="c">PRECISA ATÉ</th></tr></thead><tbody>' +
+      linhas.map(function (g) {
+        return '<tr><td>' + e(g.desc) + '</td><td class="c">' + g.trocas + '</td><td class="c">' + e(pt(g)) + '</td>' +
+          '<td class="c">' + (g.semQtd ? '-' : num(g.total) + ' ' + e(g.un)) + '</td><td>' + e(Object.keys(g.maquinas).join(', ')) + '</td>' +
+          '<td class="c">' + (g.vencida ? 'Vencida' : br(g.primeira)) + '</td></tr>';
+      }).join('') + '</tbody></table>' +
+      '<div class="nota">Inclui as trocas vencidas (ainda não feitas). "-" = quantidade por troca não cadastrada no item.</div>' +
+      '<script>window.onload=function(){window.print();};<\/script></body></html>');
+    w.document.close();
+    return true;
+  }
 });
 </script>
 </body>
