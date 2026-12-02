@@ -98,6 +98,21 @@ table.op .errc { border-color: #ef4444; }
   .fg, .et-grade { grid-template-columns: 1fr; }
   .previa { display: none; }
 }
+/* Importar do NW (prévia) */
+.nw-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.nw-chips button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); font: inherit; font-size: 12.5px; cursor: pointer; }
+.nw-chips button b { font-variant-numeric: tabular-nums; }
+.nw-chips button.sel { border-color: var(--destaque); outline: 1px solid var(--destaque); }
+.nw-tab { max-height: 56vh; overflow: auto; border: 1px solid var(--linha); border-radius: 10px; }
+.nw-tab table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.nw-tab th { position: sticky; top: 0; background: var(--painel-2); text-align: left; padding: 7px 8px; font-size: 11px; letter-spacing: .3px; color: var(--texto-suave); z-index: 1; }
+.nw-tab td { padding: 6px 8px; border-top: 1px solid var(--linha); vertical-align: top; }
+.nw-tab td.c { text-align: center; white-space: nowrap; }
+.nw-tab td .al { display: block; margin-top: 3px; color: #d97706; font-size: 11.5px; }
+.nw-arq { font-size: 12.5px; color: var(--texto-suave); margin: 0 0 10px; }
+.t-verde { background: var(--card-verde); color: var(--card-verde-t); }
+html:not(.tema-claro) .t-verde { background: rgba(52,211,153,.14); color: #6ee7b7; }
+.t-cinza { background: var(--painel-2); color: var(--texto-suave); }
 </style>
 </head>
 <body>
@@ -120,6 +135,8 @@ table.op .errc { border-color: #ef4444; }
     <span id="modo" hidden><span></span></span>
     <button class="btn2" id="bt-imp"><svg class="i"><use href="#i-imp"/></svg>Imprimir <span class="n">0</span></button>
     <button class="btn2" id="bt-editar" data-editar><svg class="i"><use href="#i-lapis"/></svg><span>Editar</span></button>
+    <button class="btn2" id="bt-nw" data-editar title="Importar planilha do NW"><svg class="i"><use href="#i-xls"/></svg>Importar NW</button>
+    <input type="file" id="arq-nw" accept=".xlsx,.xls,.csv" hidden>
     <button class="btn2" id="bt-nova" data-editar><svg class="i"><use href="#i-mais"/></svg>Nova OP</button>
     <button class="btn2" id="bt-cancelar" data-editar disabled title="Descartar alterações"><svg class="i"><use href="#i-x"/></svg>Descartar</button>
     <button class="btn2 salvar" id="bt-salvar" data-editar disabled><svg class="i"><use href="#i-check"/></svg><span class="rot">Salvar</span> <span class="n">0</span></button>
@@ -1013,6 +1030,174 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       }
     });
     return v === 'ok' ? resp : null;
+  }
+
+  // ============================================================
+  // IMPORTAR DO NW — lê os 3 modelos de Excel do NW (reconhece pelas
+  // colunas), filtra o que interessa e mostra a prévia antes de gravar.
+  //   1) Consulta gerencial de OP · 2) OP – programado · 3) OP – à programar
+  // Regras de cada linha: 25_ImportarNW.gs (servidor).
+  // ============================================================
+  const NW_ACAO = {
+    NOVA: ['t-verde', 'Nova OP'], ENG: ['t-verde', 'Nova em engenharia'], VINCULAR: ['t-amar', 'Vinculada'],
+    PRAZO: ['t-azul', 'Prazo atualizado'], IGNORAR: ['t-cinza', 'Ignorada'], ERRO: ['t-verm', 'Erro']
+  };
+  const NW_GRAVA = ['NOVA', 'ENG', 'VINCULAR', 'PRAZO'];
+  $('#bt-nw').addEventListener('click', function () {
+    if (ocupado()) { Ui.toast('Salve ou descarte as alterações antes de importar.', 'aviso'); return; }
+    $('#arq-nw').value = '';
+    $('#arq-nw').click();
+  });
+  $('#arq-nw').addEventListener('change', async function () {
+    const arq = this.files && this.files[0];
+    if (!arq) return;
+    const bt = $('#bt-nw');
+    bt.disabled = true;
+    try {
+      await carregarLibXLSX();
+      const wb = XLSX.read(await arq.arrayBuffer(), { type: 'array', cellDates: true });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: true });
+      const lido = lerPlanilhaNW(rows);
+      if (!lido) { Ui.toast('Arquivo não reconhecido. Use a consulta gerencial de OP, "OP – programado" ou "OP – à programar" do NW.', 'erro'); return; }
+      if (!lido.linhas.length) { Ui.toast('Nenhuma linha para importar (' + lido.ignoradas.length + ' ignoradas).', 'aviso'); return; }
+      const r = await Api.chamar('importarNW', { modo: 'previa', linhas: lido.linhas });
+      previaNW(arq.name, lido, r.resultado);
+    } catch (e) {
+      Ui.erro(e);
+    } finally {
+      bt.disabled = false;
+    }
+  });
+
+  function carregarLibXLSX() {
+    if (window.XLSX) return Promise.resolve();
+    return new Promise(function (ok, falha) {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      sc.onload = function () { ok(); };
+      sc.onerror = function () { falha(new Error('Não foi possível carregar o leitor de Excel. Verifique a internet.')); };
+      document.head.appendChild(sc);
+    });
+  }
+
+  // Lê as linhas do Excel conforme o modelo. Devolve { modelo, linhas, ignoradas } ou null.
+  function lerPlanilhaNW(rows) {
+    const cab = (rows[0] || []).map(function (c) { return String(c).trim(); });
+    const tem = function (n) { return cab.indexOf(n) !== -1; };
+    let modelo = '';
+    if (tem('Ordem Produção') && tem('Situação OP')) modelo = 'OP';
+    else if (tem('Ordem de Produção') && tem('Qtd. Saldo')) modelo = 'PROGRAMADO';
+    else if (tem('Programado') && tem('Pedido Venda')) modelo = 'PROGRAMAR';
+    if (!modelo) return null;
+    const linhas = [], ignoradas = [];
+    rows.slice(1).forEach(function (r, i) {
+      const v = function (n) { const k = cab.indexOf(n); return k === -1 ? '' : r[k]; };
+      const t = function (n) { return String(v(n) === null || v(n) === undefined ? '' : v(n)).trim(); };
+      const n = i + 2;   // linha no Excel
+      const m = modelo === 'OP'
+        ? { op: t('Ordem Produção'), pedido: t('Pedido Venda'), cliente: t('Razão Social'), cod: t('Cód. Item'), descricao: t('Item'), liga: t('Grupo de Estoque') }
+        : { op: modelo === 'PROGRAMADO' ? t('Ordem de Produção') : '', pedido: t('Pedido Venda'), cliente: t('Razão Social do Cliente'),
+            cod: t('Item'), descricao: t('Descrição do Item'), liga: t('Cód. Grupo Estoque') };
+      if (!m.cod) return;                                   // linha vazia ou de total
+      m.op = semZeros(m.op);
+      m.pedido = semZeros(m.pedido) || '-';                 // sem pedido = estoque
+      m.cliente = m.cliente || 'ESTOQUE PROMETALS';
+      const ign = function (motivo) { ignoradas.push({ n: n, op: m.op, pedido: m.pedido, cliente: m.cliente, cod: m.cod, motivo: motivo }); };
+      if (/^FUS/i.test(m.cod)) return ign('Liga da fusão (FUS): não sobe no sistema.');
+      const l = { n: n, op: m.op, pedido: m.pedido, cliente: m.cliente, cod: m.cod, descricao: m.descricao, liga: m.liga, qtdBase: null, nwExp: null };
+      if (modelo === 'OP') {
+        const sit = t('Situação OP').toUpperCase();
+        if (sit !== 'ABERTO' && sit !== 'FINAL. PARCIAL') return ign('Situação no NW: ' + (sit || '—') + '.');
+        l.qtd = inteiroNW(v('Qtde. OP'));
+        const base = numNW(v('Qtde. Base'));
+        l.qtdBase = base > 0 ? base : null;
+        l.prazo = isoNW(v('Prev. Término Revisado')) || isoNW(v('Previsão Término'));
+        // OP com pedido: o prazo do cliente vem da carteira (Dt. Entrega); daqui só para criar
+        if (l.pedido !== '-') l.prazoSoCriar = true;
+        if (sit === 'FINAL. PARCIAL') l.nwExp = Math.floor(numNW(v('Qtde. Produzida')) + 1e-9);
+      } else if (modelo === 'PROGRAMADO') {
+        l.qtd = l.op ? (inteiroNW(v('Qtd. Abertura')) || inteiroNW(v('Qtd. Pedida'))) : inteiroNW(v('Qtd. Pedida'));
+        l.prazo = isoNW(v('Dt. Entrega'));
+        if (l.op) {
+          const saiu = numNW(v('Qtd. Pedida')) - numNW(v('Qtd. Saldo'));
+          if (saiu > 1e-9 && numNW(v('Qtd. Saldo')) > 1e-9) l.nwExp = Math.floor(saiu + 1e-9);
+        }
+      } else {
+        const prog = t('Programado').toUpperCase();
+        if (prog === 'SIM') return ign('Já programado no NW (tem OP): entra pelo arquivo de OPs.');
+        if (prog !== 'NÃO' && prog !== 'NAO') return;
+        l.qtd = inteiroNW(v('Qtd. Pedida'));
+        l.prazo = isoNW(v('Data de Entrega'));
+      }
+      linhas.push(l);
+    });
+    return { modelo: modelo, linhas: linhas, ignoradas: ignoradas };
+  }
+  function numNW(x) { const n = typeof x === 'number' ? x : Number(String(x).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
+  // Quantidade fracionada (jogo) → parte inteira, nunca menos de 1
+  function inteiroNW(x) { const n = numNW(x); return n > 0 ? Math.max(1, Math.floor(n + 1e-9)) : 0; }
+  function isoNW(x) {
+    if (x instanceof Date && !isNaN(x)) { const d = new Date(x.getTime() + 12 * 3600000); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    return brParaIso(String(x || '').trim().slice(0, 10));
+  }
+
+  function previaNW(nomeArq, lido, resultado) {
+    const NOME_MOD = { OP: 'Consulta gerencial de OP', PROGRAMADO: 'OP – programado', PROGRAMAR: 'OP – à programar' };
+    const todas = lido.linhas.map(function (l, i) { return Object.assign({}, l, resultado[i]); })
+      .concat(lido.ignoradas.map(function (x) { return Object.assign({ acao: 'IGNORAR', alerta: '' }, x); }))
+      .sort(function (a, b) { return a.n - b.n; });
+    const cont = function (f) { return todas.filter(f).length; };
+    const nGrava = cont(function (x) { return NW_GRAVA.indexOf(x.acao) !== -1; });
+    const chips = [['', 'Todas', todas.length]]
+      .concat(Object.keys(NW_ACAO).map(function (k) { return [k, NW_ACAO[k][1] === 'Ignorada' ? 'Ignoradas' : (k === 'ERRO' ? 'Erros' : NW_ACAO[k][1]), cont(function (x) { return x.acao === k; })]; }))
+      .concat([['ALERTA', '⚠ Parcial', cont(function (x) { return !!x.alerta; })]])
+      .filter(function (c) { return c[0] === '' || c[2] > 0; });
+    let filtroNW = '';
+    const linhaHtml = function (x) {
+      const a = NW_ACAO[x.acao] || ['t-cinza', x.acao];
+      return '<tr><td class="c">' + x.n + '</td><td class="c">' + Ui.esc(x.op || '—') + '</td><td class="c">' + Ui.esc(x.pedido || '') + '</td>' +
+        '<td>' + Ui.esc(x.cliente || '') + '</td><td>' + Ui.esc(x.cod || '') + '</td><td class="c">' + (x.qtd || '—') + '</td>' +
+        '<td class="c">' + Ui.esc(x.prazo ? x.prazo.split('-').reverse().join('/') : '—') + '</td>' +
+        '<td><span class="tag ' + a[0] + '">' + a[1] + '</span> ' + Ui.esc(x.motivo || '') + (x.alerta ? '<span class="al">⚠ ' + Ui.esc(x.alerta) + '</span>' : '') + '</td></tr>';
+    };
+    const corpoTab = function () {
+      const l = todas.filter(function (x) { return !filtroNW || (filtroNW === 'ALERTA' ? !!x.alerta : x.acao === filtroNW); });
+      return '<table><thead><tr><th>LINHA</th><th>OP</th><th>PEDIDO</th><th>CLIENTE</th><th>CÓDIGO</th><th>QTD.</th><th>PRAZO</th><th>RESULTADO</th></tr></thead><tbody>' +
+        l.map(linhaHtml).join('') + '</tbody></table>';
+    };
+    Ui.janela({
+      titulo: 'Importar do NW · prévia', largura: 1100,
+      corpo: '<div class="msg-erro"></div><p class="nw-arq">' + Ui.esc(nomeArq) + ' · ' + NOME_MOD[lido.modelo] + ' · ' + todas.length + ' linhas · ' +
+        (nGrava ? '<b>' + nGrava + ' alteraç' + (nGrava === 1 ? 'ão' : 'ões') + '</b> para gravar' : 'nada para gravar') + '. Nada foi gravado ainda.</p>' +
+        '<div class="nw-chips">' + chips.map(function (c) { return '<button type="button" data-f="' + c[0] + '"' + (c[0] === '' ? ' class="sel"' : '') + '>' + c[1] + ' <b>' + c[2] + '</b></button>'; }).join('') + '</div>' +
+        '<div class="nw-tab">' + corpoTab() + '</div>',
+      botoes: [{ texto: 'Cancelar', valor: null }, { texto: nGrava ? 'Importar ' + nGrava : 'Fechar', classe: 'pri', valor: nGrava ? 'ok' : null }],
+      antesDeFechar: async function (valor, caixa) {
+        if (valor !== 'ok') return true;
+        try {
+          const r = await Api.chamar('importarNW', { modo: 'gravar', idReq: Api.idReq(), linhas: lido.linhas });
+          const g = r.gravado, partes = [];
+          if (g.novas) partes.push(g.novas + ' OP' + (g.novas === 1 ? '' : 's') + ' nova' + (g.novas === 1 ? '' : 's'));
+          if (g.engenharia) partes.push(g.engenharia + ' em engenharia');
+          if (g.vinculadas) partes.push(g.vinculadas + ' vinculada' + (g.vinculadas === 1 ? '' : 's'));
+          if (g.prazos) partes.push(g.prazos + ' prazo' + (g.prazos === 1 ? '' : 's'));
+          Ui.toast(partes.length ? partes.join(' · ') : 'Nada mudou desde a prévia.', 'ok', 'Importação concluída');
+          carregar(true);
+          return true;
+        } catch (e) {
+          Ui.msgErro(caixa.querySelector('.msg-erro'), e.message + ' Se parte já foi gravada, importe o mesmo arquivo de novo: o que já entrou não duplica.');
+          return false;
+        }
+      }
+    });
+    // filtro pelos chips (na janela aberta)
+    const chipsEl = Array.from(document.querySelectorAll('.nw-chips')).pop();
+    if (chipsEl) chipsEl.addEventListener('click', function (ev) {
+      const b = ev.target.closest('button[data-f]'); if (!b) return;
+      filtroNW = b.dataset.f;
+      chipsEl.querySelectorAll('button').forEach(function (x) { x.classList.toggle('sel', x === b); });
+      chipsEl.parentNode.querySelector('.nw-tab').innerHTML = corpoTab();
+    });
   }
 
   // ---------- Apoio ----------
