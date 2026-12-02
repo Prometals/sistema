@@ -1108,14 +1108,14 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       const l = { n: n, op: m.op, pedido: m.pedido, cliente: m.cliente, cod: m.cod, descricao: m.descricao, liga: m.liga, qtdBase: null, nwExp: null };
       if (modelo === 'OP') {
         const sit = t('Situação OP').toUpperCase();
-        if (sit !== 'ABERTO' && sit !== 'FINAL. PARCIAL') return ign('Situação no NW: ' + (sit || '—') + '.');
+        if (sit === 'FINAL. PARCIAL') return ign('Finalizada parcial no NW: não sobe.');
+        if (sit !== 'ABERTO') return ign('Situação no NW: ' + (sit || '—') + '.');
         l.qtd = inteiroNW(v('Qtde. OP'));
         const base = numNW(v('Qtde. Base'));
         l.qtdBase = base > 0 ? base : null;
         l.prazo = isoNW(v('Prev. Término Revisado')) || isoNW(v('Previsão Término'));
         // OP com pedido: o prazo do cliente vem da carteira (Dt. Entrega); daqui só para criar
         if (l.pedido !== '-') l.prazoSoCriar = true;
-        if (sit === 'FINAL. PARCIAL') l.nwExp = Math.floor(numNW(v('Qtde. Produzida')) + 1e-9);
       } else if (modelo === 'PROGRAMADO') {
         // Programado sem OP = atendido com peça do estoque: não sobe
         if (!l.op) return ign('Programado sem OP no NW (atendido pelo estoque): não sobe.');
