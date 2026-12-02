@@ -1035,7 +1035,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
   // ============================================================
   // IMPORTAR DO NW — lê os 3 modelos de Excel do NW (reconhece pelas
   // colunas), filtra o que interessa e mostra a prévia antes de gravar.
-  //   1) Consulta gerencial de OP · 2) OP – programado · 3) OP – à programar
+  //   1) Consulta gerencial de OP · 2) OP – programado (só as linhas com OP)
+  //   3) OP – à programar (só "Programado = Não")
   // Regras de cada linha: 25_ImportarNW.gs (servidor).
   // ============================================================
   const NW_ACAO = {
@@ -1116,6 +1117,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
         if (l.pedido !== '-') l.prazoSoCriar = true;
         if (sit === 'FINAL. PARCIAL') l.nwExp = Math.floor(numNW(v('Qtde. Produzida')) + 1e-9);
       } else if (modelo === 'PROGRAMADO') {
+        // Programado sem OP = atendido com peça do estoque: não sobe
+        if (!l.op) return ign('Programado sem OP no NW (atendido pelo estoque): não sobe.');
         l.qtd = l.op ? (inteiroNW(v('Qtd. Abertura')) || inteiroNW(v('Qtd. Pedida'))) : inteiroNW(v('Qtd. Pedida'));
         l.prazo = isoNW(v('Dt. Entrega'));
         if (l.op) {
