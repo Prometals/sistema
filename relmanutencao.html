@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relatório de Manutenção · Prometals</title>
+<link rel="stylesheet" href="css/tema.css">
+<link rel="stylesheet" href="css/sistema.css">
+<style>
+/* ---------- específico desta página ---------- */
+.filtros { display: flex; gap: 10px; align-items: center; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.filtros select { height: 36px; font-size: 13px; padding: 0 10px; width: auto; min-width: 220px; }
+.filtros .esp { flex: 1; }
+.bloco + .bloco { margin-top: 14px; }
+.tab-wrap { overflow: auto; }
+table.tab td.num, table.tab th.num { text-align: center; white-space: nowrap; }
+table.tab td.dt { white-space: nowrap; }
+table.crono th.mes, table.crono td.mes { text-align: center; width: 52px; white-space: nowrap; }
+table.crono td.mes.x { font-weight: 700; color: var(--destaque); }
+.t-verde { background: var(--card-verde); color: var(--card-verde-t); }
+html:not(.tema-claro) .t-verde { background: rgba(52,211,153,.14); color: #6ee7b7; }
+.mut { color: var(--texto-suave); }
+@media (max-width: 760px) { .filtros select { min-width: 100%; } }
+</style>
+</head>
+<body>
+
+<!-- Relatório de Manutenção — por máquina: o plano (última / próxima),
+     o cronograma dos próximos 12 meses (X no mês em que cai) e o
+     histórico do que foi feito. O botão Imprimir sai preto no branco. -->
+<main class="conteudo">
+  <div class="tit-pagina">
+    <div><h1>Relatório de Manutenção</h1><p>Plano, cronograma de 12 meses e histórico de cada máquina</p></div>
+  </div>
+
+  <div class="filtros">
+    <select id="fMaq" title="Máquina"><option value="">Carregando…</option></select>
+    <select id="fHist" title="Período do histórico">
+      <option value="3">Histórico: últimos 3 meses</option>
+      <option value="6">Histórico: últimos 6 meses</option>
+      <option value="12" selected>Histórico: últimos 12 meses</option>
+      <option value="0">Histórico: tudo</option>
+    </select>
+    <span class="esp"></span>
+    <button class="btn2" id="bt-imp" disabled title="Imprimir"><svg class="i"><use href="#i-imp"/></svg>Imprimir</button>
+  </div>
+
+  <div id="conteudo"><div class="bloco"><div class="carregando">Carregando…</div></div></div>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/icones.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/shell.js"></script>
+<script>
+Sessao.iniciarPagina('relmanutencao').then(function (ctx) {
+  const $ = function (s) { return document.querySelector(s); };
+  const e = Ui.esc;
+  const CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const UN = { DIAS: ['dia', 'dias'], MESES: ['mês', 'meses'], ANOS: ['ano', 'anos'] };
+  let rel = null;   // resposta do servidor para a máquina escolhida
+
+  carregar('');
+
+  async function carregar(idMaq) {
+    try {
+      const r = await Api.chamar('manutRelatorio', { idMaquina: idMaq });
+      if (idMaq !== ($('#fMaq').value || '') && idMaq) return;   // trocou de máquina no meio
+      montarMaquinas(r.maquinas, idMaq);
+      if (!idMaq && r.maquinas.length) { carregar($('#fMaq').value); return; }
+      rel = r;
+      desenhar();
+    } catch (err) {
+      Ui.erro(err);
+      $('#conteudo').innerHTML = '<div class="bloco"><div class="vazio">Não foi possível carregar. ' + e(err.message) + '</div></div>';
+    }
+  }
+
+  function montarMaquinas(lista, atual) {
+    if (!lista.length) { $('#fMaq').innerHTML = '<option value="">Nenhuma máquina cadastrada</option>'; return; }
+    $('#fMaq').innerHTML = lista.map(function (m) { return '<option value="' + e(m.id) + '">' + e(m.nome) + ' · ' + e(m.setor) + '</option>'; }).join('');
+    if (atual) $('#fMaq').value = atual;
+  }
+
+  // ---------- Apoio ----------
+  function periodo(x) { const u = UN[x.un] || ['', '']; return x.qtd + ' ' + (x.qtd === 1 ? u[0] : u[1]); }
+  function deBR(t) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t || ''); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; }
+  function somar(d, qtd, un) {
+    if (un === 'DIAS') return new Date(d.getFullYear(), d.getMonth(), d.getDate() + qtd);
+    const meses = un === 'ANOS' ? qtd * 12 : qtd;
+    const alvo = new Date(d.getFullYear(), d.getMonth() + meses, 1);
+    alvo.setDate(Math.min(d.getDate(), new Date(alvo.getFullYear(), alvo.getMonth() + 1, 0).getDate()));
+    return alvo;
+  }
+  function situacaoTxt(x) {
+    if (x.status === 'VENCIDA') return 'Vencida há ' + (-x.dias) + ' dia' + (x.dias === -1 ? '' : 's');
+    if (x.status === 'VENCE') return x.dias === 0 ? 'Vence hoje' : 'Vence em ' + x.dias + ' dia' + (x.dias === 1 ? '' : 's');
+    return x.status === 'EM_DIA' ? 'Em dia' : '—';
+  }
+  function situacaoTag(x) {
+    const c = { VENCIDA: 't-verm', VENCE: 't-amar', EM_DIA: 't-verde' }[x.status];
+    return c ? '<span class="tag ' + c + '">' + situacaoTxt(x) + '</span>' : '<span class="mut">—</span>';
+  }
+
+  // 12 meses a partir do mês atual. Cada item marca os meses em que a
+  // manutenção cai (a partir da próxima; vencida conta no mês atual).
+  function cronograma() {
+    const hoje = deBR(rel.hoje) || new Date();
+    const meses = [];
+    for (let i = 0; i < 12; i++) meses.push(new Date(hoje.getFullYear(), hoje.getMonth() + i, 1));
+    const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 12, 1);
+    const linhas = rel.itens.map(function (x) {
+      const cont = new Array(12).fill(0);
+      let d = deBR(x.proxima);
+      if (d && x.qtd > 0) {
+        if (d < hoje) d = hoje;
+        for (let n = 0; d < fim && n < 500; n++) {
+          cont[(d.getFullYear() - hoje.getFullYear()) * 12 + d.getMonth() - hoje.getMonth()]++;
+          d = somar(d, x.qtd, x.un);
+        }
+      }
+      return { x: x, cont: cont };
+    });
+    return { meses: meses, linhas: linhas };
+  }
+  function marca(n) { return n === 0 ? '' : (n === 1 ? 'X' : n + '×'); }
+  function rotMes(d) { return CURTO[d.getMonth()] + '/' + String(d.getFullYear()).slice(2); }
+
+  // Histórico dentro do período escolhido
+  function historico() {
+    const n = Number($('#fHist').value);
+    const nomeItem = {};
+    rel.itens.forEach(function (x) { nomeItem[x.id] = x.item; });
+    let lista = rel.historico;
+    if (n) {
+      const hoje = deBR(rel.hoje) || new Date();
+      const corte = new Date(hoje.getFullYear(), hoje.getMonth() - n, hoje.getDate());
+      const dia = Math.round(Date.UTC(corte.getFullYear(), corte.getMonth(), corte.getDate()) / 86400000);
+      lista = lista.filter(function (h) { return h.dia >= dia; });
+    }
+    return lista.map(function (h) { return Object.assign({ item: nomeItem[h.idItem] || '' }, h); });
+  }
+
+  // ---------- Desenho ----------
+  function desenhar() {
+    $('#bt-imp').disabled = !(rel && rel.maquina);
+    if (!rel || !rel.maquina) {
+      $('#conteudo').innerHTML = '<div class="bloco"><div class="vazio">Nenhuma máquina cadastrada. Cadastre no <b>Plano de Manutenção</b>.</div></div>';
+      return;
+    }
+    const cr = cronograma(), hist = historico();
+    $('#conteudo').innerHTML =
+      '<div class="bloco"><div class="bloco-cab"><h3>Plano · ' + e(rel.maquina.nome) + ' · ' + e(rel.maquina.setor) + '</h3></div><div class="tab-wrap">' +
+      (rel.itens.length ? '<table class="tab"><thead><tr><th class="num">Item</th><th>Serviço</th><th class="num">Período</th><th class="num">Última</th><th class="num">Próxima</th><th>Situação</th></tr></thead><tbody>' +
+        rel.itens.map(function (x) {
+          return '<tr><td class="num">' + x.item + '</td><td>' + e(x.descricao) + '</td><td class="num">' + e(periodo(x)) + '</td>' +
+            '<td class="num dt">' + e(x.ultima || '—') + '</td><td class="num dt">' + e(x.proxima || '—') + '</td><td>' + situacaoTag(x) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<div class="vazio">Esta máquina ainda não tem itens.</div>') + '</div></div>' +
+
+      (rel.itens.length ? '<div class="bloco"><div class="bloco-cab"><h3>Cronograma · ' + rotMes(cr.meses[0]) + ' a ' + rotMes(cr.meses[11]) + '</h3></div><div class="tab-wrap">' +
+        '<table class="tab crono"><thead><tr><th class="num">Item</th><th>Serviço</th>' + cr.meses.map(function (m) { return '<th class="mes">' + rotMes(m) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        cr.linhas.map(function (l) {
+          return '<tr><td class="num">' + l.x.item + '</td><td>' + e(l.x.descricao) + '</td>' +
+            l.cont.map(function (n) { return '<td class="mes' + (n ? ' x' : '') + '">' + marca(n) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div></div>' : '') +
+
+      '<div class="bloco"><div class="bloco-cab"><h3>Histórico de manutenções</h3></div><div class="tab-wrap">' +
+      (hist.length ? '<table class="tab"><thead><tr><th class="num">Feita em</th><th class="num">Item</th><th>Serviço</th><th>Registrado por</th><th>Observação</th></tr></thead><tbody>' +
+        hist.map(function (h) {
+          return '<tr><td class="num dt">' + e(h.data) + '</td><td class="num">' + e(String(h.item || '—')) + '</td><td>' + e(h.descricao) + '</td><td>' + e(h.usuario) + '</td><td>' + e(h.obs || '') + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<div class="vazio">Nenhuma manutenção registrada no período.</div>') + '</div></div>';
+  }
+
+  // ---------- Eventos ----------
+  $('#fMaq').addEventListener('change', function () {
+    $('#conteudo').innerHTML = '<div class="bloco"><div class="carregando">Carregando…</div></div>';
+    $('#bt-imp').disabled = true;
+    carregar($('#fMaq').value);
+  });
+  $('#fHist').addEventListener('change', function () { if (rel) desenhar(); });
+  $('#bt-imp').addEventListener('click', imprimir);
+
+  // ---------- Impressão: preto no branco, negrito só no título e nos cabeçalhos ----------
+  function imprimir() {
+    if (!rel || !rel.maquina) return;
+    const cr = cronograma(), hist = historico();
+    const nHist = Number($('#fHist').value);
+    const w = window.open('', '_blank');
+    if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return; }
+    const tabItens = rel.itens.length ? '<table><thead><tr><th class="c">ITEM</th><th>SERVIÇO</th><th class="c">PERÍODO</th><th class="c">ÚLTIMA</th><th class="c">PRÓXIMA</th><th>SITUAÇÃO</th></tr></thead><tbody>' +
+      rel.itens.map(function (x) {
+        return '<tr><td class="c">' + x.item + '</td><td>' + e(x.descricao) + '</td><td class="c">' + e(periodo(x)) + '</td><td class="c">' + e(x.ultima || '-') + '</td><td class="c">' + e(x.proxima || '-') + '</td><td>' + e(situacaoTxt(x)) + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<p>Sem itens cadastrados.</p>';
+    const tabCrono = rel.itens.length ? '<table><thead><tr><th class="c">ITEM</th><th>SERVIÇO</th>' + cr.meses.map(function (m) { return '<th class="m">' + rotMes(m).toUpperCase() + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      cr.linhas.map(function (l) {
+        return '<tr><td class="c">' + l.x.item + '</td><td>' + e(l.x.descricao) + '</td>' + l.cont.map(function (n) { return '<td class="m">' + marca(n) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody></table>' : '';
+    const tabHist = hist.length ? '<table><thead><tr><th class="c">FEITA EM</th><th class="c">ITEM</th><th>SERVIÇO</th><th>REGISTRADO POR</th><th>OBSERVAÇÃO</th></tr></thead><tbody>' +
+      hist.map(function (h) {
+        return '<tr><td class="c">' + e(h.data) + '</td><td class="c">' + e(String(h.item || '-')) + '</td><td>' + e(h.descricao) + '</td><td>' + e(h.usuario) + '</td><td>' + e(h.obs || '') + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<p>Nenhuma manutenção registrada no período.</p>';
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>PLANO DE MANUTENÇÃO</title>
+  <style>
+    @page{size:A4 landscape;margin:10mm}
+    body{font-family:Arial;margin:0;padding:0;color:#000;background:#fff}
+    h2{font-size:16px;margin:0 0 4px}
+    h3{font-size:12px;margin:16px 0 6px}
+    .sub{font-size:10px;margin-bottom:6px;font-weight:normal;line-height:1.5}
+    p{font-size:10px;margin:0}
+    table{width:100%;border-collapse:collapse}
+    th,td{border:1px solid #000;padding:4px 5px;font-size:10px;text-align:left;font-weight:normal}
+    th{font-weight:bold}
+    .c{text-align:center;white-space:nowrap}
+    .m{text-align:center;width:38px;white-space:nowrap}
+    thead{display:table-header-group}
+    tr{page-break-inside:avoid;break-inside:avoid}
+    h3{page-break-after:avoid;break-after:avoid}
+  </style></head>
+  <body><h2>PLANO DE MANUTENÇÃO PREVENTIVA — ${e(rel.maquina.nome)}</h2>
+  <div class="sub">Setor: ${e(rel.maquina.setor)} &nbsp;|&nbsp; ${rel.itens.length} ite${rel.itens.length === 1 ? 'm' : 'ns'} &nbsp;|&nbsp; Emitido em: ${new Date().toLocaleString('pt-BR')}</div>
+  <h3>ITENS</h3>${tabItens}
+  ${tabCrono ? '<h3>CRONOGRAMA — ' + rotMes(cr.meses[0]).toUpperCase() + ' A ' + rotMes(cr.meses[11]).toUpperCase() + '</h3>' + tabCrono : ''}
+  <h3>HISTÓRICO DE MANUTENÇÕES${nHist ? ' — ÚLTIMOS ' + nHist + ' MESES' : ''}</h3>${tabHist}
+  <script>window.onload=function(){window.print();};<\/script></body></html>`);
+    w.document.close();
+  }
+});
+</script>
+</body>
+</html>

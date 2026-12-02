@@ -6,7 +6,19 @@
 <title>Visão geral · Prometals</title>
 <link rel="stylesheet" href="css/tema.css">
 <link rel="stylesheet" href="css/sistema.css">
-<style>#atualizar.girando svg { animation: gira .8s linear infinite; }</style>
+<style>#atualizar.girando svg { animation: gira .8s linear infinite; }
+/* Aviso da manutenção preventiva (só para quem abre o Plano de Manutenção) */
+.aviso-manut { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 14px; padding: 11px 14px; border-radius: 10px;
+  border: 1px solid rgba(234,179,8,.45); background: rgba(234,179,8,.12); color: var(--texto); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.aviso-manut svg { width: 18px; height: 18px; flex: none; color: #eab308; }
+.aviso-manut:hover { background: rgba(234,179,8,.2); }
+.aviso-manut.vencida { border-color: rgba(220,38,38,.45); background: rgba(220,38,38,.12); }
+.aviso-manut.vencida svg { color: #dc2626; }
+.aviso-manut.vencida:hover { background: rgba(220,38,38,.2); }
+.aviso-manut .ir { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--destaque); white-space: nowrap; }
+html.tema-claro .aviso-manut svg { color: #a16207; }
+html.tema-claro .aviso-manut.vencida svg { color: #b91c1c; }
+</style>
 </head>
 <body>
 
@@ -21,6 +33,8 @@
     </div>
   </div>
 
+  <!-- aviso da manutenção: aparece só quando há item vencido ou vencendo em até 7 dias -->
+  <button type="button" class="aviso-manut" id="aviso-manut" hidden></button>
   <!-- indicadores: cards no computador, pílulas no celular -->
   <div class="kpis so-desk" id="kpis" hidden></div>
   <div class="kpi-mini so-mob" id="kpis-mob" hidden></div>
@@ -60,8 +74,10 @@ Sessao.iniciarPagina('inicio').then(function (ctx) {
     $('bloco-atencao').innerHTML = '<div class="vazio">Os indicadores da produção aparecem para quem tem acesso ao <b>Dashboard BI</b>.<br>Use os atalhos ao lado para abrir suas páginas.</div>';
     return;
   }
+  avisoManutencao();
   carregar();
-  $('atualizar').addEventListener('click', function () { carregar(true); });
+  $('atualizar').addEventListener('click', function () { carregar(true); avisoManutencao(); });
+  setInterval(function () { if (!document.hidden) avisoManutencao(); }, 5 * 60 * 1000);
   setInterval(function () { if (!document.hidden) carregar(); }, 5 * 60 * 1000);
 
   // ---------- Dados ----------
@@ -84,6 +100,25 @@ Sessao.iniciarPagina('inicio').then(function (ctx) {
       if (forcar) $('atualizar').classList.remove('girando');
     }
   }
+
+  // Manutenção preventiva: vencidas e as que vencem nos próximos 7 dias
+  // (para sentar com o gerente e programar a semana). Clique abre o plano.
+  async function avisoManutencao() {
+    if (!podeAbrir('manutencao')) return;
+    try {
+      const r = await Api.chamar('manutAlerta', {});
+      const el = $('aviso-manut');
+      const v = Number(r.vencidas) || 0, p = Number(r.vencem) || 0;
+      if (!r.acesso || (!v && !p)) { el.hidden = true; return; }
+      const partes = [];
+      if (v) partes.push(v + (v === 1 ? ' manutenção vencida' : ' manutenções vencidas'));
+      if (p) partes.push(p + (p === 1 ? ' manutenção vence' : ' manutenções vencem') + ' nos próximos 7 dias');
+      el.className = 'aviso-manut' + (v ? ' vencida' : '');
+      el.innerHTML = Ui.ic('i-ferramenta') + '<span><b>Manutenção:</b> ' + Ui.esc(partes.join(' · ')) + '</span><span class="ir">Abrir o plano →</span>';
+      el.hidden = false;
+    } catch (e) { /* o aviso não pode atrapalhar a Visão geral */ }
+  }
+  $('aviso-manut').addEventListener('click', function () { location.href = 'manutencao.html'; });
 
   // Mesmas regras do PCP · Monitor e do BI antigo (js/cronograma.js):
   // em produção = tem nº de OP · prazo vencido = passou o prazo do cliente ·

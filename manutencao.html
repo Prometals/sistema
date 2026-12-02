@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plano de Manutenção · Prometals</title>
+<link rel="stylesheet" href="css/tema.css">
+<link rel="stylesheet" href="css/sistema.css">
+<style>
+/* ---------- específico desta página ---------- */
+.placar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+.pc { display: flex; align-items: center; gap: 12px; background: var(--painel); border: 1px solid var(--linha); border-left: 4px solid var(--c); border-radius: 12px; padding: 12px 16px; min-width: 0;
+      cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.pc:hover { border-color: var(--c); }
+.pc.sel { outline: 2px solid var(--c); outline-offset: -1px; }
+.pc .tx { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.pc .tx span { font-size: 11px; font-weight: 800; letter-spacing: .6px; color: var(--texto-suave); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc .tx b { font-size: 24px; font-variant-numeric: tabular-nums; }
+.pc .tx small { font-size: 11px; font-weight: 600; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc svg { color: var(--c); flex: none; }
+
+.filtros { display: flex; gap: 10px; align-items: center; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.filtros select, .filtros input { height: 36px; font-size: 13px; padding: 0 10px; width: auto; }
+.filtros select { min-width: 220px; }
+.filtros .f-busca { flex: 1; min-width: 200px; position: relative; }
+.filtros .f-busca input { width: 100%; padding-left: 34px; }
+.filtros .f-busca svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--texto-suave); }
+
+.tab-wrap { overflow: auto; max-height: calc(100vh - 300px); min-height: 240px; }
+.tab-wrap table.tab thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+html.tema-claro .tab-wrap table.tab thead th { background: #f1f5f9; }
+table.tab td.num, table.tab th.num { text-align: center; white-space: nowrap; }
+table.tab td.dt { white-space: nowrap; }
+table.tab td.acoes { white-space: nowrap; text-align: right; width: 1%; }
+table.tab td.acoes .acs { display: flex; gap: 4px; justify-content: flex-end; }
+.bt-ic { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+.bt-ic svg { width: 16px; height: 16px; }
+.bt-ic.feito { color: #16a34a; }
+.bt-ic.feito:hover { border-color: #16a34a; }
+.bt-ic:hover { border-color: var(--destaque); }
+.t-verde { background: var(--card-verde); color: var(--card-verde-t); }
+html:not(.tema-claro) .t-verde { background: rgba(52,211,153,.14); color: #6ee7b7; }
+.mut { color: var(--texto-suave); }
+tr.grupo td { background: var(--painel-2); font-size: 12px; font-weight: 700; color: var(--texto-suave); letter-spacing: .3px; }
+
+/* janelas de cadastro */
+.frm-m { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.frm-m .inteira { grid-column: 1 / -1; }
+.frm-m .campo { margin-bottom: 12px; }
+.frm-m .campo input, .frm-m .campo select { height: 40px; padding: 0 10px; }
+.per { display: grid; grid-template-columns: 90px 1fr; gap: 8px; }
+.nova-data { margin: 2px 0 0; font-size: 13px; color: var(--texto-suave); }
+.nova-data b { color: var(--texto); }
+
+@media (max-width: 760px) {
+  .placar { grid-template-columns: 1fr; }
+  .tab-wrap { max-height: none; }
+  .filtros select, .filtros .f-busca { min-width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<!-- Plano de Manutenção — preventiva das máquinas.
+     Cada item tem o período (dias / meses / anos) e a data da última
+     manutenção; o sistema calcula a próxima. 7 dias antes ela fica
+     amarela (e aparece na Visão geral) para dar tempo de programar.
+     ✓ registra a manutenção feita: a data vira a nova "última". -->
+<main class="conteudo">
+  <div class="tit-pagina">
+    <div><h1>Plano de Manutenção</h1><p>Preventiva: a próxima data é a última manutenção + o período</p></div>
+  </div>
+
+  <div class="placar" id="placar"></div>
+
+  <div class="filtros">
+    <select id="fMaq" title="Máquina"><option value="">Todas as máquinas</option></select>
+    <button class="btn2" id="bt-nova-maq" data-editar title="Nova máquina"><svg class="i"><use href="#i-mais"/></svg>Nova máquina</button>
+    <button class="btn2" id="bt-edit-maq" data-editar disabled title="Editar a máquina escolhida"><svg class="i"><use href="#i-lapis"/></svg>Editar máquina</button>
+    <div class="f-busca"><svg class="i"><use href="#i-busca"/></svg><input id="busca" placeholder="Buscar serviço…" autocomplete="off"></div>
+    <button class="btn2" id="bt-novo-item" data-editar disabled title="Novo item na máquina escolhida"><svg class="i"><use href="#i-mais"/></svg>Novo item</button>
+  </div>
+
+  <div class="bloco" style="padding:0">
+    <div class="tab-wrap" data-encher>
+      <table class="tab">
+        <thead><tr>
+          <th class="num">Item</th><th>Serviço</th><th class="num">Período</th><th class="num">Última</th><th class="num">Próxima</th><th>Situação</th><th class="acoes" id="th-acoes"></th>
+        </tr></thead>
+        <tbody id="linhas"><tr><td colspan="7"><div class="carregando">Carregando…</div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/icones.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/shell.js"></script>
+<script>
+Sessao.iniciarPagina('manutencao').then(function (ctx) {
+  const $ = function (s) { return document.querySelector(s); };
+  const e = Ui.esc;
+  let dados = { hoje: '', maquinas: [], itens: [] };
+  let filtroCard = '';   // VENCIDA · VENCE · EM_DIA ('' = todos)
+
+  if (!ctx.podeEditar) { document.querySelectorAll('[data-editar]').forEach(function (b) { b.hidden = true; }); $('#th-acoes').hidden = true; }
+
+  carregar();
+
+  async function carregar() {
+    try {
+      dados = await Api.chamar('manutPlano', {});
+      montarMaquinas();
+      desenhar();
+    } catch (err) {
+      Ui.erro(err);
+      $('#linhas').innerHTML = '<tr><td colspan="7"><div class="vazio">Não foi possível carregar. ' + e(err.message) + '</div></td></tr>';
+    }
+  }
+
+  // ---------- Apoio ----------
+  const UN = { DIAS: ['dia', 'dias'], MESES: ['mês', 'meses'], ANOS: ['ano', 'anos'] };
+  function periodo(x) { const u = UN[x.un] || ['', '']; return x.qtd + ' ' + (x.qtd === 1 ? u[0] : u[1]); }
+  function maquina(id) { return dados.maquinas.find(function (m) { return m.id === id; }); }
+  function paraISO(br) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
+  function deISO(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; }
+  function br(d) { return d ? String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear() : ''; }
+  // Mesma conta do servidor: dias somam no calendário; mês/ano mantém o dia (31/01 + 1 mês = 28/02)
+  function somar(d, qtd, un) {
+    if (un === 'DIAS') return new Date(d.getFullYear(), d.getMonth(), d.getDate() + qtd);
+    const meses = un === 'ANOS' ? qtd * 12 : qtd;
+    const alvo = new Date(d.getFullYear(), d.getMonth() + meses, 1);
+    alvo.setDate(Math.min(d.getDate(), new Date(alvo.getFullYear(), alvo.getMonth() + 1, 0).getDate()));
+    return alvo;
+  }
+  function situacao(x) {
+    if (x.status === 'VENCIDA') { const n = -x.dias; return '<span class="tag t-verm">Vencida há ' + n + ' dia' + (n === 1 ? '' : 's') + '</span>'; }
+    if (x.status === 'VENCE') return '<span class="tag t-amar">' + (x.dias === 0 ? 'Vence hoje' : 'Vence em ' + x.dias + ' dia' + (x.dias === 1 ? '' : 's')) + '</span>';
+    if (x.status === 'EM_DIA') return '<span class="tag t-verde">Em dia</span>';
+    return '<span class="mut">—</span>';
+  }
+
+  // ---------- Desenho ----------
+  function montarMaquinas() {
+    const atual = $('#fMaq').value;
+    $('#fMaq').innerHTML = '<option value="">Todas as máquinas</option>' + dados.maquinas.map(function (m) {
+      return '<option value="' + e(m.id) + '">' + e(m.nome) + ' · ' + e(m.setor) + '</option>';
+    }).join('');
+    // Volta na máquina que estava; com uma máquina só, já abre nela
+    if (atual && maquina(atual)) $('#fMaq').value = atual;
+    else if (!atual && dados.maquinas.length === 1 && !montarMaquinas.feito) $('#fMaq').value = dados.maquinas[0].id;
+    montarMaquinas.feito = true;
+  }
+
+  function desenhar() { desenharPlacar(); desenharLista(); atualizarBotoes(); }
+
+  // Cards contam a máquina escolhida (ou todas)
+  function daMaquina() { const m = $('#fMaq').value; return dados.itens.filter(function (x) { return !m || x.idMaquina === m; }); }
+
+  function desenharPlacar() {
+    const base = daMaquina();
+    const n = function (st) { return base.filter(function (x) { return x.status === st; }).length; };
+    const card = function (st, cor, ic, titulo, sub) {
+      return '<button type="button" class="pc' + (filtroCard === st ? ' sel' : '') + '" data-card="' + st + '" style="--c:' + cor + '" title="Clique para filtrar">' +
+        '<div class="tx"><span>' + titulo + '</span><b>' + n(st) + '</b><small>' + sub + '</small></div>' + Ui.ic(ic) + '</button>';
+    };
+    $('#placar').innerHTML =
+      card('VENCIDA', '#dc2626', 'i-alerta', 'Vencidas', 'passou da data: fazer já') +
+      card('VENCE', '#eab308', 'i-relogio', 'Vencem em até 7 dias', 'programar para a próxima semana') +
+      card('EM_DIA', '#16a34a', 'i-check', 'Em dia', 'nada a fazer agora');
+  }
+
+  function visiveis() {
+    const b = $('#busca').value.toUpperCase().trim();
+    return daMaquina().filter(function (x) {
+      if (filtroCard && x.status !== filtroCard) return false;
+      if (b && x.descricao.toUpperCase().indexOf(b) === -1) return false;
+      return true;
+    });
+  }
+
+  function desenharLista() {
+    const lista = visiveis();
+    const todas = !$('#fMaq').value;
+    const ed = ctx.podeEditar;
+    const linha = function (x) {
+      return '<tr data-id="' + e(x.id) + '"><td class="num">' + x.item + '</td><td>' + e(x.descricao) + '</td>' +
+        '<td class="num">' + e(periodo(x)) + '</td><td class="num dt">' + e(x.ultima || '—') + '</td><td class="num dt">' + e(x.proxima || '—') + '</td>' +
+        '<td>' + situacao(x) + '</td>' +
+        (ed ? '<td class="acoes"><div class="acs"><button class="bt-ic feito" data-feito title="Manutenção feita">' + Ui.ic('i-check') + '</button>' +
+              '<button class="bt-ic" data-edit title="Editar item">' + Ui.ic('i-lapis') + '</button></div></td>' : '') + '</tr>';
+    };
+    let html = '';
+    if (todas) {
+      // Todas as máquinas: um bloco por máquina
+      dados.maquinas.forEach(function (m) {
+        const dela = lista.filter(function (x) { return x.idMaquina === m.id; });
+        if (!dela.length) return;
+        html += '<tr class="grupo"><td colspan="' + (ed ? 7 : 6) + '">' + e(m.nome) + ' · ' + e(m.setor) + '</td></tr>' + dela.map(linha).join('');
+      });
+    } else {
+      html = lista.map(linha).join('');
+    }
+    let vazio = 'Nenhum item encontrado.';
+    if (!dados.maquinas.length) vazio = ed ? 'Nenhuma máquina cadastrada. Comece pela <b>Nova máquina</b>.' : 'Nenhuma máquina cadastrada.';
+    else if (!todas && !daMaquina().length) vazio = ed ? 'Esta máquina ainda não tem itens. Use o <b>Novo item</b>.' : 'Esta máquina ainda não tem itens.';
+    $('#linhas').innerHTML = html || '<tr><td colspan="7"><div class="vazio">' + vazio + '</div></td></tr>';
+  }
+
+  function atualizarBotoes() {
+    const tem = !!$('#fMaq').value;
+    $('#bt-edit-maq').disabled = !tem;
+    $('#bt-novo-item').disabled = !tem;
+  }
+
+  // ---------- Eventos ----------
+  $('#fMaq').addEventListener('change', desenhar);
+  $('#busca').addEventListener('input', desenharLista);
+  $('#placar').addEventListener('click', function (ev) {
+    const c = ev.target.closest('[data-card]'); if (!c) return;
+    filtroCard = filtroCard === c.dataset.card ? '' : c.dataset.card;
+    desenharPlacar(); desenharLista();
+  });
+  $('#bt-nova-maq').addEventListener('click', function () { janelaMaquina(null); });
+  $('#bt-edit-maq').addEventListener('click', function () { const m = maquina($('#fMaq').value); if (m) janelaMaquina(m); });
+  $('#bt-novo-item').addEventListener('click', function () { janelaItem(null); });
+  $('#linhas').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button'); if (!b) return;
+    const x = dados.itens.find(function (i) { return i.id === b.closest('tr').dataset.id; }); if (!x) return;
+    if (b.hasAttribute('data-feito')) janelaFeito(x);
+    if (b.hasAttribute('data-edit')) janelaItem(x);
+  });
+
+  // ---------- Janelas ----------
+  function erroNa(caixa, msg) { Ui.msgErro(caixa.querySelector('.msg-erro'), msg); return false; }
+
+  async function janelaMaquina(m) {
+    const setores = Array.from(new Set(dados.maquinas.map(function (x) { return x.setor; })));
+    const botoes = [{ texto: 'Cancelar', valor: null }, { texto: 'Salvar', classe: 'pri', valor: 'salvar' }];
+    if (m) botoes.unshift({ texto: 'Remover máquina', classe: 'esq perigo', valor: 'remover' });
+    const r = await Ui.janela({
+      titulo: m ? 'Editar máquina' : 'Nova máquina', largura: 460,
+      corpo: '<div class="msg-erro"></div><div class="frm-m">' +
+        '<label class="campo inteira">Nome da máquina<input id="m-nome" maxlength="80" value="' + e(m ? m.nome : '') + '" placeholder="Ex.: MISTURADOR CONTÍNUO"></label>' +
+        '<label class="campo inteira">Setor<input id="m-setor" maxlength="40" list="m-setores" value="' + e(m ? m.setor : '') + '" placeholder="Ex.: MOLDAGEM"></label>' +
+        '<datalist id="m-setores">' + setores.map(function (s) { return '<option value="' + e(s) + '">'; }).join('') + '</datalist></div>',
+      botoes: botoes,
+      antesDeFechar: async function (valor, caixa) {
+        try {
+          if (valor === 'remover') {
+            const n = dados.itens.filter(function (x) { return x.idMaquina === m.id; }).length;
+            const ok = await Ui.confirmar({ titulo: 'Remover máquina', texto: m.nome + (n ? ' e seus ' + n + ' item(ns) saem do plano.' : ' sai do plano.') + ' O histórico fica guardado.', ok: 'Remover', perigo: true });
+            if (!ok) return false;
+            await Api.chamar('manutSalvarMaquina', { id: m.id, remover: true });
+            Ui.toast(m.nome + ' removida do plano.', 'ok');
+            return true;
+          }
+          const nome = caixa.querySelector('#m-nome').value.trim(), setor = caixa.querySelector('#m-setor').value.trim();
+          if (!nome) return erroNa(caixa, 'Informe o nome da máquina.');
+          if (!setor) return erroNa(caixa, 'Informe o setor.');
+          const res = await Api.chamar('manutSalvarMaquina', { id: m ? m.id : '', nome: nome, setor: setor });
+          Ui.toast('Máquina salva.', 'ok');
+          $('#fMaq').dataset.ir = res.id;
+          return true;
+        } catch (err) { return erroNa(caixa, err.message); }
+      }
+    });
+    if (r) {
+      const ir = $('#fMaq').dataset.ir; delete $('#fMaq').dataset.ir;
+      await carregar();
+      if (r === 'salvar' && ir && maquina(ir)) { $('#fMaq').value = ir; desenhar(); }
+      if (r === 'remover') { $('#fMaq').value = ''; desenhar(); }
+    }
+  }
+
+  async function janelaItem(x) {
+    const idMaq = x ? x.idMaquina : $('#fMaq').value;
+    const m = maquina(idMaq); if (!m) return;
+    const proxNum = dados.itens.filter(function (i) { return i.idMaquina === idMaq; }).reduce(function (s, i) { return Math.max(s, i.item); }, 0) + 1;
+    const hojeISO = paraISO(dados.hoje);
+    const opUn = function (v) { return ['DIAS', 'MESES', 'ANOS'].map(function (u) { return '<option value="' + u + '"' + (u === v ? ' selected' : '') + '>' + u.charAt(0) + u.slice(1).toLowerCase() + '</option>'; }).join(''); };
+    const botoes = [{ texto: 'Cancelar', valor: null }, { texto: 'Salvar', classe: 'pri', valor: 'salvar' }];
+    if (x) botoes.unshift({ texto: 'Remover item', classe: 'esq perigo', valor: 'remover' });
+    const r = await Ui.janela({
+      titulo: x ? 'Editar item' : 'Novo item', subtitulo: m.nome + ' · ' + m.setor, largura: 520,
+      corpo: '<div class="msg-erro"></div><div class="frm-m">' +
+        '<label class="campo">Nº do item<input id="i-num" type="number" min="1" step="1" inputmode="numeric" value="' + (x ? x.item : proxNum) + '"></label>' +
+        '<label class="campo">A cada<span class="per"><input id="i-qtd" type="number" min="1" step="1" inputmode="numeric" value="' + (x ? x.qtd : '') + '" placeholder="60">' +
+        '<select id="i-un">' + opUn(x ? x.un : 'DIAS') + '</select></span></label>' +
+        '<label class="campo inteira">Descrição do serviço<input id="i-desc" maxlength="150" value="' + e(x ? x.descricao : '') + '" placeholder="Ex.: Troca da mangueira cristal 1/2&quot; x 2,0 mm"></label>' +
+        '<label class="campo">Última manutenção<input id="i-ult" type="date" max="' + hojeISO + '" value="' + e(x ? paraISO(x.ultima) : '') + '"></label>' +
+        '<div class="campo"><span>Próxima</span><p class="nova-data" id="i-prox">—</p></div></div>',
+      botoes: botoes,
+      antesDeFechar: async function (valor, caixa) {
+        try {
+          if (valor === 'remover') {
+            const ok = await Ui.confirmar({ titulo: 'Remover item', texto: 'Item ' + x.item + ' (' + x.descricao + ') sai do plano. O histórico fica guardado.', ok: 'Remover', perigo: true });
+            if (!ok) return false;
+            await Api.chamar('manutSalvarItem', { id: x.id, remover: true });
+            Ui.toast('Item removido do plano.', 'ok');
+            return true;
+          }
+          const v = lerItem(caixa);
+          if (!(v.item > 0)) return erroNa(caixa, 'Informe o nº do item.');
+          if (!v.descricao) return erroNa(caixa, 'Informe a descrição do serviço.');
+          if (!(v.qtd > 0)) return erroNa(caixa, 'Informe de quanto em quanto tempo (ex.: 60 dias).');
+          if (!v.ultima) return erroNa(caixa, 'Informe a data da última manutenção.');
+          if (v.ultima > hojeISO) return erroNa(caixa, 'A última manutenção não pode ser depois de hoje.');
+          await Api.chamar('manutSalvarItem', Object.assign({ id: x ? x.id : '', idMaquina: idMaq }, v));
+          Ui.toast('Item salvo.', 'ok');
+          return true;
+        } catch (err) { return erroNa(caixa, err.message); }
+      }
+    });
+    if (r) await carregar();
+  }
+  function lerItem(caixa) {
+    return {
+      item: Number(caixa.querySelector('#i-num').value), descricao: caixa.querySelector('#i-desc').value.trim(),
+      qtd: Number(caixa.querySelector('#i-qtd').value), un: caixa.querySelector('#i-un').value, ultima: caixa.querySelector('#i-ult').value
+    };
+  }
+  // Próxima data ao vivo na janela do item
+  document.addEventListener('input', function (ev) {
+    const caixa = ev.target.closest('.modal-caixa'); if (!caixa || !caixa.querySelector('#i-prox')) return;
+    const v = lerItem(caixa), d = deISO(v.ultima);
+    caixa.querySelector('#i-prox').innerHTML = d && v.qtd > 0 && Math.floor(v.qtd) === v.qtd ? '<b>' + br(somar(d, v.qtd, v.un)) + '</b>' : '—';
+  });
+  document.addEventListener('change', function (ev) { if (ev.target.id === 'i-un') ev.target.dispatchEvent(new Event('input', { bubbles: true })); });
+
+  async function janelaFeito(x) {
+    const m = maquina(x.idMaquina);
+    const hojeISO = paraISO(dados.hoje);
+    const prox = function (iso) { const d = deISO(iso); return d ? br(somar(d, x.qtd, x.un)) : '—'; };
+    itemFeito = x;
+    const r = await Ui.janela({
+      titulo: 'Manutenção feita', subtitulo: (m ? m.nome + ' · ' : '') + 'Item ' + x.item + ' — ' + x.descricao, largura: 460,
+      corpo: '<div class="msg-erro"></div><div class="frm-m">' +
+        '<label class="campo">Feita em<input id="f-data" type="date" max="' + hojeISO + '" value="' + hojeISO + '"></label>' +
+        '<div class="campo"><span>Próxima passa a ser</span><p class="nova-data" id="f-prox"><b>' + prox(hojeISO) + '</b></p></div>' +
+        '<label class="campo inteira">Observação (opcional)<input id="f-obs" maxlength="300" placeholder="Ex.: trocada pela manutenção externa"></label></div>' +
+        '<p class="nova-data">Última: ' + e(x.ultima || '—') + ' · a cada ' + e(periodo(x)) + '</p>',
+      botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Registrar', classe: 'pri', valor: 'ok' }],
+      antesDeFechar: async function (valor, caixa) {
+        const data = caixa.querySelector('#f-data').value;
+        if (!data) return erroNa(caixa, 'Informe a data em que foi feita.');
+        if (data > hojeISO) return erroNa(caixa, 'A data não pode ser depois de hoje.');
+        if (x.ultima && data < paraISO(x.ultima)) return erroNa(caixa, 'A data é anterior à última manutenção (' + x.ultima + ').');
+        try {
+          const res = await Api.chamar('manutRegistrar', { idReq: Api.idReq(), idItem: x.id, data: data, obs: caixa.querySelector('#f-obs').value.trim() });
+          Ui.toast('Próxima: ' + (res.proxima || prox(data)), 'ok', 'Manutenção registrada');
+          return true;
+        } catch (err) { return erroNa(caixa, err.message); }
+      }
+    });
+    if (r) await carregar();
+  }
+  // Próxima data ao vivo na janela "Manutenção feita"
+  let itemFeito = null;
+  ['input', 'change'].forEach(function (tipo) {
+    document.addEventListener(tipo, function (ev) {
+      if (ev.target.id !== 'f-data' || !itemFeito) return;
+      const d = deISO(ev.target.value);
+      ev.target.closest('.modal-caixa').querySelector('#f-prox').innerHTML = d ? '<b>' + br(somar(d, itemFeito.qtd, itemFeito.un)) + '</b>' : '—';
+    });
+  });
+});
+</script>
+</body>
+</html>
