@@ -1035,7 +1035,10 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
   // ============================================================
   // IMPORTAR DO NW — lê os 3 modelos de Excel do NW (reconhece pelas
   // colunas), filtra o que interessa e mostra a prévia antes de gravar.
-  //   1) Consulta gerencial de OP · 2) OP – programado · 3) OP – à programar
+  // Cada arquivo manda uma coisa só:
+  //   1) Consulta gerencial de OP → só as OPs de ESTOQUE (sem pedido)
+  //   2) OP – programado         → só as OPs COM pedido (linhas com OP)
+  //   3) OP – à programar        → só a ENGENHARIA ("Programado = Não")
   // Regras de cada linha: 25_ImportarNW.gs (servidor).
   // ============================================================
   const NW_ACAO = {
@@ -1060,8 +1063,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       const lido = lerPlanilhaNW(rows);
       if (!lido) { Ui.toast('Arquivo não reconhecido. Use a consulta gerencial de OP, "OP – programado" ou "OP – à programar" do NW.', 'erro'); return; }
       if (!lido.linhas.length) { Ui.toast('Nenhuma linha para importar (' + lido.ignoradas.length + ' ignoradas).', 'aviso'); return; }
-      const r = await Api.chamar('importarNW', { modo: 'previa', linhas: lido.linhas });
-      previaNW(arq.name, lido, r.resultado);
+      const r = await Api.chamar('importarNW', { modo: 'previa', linhas: lido.linhas, nwChaves: lido.chaves });
+      previaNW(arq.name, lido, r.resultado, r.sobrandoNoPCP || []);
     } catch (e) {
       Ui.erro(e);
     } finally {
@@ -1090,6 +1093,13 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     else if (tem('Programado') && tem('Pedido Venda')) modelo = 'PROGRAMAR';
     if (!modelo) return null;
     const linhas = [], ignoradas = [];
+    // "À programar": quantas linhas (Sim + Não) o NW tem por pedido + código.
+    // O servidor desconta as que já têm OP no Prometals, para não duplicar.
+    const totalChave = {}, chaves = [];
+    if (modelo === 'PROGRAMAR') rows.slice(1).forEach(function (r) {
+      const ped = semZeros(String(r[cab.indexOf('Pedido Venda')] || '').trim()), cod = String(r[cab.indexOf('Item')] || '').trim();
+      if (cod) { const k = ped + '|' + normCod(cod); totalChave[k] = (totalChave[k] || 0) + 1; chaves.push(k); }
+    });
     rows.slice(1).forEach(function (r, i) {
       const v = function (n) { const k = cab.indexOf(n); return k === -1 ? '' : r[k]; };
       const t = function (n) { return String(v(n) === null || v(n) === undefined ? '' : v(n)).trim(); };
@@ -1107,15 +1117,16 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       const l = { n: n, op: m.op, pedido: m.pedido, cliente: m.cliente, cod: m.cod, descricao: m.descricao, liga: m.liga, qtdBase: null, nwExp: null };
       if (modelo === 'OP') {
         const sit = t('Situação OP').toUpperCase();
-        if (sit !== 'ABERTO' && sit !== 'FINAL. PARCIAL') return ign('Situação no NW: ' + (sit || '—') + '.');
+        if (sit === 'FINAL. PARCIAL') return ign('Finalizada parcial no NW: não sobe.');
+        if (sit !== 'ABERTO') return ign('Situação no NW: ' + (sit || '—') + '.');
+        if (m.pedido !== '-') return ign('OP com pedido: entra pelo arquivo "OP – programado".');
         l.qtd = inteiroNW(v('Qtde. OP'));
         const base = numNW(v('Qtde. Base'));
         l.qtdBase = base > 0 ? base : null;
         l.prazo = isoNW(v('Prev. Término Revisado')) || isoNW(v('Previsão Término'));
-        // OP com pedido: o prazo do cliente vem da carteira (Dt. Entrega); daqui só para criar
-        if (l.pedido !== '-') l.prazoSoCriar = true;
-        if (sit === 'FINAL. PARCIAL') l.nwExp = Math.floor(numNW(v('Qtde. Produzida')) + 1e-9);
       } else if (modelo === 'PROGRAMADO') {
+        // Programado sem OP = atendido com peça do estoque: não sobe
+        if (!l.op) return ign('Programado sem OP no NW (atendido pelo estoque): não sobe.');
         l.qtd = l.op ? (inteiroNW(v('Qtd. Abertura')) || inteiroNW(v('Qtd. Pedida'))) : inteiroNW(v('Qtd. Pedida'));
         l.prazo = isoNW(v('Dt. Entrega'));
         if (l.op) {
@@ -1128,10 +1139,11 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
         if (prog !== 'NÃO' && prog !== 'NAO') return;
         l.qtd = inteiroNW(v('Qtd. Pedida'));
         l.prazo = isoNW(v('Data de Entrega'));
+        l.nwTotal = totalChave[l.pedido + '|' + normCod(l.cod)] || 1;
       }
       linhas.push(l);
     });
-    return { modelo: modelo, linhas: linhas, ignoradas: ignoradas };
+    return { modelo: modelo, linhas: linhas, ignoradas: ignoradas, chaves: chaves };
   }
   function numNW(x) { const n = typeof x === 'number' ? x : Number(String(x).replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; }
   // Quantidade fracionada (jogo) → parte inteira, nunca menos de 1
@@ -1141,7 +1153,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     return brParaIso(String(x || '').trim().slice(0, 10));
   }
 
-  function previaNW(nomeArq, lido, resultado) {
+  function previaNW(nomeArq, lido, resultado, sobrando) {
     const NOME_MOD = { OP: 'Consulta gerencial de OP', PROGRAMADO: 'OP – programado', PROGRAMAR: 'OP – à programar' };
     const todas = lido.linhas.map(function (l, i) { return Object.assign({}, l, resultado[i]); })
       .concat(lido.ignoradas.map(function (x) { return Object.assign({ acao: 'IGNORAR', alerta: '' }, x); }))
@@ -1170,7 +1182,14 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       corpo: '<div class="msg-erro"></div><p class="nw-arq">' + Ui.esc(nomeArq) + ' · ' + NOME_MOD[lido.modelo] + ' · ' + todas.length + ' linhas · ' +
         (nGrava ? '<b>' + nGrava + ' alteraç' + (nGrava === 1 ? 'ão' : 'ões') + '</b> para gravar' : 'nada para gravar') + '. Nada foi gravado ainda.</p>' +
         '<div class="nw-chips">' + chips.map(function (c) { return '<button type="button" data-f="' + c[0] + '"' + (c[0] === '' ? ' class="sel"' : '') + '>' + c[1] + ' <b>' + c[2] + '</b></button>'; }).join('') + '</div>' +
-        '<div class="nw-tab">' + corpoTab() + '</div>',
+        '<div class="nw-tab">' + corpoTab() + '</div>' +
+        // Só aviso: engenharia do Prometals que o NW não tem (ou a mais). Cancelar pelo PCP, se não valer.
+        (sobrando.length ? '<p class="nw-arq" style="margin:14px 0 6px;color:#d97706">⚠ <b>' + sobrando.length + ' ite' + (sobrando.length === 1 ? 'm' : 'ns') +
+          ' em engenharia no Prometals que o NW não tem</b> (só aviso, nada é alterado — se não valer, cancele pelo PCP):</p>' +
+          '<div class="nw-tab" style="max-height:22vh"><table><thead><tr><th>ITEM</th><th>PEDIDO</th><th>CLIENTE</th><th>CÓDIGO</th><th>POR QUÊ</th></tr></thead><tbody>' +
+          sobrando.map(function (x) {
+            return '<tr><td class="c">' + Ui.esc(x.id_item) + '</td><td class="c">' + Ui.esc(x.pedido) + '</td><td>' + Ui.esc(x.cliente) + '</td><td>' + Ui.esc(x.cod) + '</td><td>' + Ui.esc(x.motivo) + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : ''),
       botoes: [{ texto: 'Cancelar', valor: null }, { texto: nGrava ? 'Importar ' + nGrava : 'Fechar', classe: 'pri', valor: nGrava ? 'ok' : null }],
       antesDeFechar: async function (valor, caixa) {
         if (valor !== 'ok') return true;
