@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estoque de Produtos · Consulta · Prometals</title>
+<link rel="stylesheet" href="css/tema.css">
+<link rel="stylesheet" href="css/sistema.css">
+<style>
+/* ---------- específico desta página ---------- */
+.placar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+.pc { display: flex; align-items: center; gap: 14px; background: var(--painel); border: 1px solid var(--linha); border-left: 4px solid var(--c); border-radius: 12px; padding: 12px 16px; min-width: 0;
+      cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.pc:hover { border-color: var(--c); }
+.pc.sel { outline: 2px solid var(--c); outline-offset: -1px; }
+.pc b { font-size: 26px; font-variant-numeric: tabular-nums; }
+.pc .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pc .tx span { font-size: 11px; font-weight: 800; letter-spacing: .6px; color: var(--texto-suave); text-transform: uppercase; }
+.pc .tx small { font-size: 11.5px; color: var(--texto-suave); }
+.filtros { display: flex; gap: 10px; align-items: center; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.filtros .f-busca { flex: 1; min-width: 220px; position: relative; }
+.filtros .f-busca input { width: 100%; height: 36px; font-size: 13px; padding: 0 10px 0 34px; }
+.filtros .f-busca svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--texto-suave); }
+.chk { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--texto-suave); cursor: pointer; white-space: nowrap; }
+.chk input { width: 16px; height: 16px; accent-color: var(--destaque); }
+.tab-wrap { overflow: auto; max-height: calc(100vh - 300px); min-height: 220px; }
+.tab-wrap table.tab thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+html.tema-claro .tab-wrap table.tab thead th { background: #f1f5f9; }
+table.tab td.num, table.tab th.num { text-align: right; white-space: nowrap; }
+table.tab tbody tr[data-id] { cursor: pointer; }
+table.tab td.acoes { width: 1%; white-space: nowrap; }
+.estc { font-family: ui-monospace, Consolas, monospace; font-weight: 700; color: var(--destaque); white-space: nowrap; }
+.mut { color: var(--texto-suave); }
+.zero { color: var(--texto-suave); }
+.bt-ic { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.bt-ic svg { width: 16px; height: 16px; }
+.bt-ic:hover { border-color: var(--destaque); }
+/* histórico (janela) */
+.hist table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.hist th { text-align: left; font-size: 11px; color: var(--texto-suave); padding: 6px 8px; border-bottom: 1px solid var(--linha); }
+.hist td { padding: 7px 8px; border-bottom: 1px solid var(--linha); }
+.hist td.num { text-align: right; }
+.tg { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.tg.inv { background: color-mix(in srgb, #3b82f6 16%, transparent); color: #3b82f6; }
+.tg.sai { background: color-mix(in srgb, #dc2626 16%, transparent); color: #dc2626; }
+.hist .cab { font-size: 13px; margin: 0 0 10px; }
+.hist .cab b { font-size: 15px; }
+@media (max-width: 760px) { .placar { grid-template-columns: 1fr 1fr; } .tab-wrap { max-height: none; } }
+</style>
+</head>
+<body>
+
+<!-- Estoque de Produtos · Consulta — saldo de cada produto por tipo e lado.
+     Cards filtram pelo tipo; clique na linha abre o histórico da etiqueta;
+     a etiqueta pode ser reimpressa (mesma do lançamento). -->
+<main class="conteudo">
+  <div class="tit-pagina">
+    <div><h1>Estoque de Produtos · Consulta</h1><p>Saldo de cada produto por tipo e lado</p></div>
+  </div>
+
+  <div class="placar" id="placar"></div>
+
+  <div class="filtros">
+    <div class="f-busca"><svg class="i"><use href="#i-busca"/></svg><input id="busca" placeholder="Buscar código, descrição ou etiqueta…" autocomplete="off"></div>
+    <label class="chk"><input type="checkbox" id="zerados"> Mostrar zerados</label>
+    <button class="btn2" id="bt-imp" title="Imprimir lista"><svg class="i"><use href="#i-imp"/></svg>Imprimir</button>
+  </div>
+
+  <div class="bloco" style="padding:0">
+    <div class="tab-wrap">
+      <table class="tab">
+        <thead><tr><th>Etiqueta</th><th>Tipo</th><th>Código</th><th>Descrição</th><th>Lado</th><th class="num">Saldo</th><th>Última contagem</th><th class="acoes"></th></tr></thead>
+        <tbody id="linhas"><tr><td colspan="8"><div class="carregando">Carregando…</div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/icones.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/qrcode.js"></script>
+<script src="js/estoque-produto.js"></script>
+<script>
+Sessao.iniciarPagina('estprodcons').then(function (ctx) {
+  const $ = function (s) { return document.querySelector(s); };
+  const e = Ui.esc, EP = window.EstProd;
+  const CORES = { SEGMENTO: '#3b82f6', DISCO: '#a855f7', JOGO: '#f97316', TERCEIROS: '#16a34a' };
+  let posicoes = [], filtroTipo = '';
+
+  carregar();
+  async function carregar() {
+    try {
+      posicoes = (await Api.chamar('estProdConsulta', {})).posicoes || [];
+      desenhar();
+    } catch (err) {
+      Ui.erro(err);
+      $('#linhas').innerHTML = '<tr><td colspan="8"><div class="vazio">Não foi possível carregar. ' + e(err.message) + '</div></td></tr>';
+    }
+  }
+
+  function desenhar() { desenharPlacar(); desenharLista(); }
+
+  // Cards: peças em estoque de cada tipo (e quantos produtos)
+  function desenharPlacar() {
+    $('#placar').innerHTML = EP.TIPOS.map(function (t) {
+      const dele = posicoes.filter(function (p) { return p.tipo === t[0] && p.saldo > 0; });
+      const pecas = dele.reduce(function (s, p) { return s + p.saldo; }, 0);
+      return '<button type="button" class="pc' + (filtroTipo === t[0] ? ' sel' : '') + '" data-t="' + t[0] + '" style="--c:' + CORES[t[0]] + '" title="Clique para filtrar">' +
+        '<b>' + pecas + '</b><div class="tx"><span>' + t[1] + (t[0] === 'TERCEIROS' ? '' : 's') + '</span><small>' + dele.length + ' produto' + (dele.length === 1 ? '' : 's') + '</small></div></button>';
+    }).join('');
+  }
+
+  function visiveis() {
+    const b = $('#busca').value.trim().toUpperCase(), zer = $('#zerados').checked;
+    return posicoes.filter(function (p) {
+      if (filtroTipo && p.tipo !== filtroTipo) return false;
+      if (!zer && p.saldo <= 0) return false;
+      if (b && (p.id + ' ' + p.cod + ' ' + p.codOrigem + ' ' + p.descricao).toUpperCase().indexOf(b) === -1) return false;
+      return true;
+    }).sort(function (a, b) { return a.tipo.localeCompare(b.tipo) || a.cod.localeCompare(b.cod) || a.lado.localeCompare(b.lado); });
+  }
+
+  function desenharLista() {
+    const l = visiveis();
+    $('#linhas').innerHTML = l.length ? l.map(function (p) {
+      return '<tr data-id="' + e(p.id) + '"><td class="estc">' + e(p.id) + '</td><td>' + e(EP.NOME_TIPO[p.tipo] || p.tipo) + '</td><td>' + e(p.cod) + '</td>' +
+        '<td>' + e(p.descricao) + '</td><td>' + e(EP.NOME_LADO[p.lado] || p.lado) + '</td><td class="num' + (p.saldo <= 0 ? ' zero' : '') + '">' + p.saldo + '</td>' +
+        '<td>' + (p.ultInv ? e(p.ultInv.slice(0, 10)) + (p.ultInvPor ? ' <span class="mut">· ' + e(p.ultInvPor) + '</span>' : '') : '<span class="mut">—</span>') + '</td>' +
+        '<td class="acoes"><button class="bt-ic" data-etq title="Imprimir etiqueta">' + Ui.ic('i-tag') + '</button></td></tr>';
+    }).join('') : '<tr><td colspan="8"><div class="vazio">' + (posicoes.length ? 'Nenhum produto neste filtro.' : 'Nada no estoque ainda. O operador lança pelo Estoque de Produtos · Lançamento.') + '</div></td></tr>';
+  }
+
+  // ---------- Eventos ----------
+  $('#placar').addEventListener('click', function (ev) {
+    const c = ev.target.closest('[data-t]'); if (!c) return;
+    filtroTipo = filtroTipo === c.dataset.t ? '' : c.dataset.t;
+    desenhar();
+  });
+  $('#busca').addEventListener('input', desenharLista);
+  $('#zerados').addEventListener('change', desenharLista);
+  $('#linhas').addEventListener('click', function (ev) {
+    const tr = ev.target.closest('tr[data-id]'); if (!tr) return;
+    const p = posicoes.find(function (x) { return x.id === tr.dataset.id; }); if (!p) return;
+    if (ev.target.closest('[data-etq]')) { EP.imprimirEtiquetas([p], 1); return; }
+    abrirHistorico(p);
+  });
+
+  // ---------- Histórico da etiqueta ----------
+  async function abrirHistorico(p) {
+    let r;
+    try { r = await Api.chamar('estProdHistorico', { id_est: p.id }); } catch (err) { Ui.erro(err); return; }
+    const movs = r.movimentos || [];
+    Ui.janela({
+      titulo: 'Histórico · ' + p.id, largura: 640,
+      corpo: '<div class="hist"><p class="cab"><b>' + e(EP.NOME_TIPO[p.tipo] || p.tipo) + ' · ' + e(p.cod) + ' · ' + e(EP.NOME_LADO[p.lado] || p.lado) + '</b><br>' +
+        '<span class="mut">' + e(p.descricao) + ' · saldo atual ' + p.saldo + '</span></p>' +
+        (movs.length ? '<table><thead><tr><th>Quando</th><th>Movimento</th><th>Para onde / quem</th><th class="num">Saldo</th></tr></thead><tbody>' +
+          movs.map(function (m) {
+            const mv = m.mov === 'SAIDA' ? '<span class="tg sai">− ' + m.qtd + '</span>' : '<span class="tg inv">= ' + m.qtd + '</span> <span class="mut">inventário</span>';
+            const onde = m.mov === 'SAIDA' ? e((EP.NOME_DESTINO[m.destinoTipo] ? EP.NOME_DESTINO[m.destinoTipo] + ' ' : '') + m.destino) + ' · ' + e(m.usuario)
+              : e(m.usuario) + ' <span class="mut">(antes ' + m.antes + ')</span>';
+            return '<tr><td>' + e(m.data) + '</td><td>' + mv + '</td><td>' + onde + '</td><td class="num">' + m.depois + '</td></tr>';
+          }).join('') + '</tbody></table>' : '<div class="vazio">Sem movimentos.</div>') + '</div>',
+      botoes: [{ texto: 'Fechar', valor: null }, { texto: 'Imprimir etiqueta', classe: 'pri', valor: 'etq' }],
+      antesDeFechar: function (valor) { if (valor === 'etq') EP.imprimirEtiquetas([p], 1); return true; }
+    });
+  }
+
+  // ---------- Imprimir lista (preto no branco) ----------
+  $('#bt-imp').addEventListener('click', function () {
+    const l = visiveis();
+    if (!l.length) { Ui.toast('Nada para imprimir neste filtro.', 'aviso'); return; }
+    const w = window.open('', '_blank');
+    if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return; }
+    const total = l.reduce(function (s, p) { return s + p.saldo; }, 0);
+    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ESTOQUE DE PRODUTOS</title><style>' +
+      '@page{size:A4;margin:10mm}body{font-family:Arial;margin:0;color:#000;background:#fff}h2{font-size:17px;margin:0 0 4px}' +
+      '.sub{font-size:11.5px;margin-bottom:10px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:5px 6px;font-size:11.5px;text-align:left;font-weight:normal}' +
+      'th{font-weight:bold}.n{text-align:right;white-space:nowrap}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}</style></head><body>' +
+      '<h2>ESTOQUE DE PRODUTOS' + (filtroTipo ? ' — ' + e((EP.NOME_TIPO[filtroTipo] || filtroTipo).toUpperCase()) : '') + '</h2>' +
+      '<div class="sub">' + l.length + ' ite' + (l.length === 1 ? 'm' : 'ns') + ' &nbsp;|&nbsp; ' + total + ' peças &nbsp;|&nbsp; Emitido em: ' + new Date().toLocaleString('pt-BR') + '</div>' +
+      '<table><thead><tr><th>ETIQUETA</th><th>TIPO</th><th>CÓDIGO</th><th>DESCRIÇÃO</th><th>LADO</th><th class="n">SALDO</th><th>ÚLTIMA CONTAGEM</th></tr></thead><tbody>' +
+      l.map(function (p) {
+        return '<tr><td>' + e(p.id) + '</td><td>' + e(EP.NOME_TIPO[p.tipo] || p.tipo) + '</td><td>' + e(p.cod) + '</td><td>' + e(p.descricao) + '</td><td>' +
+          e(EP.NOME_LADO[p.lado] || p.lado) + '</td><td class="n">' + p.saldo + '</td><td>' + e(String(p.ultInv || '').slice(0, 10)) + '</td></tr>';
+      }).join('') + '</tbody></table><script>window.onload=function(){window.print();};<\/script></body></html>');
+    w.document.close();
+  });
+});
+</script>
+</body>
+</html>
