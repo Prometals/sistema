@@ -4,8 +4,9 @@
 //
 // Etiqueta: mesmo tamanho da etiqueta de OP do PCP (100 × 50 mm),
 // preto no branco. Esquerda: ESTOQUE PROMETALS (topo), código, tipo,
-// lado (com moldura) e a data do inventário (rodapé). Direita: QR com
-// o código da etiqueta (EST-0042) e o código embaixo.
+// lado (com moldura) e a data do inventário (rodapé). Direita: QR e o
+// código da etiqueta (EST-0042) embaixo. O QR é o LINK da Saída com a
+// etiqueta preenchida (estprod.html?etq=EST-0042): a câmera do celular abre direto.
 // QR: js/qrcode.js (qrcode-generator, licença MIT).
 // ============================================================
 window.EstProd = (function () {
@@ -33,6 +34,11 @@ window.EstProd = (function () {
   // Linha do tipo na etiqueta: segmento/disco com o diâmetro; jogo/terceiros só o tipo
   function linhaTipo(p) { return p.tipo === 'SEGMENTO' || p.tipo === 'DISCO' ? p.descricao : p.tipo; }
 
+  // Link que o QR abre: a página de Lançamento (mesma pasta do sistema) já na Saída
+  function linkEtiqueta(id) {
+    return location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '') + 'estprod.html?etq=' + encodeURIComponent(id);
+  }
+
   function qrSvg(texto) {
     if (typeof qrcode !== 'function') return '';
     const q = qrcode(0, 'M');
@@ -49,7 +55,7 @@ window.EstProd = (function () {
         '<div class="meio"><div class="big">' + esc(p.cod) + '</div><div class="tipo">' + esc(linhaTipo(p)) + '</div>' +
         '<div><span class="lado">' + esc(NOME_LADO[p.lado] || p.lado) + '</span></div></div>' +
         '<div class="rod">' + (inv ? 'Inventário ' + esc(inv) : '') + '</div></div>' +
-      '<div class="c2"><div class="qr">' + qrSvg(p.id) + '</div><div class="est">' + esc(p.id) + '</div></div></div>';
+      '<div class="c2"><div class="qr">' + qrSvg(linkEtiqueta(p.id)) + '</div><div class="est">' + esc(p.id) + '</div></div></div>';
   }
 
   const CSS_ETIQUETA =
@@ -83,6 +89,6 @@ window.EstProd = (function () {
   }
 
   return { TIPOS: TIPOS, NOME_TIPO: NOME_TIPO, NOME_LADO: NOME_LADO, NOME_DESTINO: NOME_DESTINO, esc: esc,
-    codigo: codigo, descricao: descricao, idEtiqueta: idEtiqueta, htmlEtiqueta: htmlEtiqueta, CSS_ETIQUETA: CSS_ETIQUETA,
+    codigo: codigo, descricao: descricao, idEtiqueta: idEtiqueta, linkEtiqueta: linkEtiqueta, htmlEtiqueta: htmlEtiqueta, CSS_ETIQUETA: CSS_ETIQUETA,
     imprimirEtiquetas: imprimirEtiquetas };
 })();

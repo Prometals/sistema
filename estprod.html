@@ -7,112 +7,244 @@
 <link rel="stylesheet" href="css/tema.css">
 <link rel="stylesheet" href="css/sistema.css">
 <style>
-/* ---------- específico desta página ---------- */
-.seg { display: inline-flex; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 14px; }
-.seg button { border: 0; background: none; color: var(--texto-suave); padding: 9px 20px; border-radius: 9px; font: inherit; font-weight: 700; cursor: pointer; }
-.seg button.on { background: var(--destaque); color: #fff; }
-.grade-ep { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.pn { background: var(--painel); border: 1px solid var(--linha); border-radius: 14px; padding: 18px; }
-.pn h3 { margin: 0 0 12px; font-size: 12px; letter-spacing: .5px; color: var(--texto-suave); text-transform: uppercase; }
-.cp { display: block; margin-bottom: 14px; font-size: 11.5px; font-weight: 700; letter-spacing: .4px; color: var(--texto-suave); text-transform: uppercase; }
-.cp > .ctl { margin-top: 6px; }
-.cp input, .cp select { width: 100%; height: 42px; padding: 0 12px; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 400; }
-.dois { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
-.busca-p { position: relative; }
-.busca-p input { padding-left: 36px; }
-.busca-p > svg { position: absolute; left: 11px; top: 13px; width: 16px; height: 16px; color: var(--texto-suave); }
-.res { margin-top: 6px; border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; max-height: 240px; overflow-y: auto; }
-.res button { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--linha); background: var(--painel); color: var(--texto); padding: 9px 12px; font: inherit; font-size: 13px; cursor: pointer; text-transform: none; letter-spacing: 0; font-weight: 400; }
-.res button:first-child { border-top: 0; }
-.res button:hover, .res button.on { background: color-mix(in srgb, var(--destaque) 14%, var(--painel)); }
-.res .vazio-r { padding: 10px 12px; color: var(--texto-suave); font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 400; }
-.vira { border: 1px solid color-mix(in srgb, #3b82f6 40%, transparent); background: color-mix(in srgb, #3b82f6 10%, var(--painel)); border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; font-size: 13px; }
-.vira b { font-size: 16px; }
-.vira small { display: block; color: var(--texto-suave); margin-top: 3px; }
-.lados { display: flex; gap: 8px; }
-.lados button { flex: 1; height: 42px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
-.lados button.on { border-color: var(--destaque); background: color-mix(in srgb, var(--destaque) 16%, var(--painel)); color: var(--destaque); }
-.conta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; background: var(--painel-2); border: 1px solid var(--linha); border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; font-size: 13px; }
-.conta .n { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.conta .m { color: var(--texto-suave); }
-.conta .ok { color: #16a34a; } .conta .ruim { color: #dc2626; }
-.achado { border: 1px solid color-mix(in srgb, #16a34a 45%, transparent); background: color-mix(in srgb, #16a34a 9%, var(--painel)); border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; }
-.achado.nao { border-color: color-mix(in srgb, #dc2626 45%, transparent); background: color-mix(in srgb, #dc2626 9%, var(--painel)); }
-.achado .l1 { font-size: 15px; font-weight: 700; }
-.achado .l2 { color: var(--texto-suave); font-size: 12.5px; margin-top: 2px; }
-.achado .sd { margin-top: 6px; font-size: 13px; } .achado .sd b { font-size: 18px; }
-.cod-etq input { font-family: ui-monospace, Consolas, monospace; font-size: 18px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
-.acoes-ep { display: flex; gap: 10px; justify-content: flex-end; }
-.mut { color: var(--texto-suave); }
+/* ---------- específico desta página (mesmo estilo do Registro de Refugo) ---------- */
+.topo-ep { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.modo { display: flex; gap: 8px; }
+.modo .op-b { min-width: 170px; min-height: 52px; font-size: 15px; }
+
+/* stepper */
+.stepper { display: flex; padding: 10px 4px 14px; }
+.st { flex: 1; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--texto-suave); min-width: 0; }
+.st span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; background: var(--painel-2); font-size: 13px; flex: none; }
+.st::after { content: ""; flex: 1; height: 2px; background: var(--linha); margin: 0 12px; min-width: 12px; }
+.st:last-child::after { display: none; }
+.st.feito i { background: #16a34a; color: #fff; } .st.feito { color: var(--texto); }
+.st.atual i { background: var(--destaque); color: #fff; } .st.atual { color: var(--destaque); }
+
+/* etapas */
+.etapa { display: none; gap: 16px; min-width: 0; }
+.etapa.ativa { display: grid; }
+#i2, #i3, #s1, #s2 { grid-template-columns: 1.05fr 1fr; }
+#i4, #s3 { grid-template-columns: 1fr 340px; }
+#fim.ativa { display: grid; place-items: center; min-height: 360px; }
+.cx { background: var(--painel); border: 1px solid var(--linha); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cx h2 { margin: 0; font-size: 18px; } .cx .sub { margin: -8px 0 0; font-size: 12.5px; color: var(--texto-suave); }
+.rot { font-size: 11px; font-weight: 800; color: var(--texto-suave); letter-spacing: .5px; text-transform: uppercase; }
+
+/* botões de escolha */
+.grade { display: grid; gap: 8px; }
+.op-b { min-width: 0; min-height: 46px; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 13.5px; line-height: 1.15; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 3px; cursor: pointer; text-align: center; }
+.op-b small { font-size: 11px; color: var(--texto-suave); font-weight: 700; }
+.op-b.on { background: color-mix(in srgb, var(--destaque) 20%, var(--painel-2)); border-color: var(--destaque); color: var(--destaque); }
+.op-b.on small { color: var(--destaque); }
+.op-b:disabled { opacity: .4; cursor: not-allowed; }
+.tipos { grid-template-columns: repeat(4, 1fr); }
+.tipos .op-b { min-height: 120px; font-size: 20px; }
+.lados3 { grid-template-columns: repeat(3, 1fr); }
+.lados3 .op-b { min-height: 64px; font-size: 20px; }
+.dest3 { grid-template-columns: repeat(3, 1fr); }
+
+/* campos */
+.cmp { display: grid; gap: 6px; min-width: 0; }
+.cmp input { height: 46px; font-size: 16px; font-weight: 700; }
+.op-grande { height: 60px !important; font-size: 26px !important; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; font-family: ui-monospace, Consolas, monospace; }
+.busca-g { position: relative; }
+.busca-g input { padding-left: 40px; }
+.busca-g svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--texto-suave); }
+.res { display: grid; gap: 6px; max-height: 52vh; overflow: auto; }
+.res button { text-align: left; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); padding: 11px 12px; border-radius: 10px; font: inherit; font-size: 13.5px; cursor: pointer; }
+.res button b { display: block; font-size: 15px; }
+.res button span { color: var(--texto-suave); font-size: 12.5px; }
+.res button:hover { border-color: var(--destaque); }
+.add { height: 50px; border-radius: 10px; background: #16a34a; border: 0; color: #fff; font: inherit; font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; width: 100%; }
+.add svg { width: 18px; height: 18px; }
+.add:disabled { opacity: .45; cursor: not-allowed; }
+.msg { font-size: 12px; font-weight: 700; min-height: 15px; color: var(--texto-suave); }
+.msg.erro { color: #f87171; } .msg.ok { color: #34d399; }
+html.tema-claro .msg.erro { color: #b91c1c; } html.tema-claro .msg.ok { color: #15803d; }
+
+/* dados */
+.dados { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dado { background: var(--painel-2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.dado span { display: block; font-size: 10.5px; font-weight: 800; color: var(--texto-suave); letter-spacing: .5px; text-transform: uppercase; }
+.dado b { display: block; font-size: 16px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dado.inteiro { grid-column: 1 / -1; }
+.dado.destaque b { font-size: 26px; color: #34d399; }
+html.tema-claro .dado.destaque b { color: #15803d; }
+.dado.nao { background: rgba(220,38,38,.12); } .dado.nao b { color: #f87171; }
+.vazio-op { flex: 1; display: grid; place-items: center; color: var(--texto-suave); font-size: 13px; border: 1px dashed var(--borda); border-radius: 10px; min-height: 140px; text-align: center; padding: 10px; }
+
+/* listas */
+table.it { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.it th { text-align: left; font-size: 10.5px; color: var(--texto-suave); letter-spacing: .5px; padding: 7px 8px; border-bottom: 1px solid var(--linha); text-transform: uppercase; }
+table.it td { padding: 10px 8px; border-bottom: 1px solid var(--linha); }
+table.it .n { text-align: right; font-variant-numeric: tabular-nums; }
+table.it .big { font-size: 18px; font-weight: 800; }
+.x { width: 34px; height: 34px; border: 1px solid var(--borda); background: transparent; border-radius: 8px; color: var(--texto-suave); cursor: pointer; font-size: 16px; }
+.lista-vazia { padding: 22px; text-align: center; font-size: 13px; color: var(--texto-suave); border: 1px dashed var(--borda); border-radius: 10px; }
 .estc { font-family: ui-monospace, Consolas, monospace; font-weight: 700; color: var(--destaque); white-space: nowrap; }
-table.tab td.num, table.tab th.num { text-align: right; white-space: nowrap; }
+.mut { color: var(--texto-suave); }
+.verde { color: #34d399; } .verm { color: #f87171; }
+html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1c; }
+
+/* confirmar / fim */
+.tot { display: grid; gap: 10px; }
+.tot div { background: var(--painel-2); border-radius: 10px; padding: 12px 14px; font-size: 11px; font-weight: 800; color: var(--texto-suave); letter-spacing: .5px; text-transform: uppercase; }
+.tot b { display: block; font-size: 24px; color: var(--texto); letter-spacing: 0; margin-top: 3px; text-transform: none; }
+.reg { height: 56px; border-radius: 12px; border: 0; background: #16a34a; color: #fff; font: inherit; font-weight: 800; font-size: 16px; margin-top: auto; cursor: pointer; width: 100%; }
+.reg.saida { background: #dc2626; }
+.reg:disabled { opacity: .55; cursor: wait; }
+.cartao { width: min(480px, 100%); background: var(--painel); border: 1px solid var(--linha); border-radius: 16px; padding: 26px; display: grid; gap: 12px; text-align: center; box-shadow: var(--sombra); }
+.cartao h2 { margin: 0; font-size: 20px; } .cartao p { margin: 0; color: var(--texto-suave); font-size: 13.5px; }
+.res-ic { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto; background: rgba(22,163,74,.16); color: #34d399; }
+.res-ic svg { width: 34px; height: 34px; }
+.bgrande { height: 52px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel-2); font: inherit; font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; width: 100%; color: var(--texto); }
+.bgrande.verde-b { background: #16a34a; border-color: #16a34a; color: #fff; }
+.bgrande svg { width: 18px; height: 18px; }
+
+/* rodapé de navegação */
+.rod { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.rod .dir { margin-left: auto; display: flex; gap: 10px; }
+.bn { height: 44px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); font: inherit; font-weight: 800; cursor: pointer; color: var(--texto); white-space: nowrap; }
+.bn.pri { background: var(--destaque); border-color: var(--destaque); color: #fff; }
+.bn:disabled { opacity: .4; cursor: not-allowed; }
+.bt-hoje { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.bt-hoje svg { width: 16px; height: 16px; }
 .tg { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .tg.inv { background: color-mix(in srgb, #3b82f6 16%, transparent); color: #3b82f6; }
 .tg.sai { background: color-mix(in srgb, #dc2626 16%, transparent); color: #dc2626; }
-.lista-hoje { max-height: calc(100vh - 260px); overflow: auto; }
 [hidden] { display: none !important; }
-@media (max-width: 900px) { .grade-ep { grid-template-columns: 1fr; } .dois { grid-template-columns: 1fr; } }
+
+@media (max-width: 900px) {
+  .etapa.ativa { grid-template-columns: 1fr !important; }
+  .tipos { grid-template-columns: 1fr 1fr; }
+  .tipos .op-b { min-height: 90px; }
+  .modo .op-b { min-width: 0; flex: 1; }
+  .modo { width: 100%; }
+  .st span { display: none; }
+}
 </style>
 </head>
 <body>
 
-<!-- Estoque de Produtos · Lançamento (operador)
-     Inventário (=): o saldo passa a ser o que ele contou.
-     Saída (−): código da etiqueta + quanto tirou + para onde foi.
-     Regras no servidor: 27_EstoqueProduto.gs · etiqueta: js/estoque-produto.js -->
+<!-- Estoque de Produtos · Lançamento (operador) — estilo do Registro de Refugo.
+     INVENTÁRIO: 1 Tipo · 2 Produto · 3 Lançar (um ou mais lados do mesmo produto) · 4 Confirmar
+                 → o saldo de cada lado PASSA A SER o que foi contado; imprime as etiquetas.
+     SAÍDA:      1 Etiqueta (digitada ou pelo QR: estprod.html?etq=EST-0042) · 2 Quantidade e destino · 3 Confirmar
+     Regras no servidor: 27_EstoqueProduto.gs · etiqueta e QR: js/estoque-produto.js -->
 <main class="conteudo">
-  <div class="tit-pagina">
-    <div><h1>Estoque de Produtos · Lançamento</h1><p>Inventário (saldo real contado) ou saída (quanto tirou)</p></div>
+  <div class="topo-ep">
+    <div class="tit-pagina" style="margin:0">
+      <div><h1>Estoque de Produtos · Lançamento</h1><p>Inventário (saldo real contado) ou saída (quanto tirou)</p></div>
+    </div>
+    <button type="button" class="bt-hoje" id="bt-hoje" title="Meus lançamentos de hoje"><svg class="i"><use href="#i-hist"/></svg>Meus lançamentos de hoje</button>
   </div>
 
-  <div class="seg" id="modo"><button type="button" class="on" data-m="inv">＝ Inventário</button><button type="button" data-m="sai">− Saída</button></div>
+  <div class="modo" id="modo">
+    <button type="button" class="op-b on" data-m="inv">＝ INVENTÁRIO<small>guardar / contar</small></button>
+    <button type="button" class="op-b" data-m="sai">− SAÍDA<small>tirar do estoque</small></button>
+  </div>
 
-  <div class="grade-ep">
-    <!-- INVENTÁRIO -->
-    <div class="pn" id="f-inv">
-      <label class="cp">Tipo
-        <div class="ctl"><select id="tipo"><option value="">Escolha o tipo…</option></select></div></label>
-      <label class="cp">Produto (código ou descrição)
-        <div class="ctl busca-p"><svg class="i"><use href="#i-busca"/></svg><input id="busca" autocomplete="off" placeholder="Digite parte do código ou da descrição"></div>
-        <div class="res" id="res" hidden></div></label>
-      <div class="vira" id="vira" hidden></div>
-      <div class="cp">Lado
-        <div class="ctl lados" id="lados"><button type="button" data-l="LD">LD</button><button type="button" data-l="LE">LE</button><button type="button" data-l="NA">N/A</button></div></div>
-      <label class="cp">Quantidade contada (saldo real)
-        <div class="ctl"><input id="qtd" type="number" min="0" step="1" inputmode="numeric" placeholder="Quantas peças tem"></div></label>
-      <div class="conta" id="conta-inv" hidden></div>
-      <div class="acoes-ep">
-        <button class="btn2" id="bt-etq" type="button" disabled title="Imprimir etiqueta"><svg class="i"><use href="#i-imp"/></svg>Etiqueta</button>
-        <button class="btn2 pri" id="bt-inv" type="button" title="Salvar inventário"><svg class="i"><use href="#i-check"/></svg>Salvar</button>
-      </div>
-    </div>
+  <div class="stepper" id="stepper"></div>
 
-    <!-- SAÍDA -->
-    <div class="pn" id="f-sai" hidden>
-      <label class="cp">Código da etiqueta
-        <div class="ctl cod-etq"><input id="etq" autocomplete="off" placeholder="EST-0000"></div></label>
-      <div class="achado" id="achado" hidden></div>
-      <label class="cp">Quantidade que saiu
-        <div class="ctl"><input id="qsai" type="number" min="1" step="1" inputmode="numeric" placeholder="Quantas peças tirou"></div></label>
-      <div class="conta" id="conta-sai" hidden></div>
-      <div class="dois">
-        <label class="cp">Para onde foi
-          <div class="ctl"><select id="dtipo"><option value="PEDIDO">Pedido</option><option value="OP">OP</option><option value="OUTRO">Outro (sucata, amostra…)</option></select></div></label>
-        <label class="cp" id="lb-dest">Nº do pedido
-          <div class="ctl"><input id="dest" autocomplete="off" maxlength="120"></div></label>
-      </div>
-      <div class="acoes-ep">
-        <button class="btn2 pri" id="bt-sai" type="button" title="Salvar saída"><svg class="i"><use href="#i-check"/></svg>Salvar saída</button>
-      </div>
+  <!-- ========== INVENTÁRIO ========== -->
+  <section class="etapa ativa" id="i1">
+    <div class="cx" style="grid-column:1/-1">
+      <h2>Qual o tipo da peça?</h2>
+      <div class="grade tipos" id="tipos"></div>
     </div>
+  </section>
 
-    <div class="pn">
-      <h3>Meus lançamentos de hoje</h3>
-      <div class="lista-hoje">
-        <table class="tab"><thead><tr><th>Hora</th><th>Etiqueta</th><th>Produto</th><th>Lado</th><th>Mov.</th><th class="num">Saldo</th></tr></thead>
-          <tbody id="hoje"><tr><td colspan="6"><div class="carregando">Carregando…</div></td></tr></tbody></table>
-      </div>
+  <section class="etapa" id="i2">
+    <div class="cx">
+      <h2>Produto</h2><p class="sub">Digite parte do código ou da descrição e toque no produto</p>
+      <div class="busca-g"><svg class="i"><use href="#i-busca"/></svg><input id="busca" class="op-grande" style="letter-spacing:1px;font-size:20px !important" autocomplete="off" placeholder="Ex.: 1175"></div>
+      <div class="res" id="res"></div>
     </div>
+    <div class="cx" id="i2-info"><div class="vazio-op">O produto escolhido aparece aqui.</div></div>
+  </section>
+
+  <section class="etapa" id="i3">
+    <div class="cx">
+      <h2 id="i3-tit">Lançar</h2><p class="sub" id="i3-sub"></p>
+      <div class="rot">Lado</div>
+      <div class="grade lados3" id="lados"></div>
+      <div class="cmp"><div class="rot">Quantidade contada (saldo real)</div>
+        <input id="qtd" type="number" min="0" step="1" inputmode="numeric" placeholder="Quantas peças tem"></div>
+      <div class="msg" id="i3-msg"></div>
+      <button type="button" class="add" id="bt-add"><svg class="i"><use href="#i-mais"/></svg>ADICIONAR</button>
+    </div>
+    <div class="cx">
+      <h2>Contagem deste produto</h2><p class="sub">Pode lançar mais de um lado (ex.: 3 LD e 4 LE)</p>
+      <div id="lista-inv"></div>
+    </div>
+  </section>
+
+  <section class="etapa" id="i4">
+    <div class="cx">
+      <h2>Confirmar inventário</h2><p class="sub" id="i4-sub"></p>
+      <div id="conf-inv"></div>
+    </div>
+    <div class="cx">
+      <div class="tot" id="tot-inv"></div>
+      <button type="button" class="reg" id="bt-inv">CONFIRMAR INVENTÁRIO</button>
+    </div>
+  </section>
+
+  <!-- ========== SAÍDA ========== -->
+  <section class="etapa" id="s1">
+    <div class="cx">
+      <h2>Código da etiqueta</h2><p class="sub">Digite o código (ou leia o QR da etiqueta com a câmera do celular)</p>
+      <input id="etq" class="op-grande" autocomplete="off" placeholder="EST-0000">
+      <div class="msg" id="s1-msg"></div>
+    </div>
+    <div class="cx" id="s1-info"><div class="vazio-op">O produto da etiqueta aparece aqui.</div></div>
+  </section>
+
+  <section class="etapa" id="s2">
+    <div class="cx">
+      <h2>Quanto saiu e para onde</h2><p class="sub" id="s2-sub"></p>
+      <div class="cmp"><div class="rot">Quantidade que saiu</div>
+        <input id="qsai" type="number" min="1" step="1" inputmode="numeric" placeholder="Quantas peças tirou"></div>
+      <div class="rot">Para onde foi</div>
+      <div class="grade dest3" id="dest-b">
+        <button type="button" class="op-b" data-d="PEDIDO">PEDIDO</button>
+        <button type="button" class="op-b" data-d="OP">OP</button>
+        <button type="button" class="op-b" data-d="OUTRO">OUTRO<small>sucata, amostra…</small></button>
+      </div>
+      <div class="cmp" id="cmp-dest" hidden><div class="rot" id="rot-dest">Nº do pedido</div>
+        <input id="dest" autocomplete="off" maxlength="120"></div>
+      <div class="msg" id="s2-msg"></div>
+    </div>
+    <div class="cx" id="s2-info"></div>
+  </section>
+
+  <section class="etapa" id="s3">
+    <div class="cx">
+      <h2>Confirmar saída</h2>
+      <div id="conf-sai"></div>
+    </div>
+    <div class="cx">
+      <div class="tot" id="tot-sai"></div>
+      <button type="button" class="reg saida" id="bt-sai">CONFIRMAR SAÍDA</button>
+    </div>
+  </section>
+
+  <!-- ========== PRONTO ========== -->
+  <section class="etapa" id="fim">
+    <div class="cartao">
+      <div class="res-ic"><svg class="i"><use href="#i-check"/></svg></div>
+      <h2 id="fim-tit">Salvo</h2>
+      <p id="fim-txt"></p>
+      <button type="button" class="bgrande" id="bt-fim-etq"><svg class="i"><use href="#i-imp"/></svg><span>IMPRIMIR ETIQUETAS</span></button>
+      <button type="button" class="bgrande verde-b" id="bt-novo"><svg class="i"><use href="#i-mais"/></svg>NOVO APONTAMENTO</button>
+    </div>
+  </section>
+
+  <div class="rod" id="rod">
+    <button type="button" class="bn" id="bt-voltar">← Voltar</button>
+    <div class="dir"><button type="button" class="bn pri" id="bt-avancar">Avançar →</button></div>
   </div>
 </main>
 
@@ -125,183 +257,331 @@ table.tab td.num, table.tab th.num { text-align: right; white-space: nowrap; }
 <script src="js/qrcode.js"></script>
 <script src="js/estoque-produto.js"></script>
 <script>
+// QR da etiqueta: estprod.html?etq=EST-0042. Guarda antes do login, porque o
+// login volta para a página sem o "?etq=…".
+(function () {
+  try {
+    const etq = new URLSearchParams(location.search).get('etq');
+    if (etq) { sessionStorage.setItem('pm_estprod_etq', etq); history.replaceState(null, '', location.pathname); }
+  } catch (e) { /* ignora */ }
+})();
+
 Sessao.iniciarPagina('estprod').then(function (ctx) {
   const $ = function (s) { return document.querySelector(s); };
   const e = Ui.esc, EP = window.EstProd;
+  const ETAPAS = { inv: [['i1', 'Tipo'], ['i2', 'Produto'], ['i3', 'Lançar'], ['i4', 'Confirmar']],
+                   sai: [['s1', 'Etiqueta'], ['s2', 'Quantidade e destino'], ['s3', 'Confirmar']] };
+  const DICA_TIPO = { SEGMENTO: 'de jogo incompleto', DISCO: 'de jogo incompleto', JOGO: 'completo', TERCEIROS: 'peças que não são jogo' };
   let produtos = [], posicoes = [], hoje = [];
-  let prodSel = null, ladoSel = '';
+  let modo = 'inv', etapa = 'i1';
+  // inventário
+  let tipo = '', prod = null, ladoSel = '', contagem = [];   // contagem: [{ lado, qtd }]
+  // saída
+  let posSai = null, destTipo = '';
+  // o que foi salvo (para imprimir as etiquetas)
+  let salvas = [];
 
-  EP.TIPOS.forEach(function (t) { $('#tipo').insertAdjacentHTML('beforeend', '<option value="' + t[0] + '">' + t[1] + '</option>'); });
+  $('#tipos').innerHTML = EP.TIPOS.map(function (t) { return '<button type="button" class="op-b" data-t="' + t[0] + '">' + t[1].toUpperCase() + '<small>' + DICA_TIPO[t[0]] + '</small></button>'; }).join('');
   if (!ctx.podeEditar) { $('#bt-inv').disabled = true; $('#bt-sai').disabled = true; }
 
-  carregar();
+  carregar().then(function () {
+    let etq = '';
+    try { etq = sessionStorage.getItem('pm_estprod_etq') || ''; sessionStorage.removeItem('pm_estprod_etq'); } catch (er) { /* ignora */ }
+    if (etq) {
+      trocarModo('sai');
+      $('#etq').value = EP.idEtiqueta(etq);
+      verEtiqueta();
+      if (posSai) irPara('s2');
+    }
+  });
+  irPara('i1');
+
   async function carregar() {
     try {
       const r = await Api.chamar('estProdBase', {});
       produtos = r.produtos || []; posicoes = r.posicoes || []; hoje = r.hoje || [];
-      desenharHoje(); atualizarInv(); atualizarSai();
-    } catch (err) {
-      Ui.erro(err);
-      $('#hoje').innerHTML = '<tr><td colspan="6"><div class="vazio">Não foi possível carregar. ' + e(err.message) + '</div></td></tr>';
-    }
+    } catch (err) { Ui.erro(err); }
   }
 
-  // ---------- Modo ----------
-  $('#modo').addEventListener('click', function (ev) {
-    const b = ev.target.closest('[data-m]'); if (!b) return;
-    $('#modo').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
-    $('#f-inv').hidden = b.dataset.m !== 'inv';
-    $('#f-sai').hidden = b.dataset.m !== 'sai';
-    (b.dataset.m === 'inv' ? $('#busca') : $('#etq')).focus();
+  // ---------- Navegação ----------
+  function trocarModo(m) {
+    modo = m;
+    $('#modo').querySelectorAll('[data-m]').forEach(function (b) { b.classList.toggle('on', b.dataset.m === m); });
+    irPara(m === 'inv' ? 'i1' : 's1');
+  }
+  $('#modo').addEventListener('click', function (ev) { const b = ev.target.closest('[data-m]'); if (b && b.dataset.m !== modo) trocarModo(b.dataset.m); });
+
+  function irPara(id) {
+    etapa = id;
+    document.querySelectorAll('.etapa').forEach(function (s) { s.classList.toggle('ativa', s.id === id); });
+    const lista = ETAPAS[modo], pos = lista.findIndex(function (x) { return x[0] === id; });
+    $('#stepper').hidden = id === 'fim';
+    $('#rod').hidden = id === 'fim';
+    $('#stepper').innerHTML = lista.map(function (x, i) {
+      return '<div class="st' + (i < pos ? ' feito' : (i === pos ? ' atual' : '')) + '"><i>' + (i < pos ? '✓' : i + 1) + '</i><span>' + x[1] + '</span></div>';
+    }).join('');
+    $('#bt-voltar').disabled = pos <= 0;
+    $('#bt-avancar').hidden = pos === lista.length - 1;
+    atualizarAvancar();
+    if (id === 'i2') setTimeout(function () { $('#busca').focus(); }, 30);
+    if (id === 'i3') { desenharLados(); desenharContagem(); setTimeout(function () { $('#qtd').focus(); }, 30); }
+    if (id === 'i4') desenharConfInv();
+    if (id === 's1') setTimeout(function () { $('#etq').focus(); }, 30);
+    if (id === 's2') { desenharS2(); setTimeout(function () { $('#qsai').focus(); }, 30); }
+    if (id === 's3') desenharConfSai();
+  }
+  function podeAvancar() {
+    if (etapa === 'i1') return !!tipo;
+    if (etapa === 'i2') return !!prod;
+    if (etapa === 'i3') return contagem.length > 0;
+    if (etapa === 's1') return !!posSai;
+    if (etapa === 's2') return !msgS2();
+    return false;
+  }
+  function atualizarAvancar() { $('#bt-avancar').disabled = !podeAvancar(); }
+  $('#bt-avancar').addEventListener('click', function () {
+    if (!podeAvancar()) { if (etapa === 's2') $('#s2-msg').className = 'msg erro', $('#s2-msg').textContent = msgS2(); return; }
+    const lista = ETAPAS[modo], pos = lista.findIndex(function (x) { return x[0] === etapa; });
+    irPara(lista[pos + 1][0]);
+  });
+  $('#bt-voltar').addEventListener('click', function () {
+    const lista = ETAPAS[modo], pos = lista.findIndex(function (x) { return x[0] === etapa; });
+    if (pos > 0) irPara(lista[pos - 1][0]);
   });
 
-  // ---------- Inventário ----------
-  function posicaoAtual() {
-    const tipo = $('#tipo').value;
-    if (!tipo || !prodSel || !ladoSel) return null;
-    const cod = EP.codigo(prodSel.cod, tipo);
-    return posicoes.find(function (p) { return p.tipo === tipo && p.cod === cod && p.lado === ladoSel; }) || null;
-  }
-  function buscar() {
-    const t = $('#busca').value.trim().toUpperCase();
-    if (prodSel && t === prodSel.cod) { $('#res').hidden = true; return; }
-    prodSel = null;
-    if (t.length < 2) { $('#res').hidden = true; atualizarInv(); return; }
-    const achados = produtos.filter(function (p) { return (p.cod + ' ' + p.descricao).toUpperCase().indexOf(t) !== -1; }).slice(0, 12);
+  // ---------- Inventário: 1 tipo ----------
+  $('#tipos').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-t]'); if (!b) return;
+    if (tipo !== b.dataset.t) { contagem = []; }
+    tipo = b.dataset.t;
+    $('#tipos').querySelectorAll('.op-b').forEach(function (x) { x.classList.toggle('on', x === b); });
+    irPara('i2');
+  });
+
+  // ---------- Inventário: 2 produto ----------
+  $('#busca').addEventListener('input', function () {
+    const t = this.value.trim().toUpperCase();
+    if (t.length < 2) { $('#res').innerHTML = ''; return; }
+    const achados = produtos.filter(function (p) { return (p.cod + ' ' + p.descricao).toUpperCase().indexOf(t) !== -1; }).slice(0, 15);
     $('#res').innerHTML = achados.length
-      ? achados.map(function (p, i) { return '<button type="button" data-i="' + produtos.indexOf(p) + '"><b>' + e(p.cod) + '</b> · ' + e(p.descricao) + '</button>'; }).join('')
-      : '<div class="vazio-r">Nenhum produto do cadastro com "' + e(t) + '".</div>';
-    $('#res').hidden = false;
-    atualizarInv();
-  }
-  $('#busca').addEventListener('input', buscar);
+      ? achados.map(function (p) { return '<button type="button" data-i="' + produtos.indexOf(p) + '"><b>' + e(p.cod) + '</b><span>' + e(p.descricao) + '</span></button>'; }).join('')
+      : '<div class="lista-vazia">Nenhum produto do cadastro com "' + e(t) + '".</div>';
+  });
   $('#res').addEventListener('click', function (ev) {
     const b = ev.target.closest('button[data-i]'); if (!b) return;
-    prodSel = produtos[Number(b.dataset.i)];
-    $('#busca').value = prodSel.cod;
-    $('#res').hidden = true;
-    atualizarInv();
-    $('#qtd').focus();
+    const novo = produtos[Number(b.dataset.i)];
+    if (!prod || prod.cod !== novo.cod) contagem = [];
+    prod = novo;
+    desenharInfoProduto();
+    irPara('i3');
   });
-  $('#tipo').addEventListener('change', atualizarInv);
+  function comoVai() {
+    const semi = tipo === 'SEGMENTO' || tipo === 'DISCO';
+    return { cod: EP.codigo(prod.cod, tipo), nome: semi ? EP.descricao(prod.cod, prod.descricao, tipo) : EP.NOME_TIPO[tipo], semi: semi };
+  }
+  function desenharInfoProduto() {
+    const c = comoVai();
+    $('#i2-info').innerHTML = '<h2>Vai para o estoque como</h2><div class="dados">' +
+      '<div class="dado inteiro destaque"><span>Código no estoque</span><b>' + e(c.cod) + '</b></div>' +
+      '<div class="dado"><span>Tipo</span><b>' + e(c.nome) + '</b></div><div class="dado"><span>Produto escolhido</span><b>' + e(prod.cod) + '</b></div>' +
+      '<div class="dado inteiro"><span>Descrição</span><b>' + e(prod.descricao) + '</b></div></div>' +
+      (c.semi ? '<p class="sub" style="margin:0">Segmento e disco não têm as letras de montagem.</p>' : '');
+  }
+
+  // ---------- Inventário: 3 lançar ----------
+  function posDe(lado) {
+    const c = comoVai();
+    return posicoes.find(function (p) { return p.tipo === tipo && p.cod === c.cod && p.lado === lado; }) || null;
+  }
+  function desenharLados() {
+    const c = comoVai();
+    $('#i3-tit').textContent = c.nome + ' · ' + c.cod;
+    $('#i3-sub').textContent = prod.cod + ' · ' + prod.descricao;
+    $('#lados').innerHTML = ['LD', 'LE', 'NA'].map(function (l) {
+      const p = posDe(l), ja = contagem.some(function (x) { return x.lado === l; });
+      return '<button type="button" class="op-b' + (ladoSel === l ? ' on' : '') + '" data-l="' + l + '">' + EP.NOME_LADO[l] +
+        '<small>' + (ja ? 'já na lista' : (p ? 'tem ' + p.saldo + ' no sistema' : 'novo no estoque')) + '</small></button>';
+    }).join('');
+  }
   $('#lados').addEventListener('click', function (ev) {
     const b = ev.target.closest('[data-l]'); if (!b) return;
     ladoSel = b.dataset.l;
-    $('#lados').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
-    atualizarInv();
+    const ja = contagem.find(function (x) { return x.lado === ladoSel; });
+    if (ja) $('#qtd').value = ja.qtd;
+    desenharLados();
+    $('#i3-msg').textContent = ''; $('#qtd').focus();
   });
-  $('#qtd').addEventListener('input', atualizarInv);
-
-  function atualizarInv() {
-    const tipo = $('#tipo').value;
-    // "Vai para o estoque como"
-    if (tipo && prodSel) {
-      const semi = tipo === 'SEGMENTO' || tipo === 'DISCO';
-      $('#vira').innerHTML = 'Vai para o estoque como <b>' + e(semi ? EP.descricao(prodSel.cod, prodSel.descricao, tipo) : EP.NOME_TIPO[tipo]) +
-        ' · ' + e(EP.codigo(prodSel.cod, tipo)) + '</b>' + (semi ? '<small>Segmento e disco não têm as letras de montagem</small>' : '<small>' + e(prodSel.descricao) + '</small>');
-      $('#vira').hidden = false;
-    } else $('#vira').hidden = true;
-    // Saldo: antes → depois
-    const pos = posicaoAtual(), q = $('#qtd').value.trim();
-    if (tipo && prodSel && ladoSel) {
-      const antes = pos ? pos.saldo : 0, novo = q === '' ? null : Number(q);
-      let h = pos ? 'Saldo no sistema <span class="n">' + antes + '</span> · etiqueta <span class="estc">' + e(pos.id) + '</span>'
-                  : '<span class="m">Ainda não tem no estoque: ganha etiqueta nova ao salvar.</span>';
-      if (novo !== null && !isNaN(novo)) {
-        const dif = novo - antes;
-        h += '<span class="m">→ passa a ser</span><span class="n ok">' + novo + '</span>' +
-          (pos ? '<span class="m">(' + (dif > 0 ? '+' : '') + dif + ' na contagem)</span>' : '');
-      }
-      $('#conta-inv').innerHTML = h; $('#conta-inv').hidden = false;
-    } else $('#conta-inv').hidden = true;
-    $('#bt-etq').disabled = !pos;
+  function adicionar() {
+    const q = $('#qtd').value.trim(), msg = $('#i3-msg');
+    if (!ladoSel) { msg.className = 'msg erro'; msg.textContent = 'Escolha o lado: LD, LE ou N/A.'; return; }
+    if (q === '' || !(Number(q) >= 0) || Math.floor(Number(q)) !== Number(q)) { msg.className = 'msg erro'; msg.textContent = 'Digite a quantidade contada (número inteiro, 0 ou mais).'; return; }
+    contagem = contagem.filter(function (x) { return x.lado !== ladoSel; }).concat([{ lado: ladoSel, qtd: Number(q) }])
+      .sort(function (a, b) { return ['LD', 'LE', 'NA'].indexOf(a.lado) - ['LD', 'LE', 'NA'].indexOf(b.lado); });
+    msg.className = 'msg ok'; msg.textContent = EP.NOME_LADO[ladoSel] + ': ' + q + ' na lista.';
+    ladoSel = ''; $('#qtd').value = '';
+    desenharLados(); desenharContagem(); atualizarAvancar();
   }
+  $('#bt-add').addEventListener('click', adicionar);
+  $('#qtd').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') adicionar(); });
+  function desenharContagem() {
+    $('#lista-inv').innerHTML = contagem.length
+      ? '<table class="it"><thead><tr><th>Lado</th><th>Etiqueta</th><th class="n">No sistema</th><th class="n">Contado</th><th></th></tr></thead><tbody>' +
+        contagem.map(function (x) {
+          const p = posDe(x.lado);
+          return '<tr><td class="big">' + EP.NOME_LADO[x.lado] + '</td><td>' + (p ? '<span class="estc">' + e(p.id) + '</span>' : '<span class="mut">nova</span>') + '</td>' +
+            '<td class="n">' + (p ? p.saldo : 0) + '</td><td class="n big verde">' + x.qtd + '</td><td class="n"><button type="button" class="x" data-tira="' + x.lado + '" title="Tirar da lista">✕</button></td></tr>';
+        }).join('') + '</tbody></table>'
+      : '<div class="lista-vazia">Escolha o lado, digite a quantidade e toque em ADICIONAR.</div>';
+  }
+  $('#lista-inv').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-tira]'); if (!b) return;
+    contagem = contagem.filter(function (x) { return x.lado !== b.dataset.tira; });
+    desenharLados(); desenharContagem(); atualizarAvancar();
+  });
 
-  $('#bt-etq').addEventListener('click', function () { const p = posicaoAtual(); if (p) EP.imprimirEtiquetas([p], 1); });
-
+  // ---------- Inventário: 4 confirmar ----------
+  function desenharConfInv() {
+    const c = comoVai();
+    $('#i4-sub').textContent = c.nome + ' · ' + c.cod + ' (' + prod.cod + ')';
+    $('#conf-inv').innerHTML = '<table class="it"><thead><tr><th>Lado</th><th>Etiqueta</th><th class="n">Antes</th><th class="n">Passa a ser</th></tr></thead><tbody>' +
+      contagem.map(function (x) {
+        const p = posDe(x.lado);
+        return '<tr><td class="big">' + EP.NOME_LADO[x.lado] + '</td><td>' + (p ? '<span class="estc">' + e(p.id) + '</span>' : '<span class="mut">nova</span>') + '</td>' +
+          '<td class="n">' + (p ? p.saldo : 0) + '</td><td class="n big verde">' + x.qtd + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    const total = contagem.reduce(function (s, x) { return s + x.qtd; }, 0);
+    $('#tot-inv').innerHTML = '<div>Produto<b>' + e(c.cod) + '</b></div><div>Lados<b>' + contagem.length + '</b></div><div>Peças contadas<b>' + total + '</b></div>';
+  }
   $('#bt-inv').addEventListener('click', async function () {
-    const tipo = $('#tipo').value, q = $('#qtd').value.trim();
-    if (!tipo) return Ui.toast('Escolha o tipo.', 'aviso');
-    if (!prodSel) return Ui.toast('Busque e escolha o produto na lista.', 'aviso');
-    if (!ladoSel) return Ui.toast('Escolha o lado: LD, LE ou N/A.', 'aviso');
-    if (q === '' || !(Number(q) >= 0) || Math.floor(Number(q)) !== Number(q)) return Ui.toast('Digite a quantidade contada (número inteiro, 0 ou mais).', 'aviso');
     const bt = this; bt.disabled = true;
     try {
-      const r = await Api.chamar('estProdInventario', { idReq: Api.idReq(), tipo: tipo, cod: prodSel.cod, lado: ladoSel, qtd: Number(q) });
-      if (r.duplicado) { Ui.toast('Este lançamento já tinha sido salvo.', 'aviso'); return; }
-      Ui.toast(r.posicao.id + ': saldo ' + r.antes + ' → ' + r.posicao.saldo, 'ok', 'Inventário salvo');
+      const r = await Api.chamar('estProdInventario', { idReq: Api.idReq(), tipo: tipo, cod: prod.cod, itens: contagem });
+      if (r.duplicado) { Ui.toast('Este inventário já tinha sido salvo.', 'aviso'); return; }
+      salvas = r.posicoes;
       await carregar();
-      $('#qtd').value = ''; atualizarInv();
-      if (await Ui.confirmar({ titulo: 'Etiqueta', texto: 'Imprimir a etiqueta ' + r.posicao.id + ' para colar nas peças ou na caixa?', ok: 'Imprimir' })) {
-        EP.imprimirEtiquetas([r.posicao], 1);
-      }
+      mostrarFim('Inventário salvo', salvas.map(function (p) { return p.id + ' · ' + EP.NOME_LADO[p.lado] + ': ' + p.antes + ' → ' + p.saldo; }).join('<br>'));
     } catch (err) { Ui.erro(err); }
     finally { bt.disabled = !ctx.podeEditar; }
   });
 
-  // ---------- Saída ----------
-  function posEtq() { const id = EP.idEtiqueta($('#etq').value); return id ? posicoes.find(function (p) { return p.id === id; }) || { id: id, naoAchou: true } : null; }
-  function atualizarSai() {
-    const p = posEtq();
-    if (!p) { $('#achado').hidden = true; $('#conta-sai').hidden = true; return; }
-    if (p.naoAchou) {
-      $('#achado').className = 'achado nao';
-      $('#achado').innerHTML = '<div class="l1">Etiqueta ' + e(p.id) + ' não encontrada</div><div class="l2">Confira o número na etiqueta.</div>';
-      $('#achado').hidden = false; $('#conta-sai').hidden = true; return;
+  // ---------- Saída: 1 etiqueta ----------
+  function verEtiqueta() {
+    const id = EP.idEtiqueta($('#etq').value), msg = $('#s1-msg');
+    posSai = id ? posicoes.find(function (p) { return p.id === id; }) || null : null;
+    if (!id) { $('#s1-info').innerHTML = '<div class="vazio-op">O produto da etiqueta aparece aqui.</div>'; msg.textContent = ''; }
+    else if (!posSai) {
+      msg.className = 'msg erro'; msg.textContent = 'Etiqueta ' + id + ' não encontrada. Confira o número.';
+      $('#s1-info').innerHTML = '<div class="vazio-op">Etiqueta ' + e(id) + ' não encontrada.</div>';
+    } else {
+      msg.className = 'msg ok'; msg.textContent = 'Etiqueta encontrada.';
+      $('#s1-info').innerHTML = infoPos(posSai);
     }
-    $('#achado').className = 'achado';
-    $('#achado').innerHTML = '<div class="l1">' + e(EP.NOME_TIPO[p.tipo] || p.tipo) + ' · ' + e(p.cod) + ' · ' + e(EP.NOME_LADO[p.lado] || p.lado) + '</div>' +
-      '<div class="l2">' + e(p.descricao) + (p.ultInv ? ' · último inventário ' + e(p.ultInv.slice(0, 10)) + (p.ultInvPor ? ' por ' + e(p.ultInvPor) : '') : '') + '</div>' +
-      '<div class="sd">Saldo atual: <b>' + p.saldo + '</b></div>';
-    $('#achado').hidden = false;
-    const q = $('#qsai').value.trim();
-    if (q !== '' && Number(q) > 0) {
-      const fica = p.saldo - Number(q);
-      $('#conta-sai').innerHTML = fica < 0
-        ? '<span class="ruim">Saldo é ' + p.saldo + '. Não dá para tirar ' + Number(q) + ': confira a peça ou faça um inventário.</span>'
-        : 'Saldo <span class="n">' + p.saldo + '</span><span class="m">−</span><span class="n ruim">' + Number(q) + '</span><span class="m">= fica</span><span class="n ok">' + fica + '</span>';
-      $('#conta-sai').hidden = false;
-    } else $('#conta-sai').hidden = true;
+    atualizarAvancar();
   }
-  $('#etq').addEventListener('input', atualizarSai);
-  $('#etq').addEventListener('blur', function () { const id = EP.idEtiqueta(this.value); if (id) this.value = id; atualizarSai(); });
-  $('#qsai').addEventListener('input', atualizarSai);
-  $('#dtipo').addEventListener('change', function () {
-    const v = this.value;
-    $('#lb-dest').firstChild.textContent = v === 'PEDIDO' ? 'Nº do pedido' : v === 'OP' ? 'Nº da OP' : 'Para onde foi';
-    $('#dest').placeholder = v === 'OUTRO' ? 'Ex.: sucata, amostra, retrabalho' : '';
-    $('#dest').inputMode = v === 'OUTRO' ? 'text' : 'numeric';
-  });
+  function infoPos(p) {
+    return '<h2>' + e(p.id) + '</h2><div class="dados">' +
+      '<div class="dado"><span>Código</span><b>' + e(p.cod) + '</b></div><div class="dado"><span>Lado</span><b>' + e(EP.NOME_LADO[p.lado] || p.lado) + '</b></div>' +
+      '<div class="dado inteiro"><span>' + e(EP.NOME_TIPO[p.tipo] || p.tipo) + '</span><b>' + e(p.descricao) + '</b></div>' +
+      '<div class="dado inteiro destaque"><span>Saldo atual</span><b>' + p.saldo + '</b></div>' +
+      (p.ultInv ? '<div class="dado inteiro"><span>Último inventário</span><b>' + e(p.ultInv.slice(0, 10)) + (p.ultInvPor ? ' · ' + e(p.ultInvPor) : '') + '</b></div>' : '') + '</div>';
+  }
+  $('#etq').addEventListener('input', verEtiqueta);
+  $('#etq').addEventListener('blur', function () { const id = EP.idEtiqueta(this.value); if (id) this.value = id; });
+  $('#etq').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && posSai) irPara('s2'); });
 
+  // ---------- Saída: 2 quantidade e destino ----------
+  function msgS2() {
+    const q = $('#qsai').value.trim(), d = $('#dest').value.trim();
+    if (!posSai) return 'Escolha a etiqueta.';
+    if (q === '' || !(Number(q) > 0) || Math.floor(Number(q)) !== Number(q)) return 'Digite quantas peças saíram (número inteiro).';
+    if (Number(q) > posSai.saldo) return 'Saldo é ' + posSai.saldo + '. Confira a peça ou faça um inventário.';
+    if (!destTipo) return 'Toque em para onde foram as peças: pedido, OP ou outro.';
+    if (!d) return destTipo === 'OUTRO' ? 'Escreva para onde foram as peças.' : 'Digite o número do ' + (destTipo === 'OP' ? 'OP' : 'pedido') + '.';
+    return '';
+  }
+  function desenharS2() {
+    $('#s2-sub').textContent = posSai.id + ' · ' + posSai.cod + ' · ' + (EP.NOME_LADO[posSai.lado] || posSai.lado) + ' · saldo ' + posSai.saldo;
+    atualizarS2();
+  }
+  function atualizarS2() {
+    const q = Number($('#qsai').value || 0), fica = posSai.saldo - q;
+    $('#s2-info').innerHTML = '<div class="tot"><div>Saldo agora<b>' + posSai.saldo + '</b></div><div>Sai<b class="verm">' + (q > 0 ? '− ' + q : '—') + '</b></div>' +
+      '<div>Fica<b class="' + (fica < 0 ? 'verm' : 'verde') + '">' + (q > 0 ? fica : '—') + '</b></div></div>';
+    const m = q > posSai.saldo ? 'Saldo é ' + posSai.saldo + '. Confira a peça ou faça um inventário.' : '';
+    $('#s2-msg').className = 'msg erro'; $('#s2-msg').textContent = m;
+    atualizarAvancar();
+  }
+  $('#qsai').addEventListener('input', atualizarS2);
+  $('#dest-b').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-d]'); if (!b) return;
+    destTipo = b.dataset.d;
+    $('#dest-b').querySelectorAll('.op-b').forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('#cmp-dest').hidden = false;
+    $('#rot-dest').textContent = destTipo === 'PEDIDO' ? 'Nº do pedido' : destTipo === 'OP' ? 'Nº da OP' : 'Para onde foi';
+    $('#dest').placeholder = destTipo === 'OUTRO' ? 'Ex.: sucata, amostra, retrabalho' : '';
+    $('#dest').inputMode = destTipo === 'OUTRO' ? 'text' : 'numeric';
+    $('#dest').focus(); atualizarAvancar();
+  });
+  $('#dest').addEventListener('input', atualizarAvancar);
+  $('#dest').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !msgS2()) irPara('s3'); });
+
+  // ---------- Saída: 3 confirmar ----------
+  function desenharConfSai() {
+    const q = Number($('#qsai').value);
+    $('#conf-sai').innerHTML = infoPos(posSai).replace('<h2>', '<h2 style="display:none">') +
+      '<div class="dados" style="margin-top:10px"><div class="dado inteiro"><span>Para onde foi</span><b>' +
+      e((EP.NOME_DESTINO[destTipo] ? EP.NOME_DESTINO[destTipo] + ' ' : '') + $('#dest').value.trim()) + '</b></div></div>';
+    $('#tot-sai').innerHTML = '<div>Etiqueta<b>' + e(posSai.id) + '</b></div><div>Sai<b class="verm">− ' + q + '</b></div><div>Fica<b class="verde">' + (posSai.saldo - q) + '</b></div>';
+  }
   $('#bt-sai').addEventListener('click', async function () {
-    const p = posEtq(), q = $('#qsai').value.trim(), dt = $('#dtipo').value, dest = $('#dest').value.trim();
-    if (!p) return Ui.toast('Digite o código da etiqueta.', 'aviso');
-    if (p.naoAchou) return Ui.toast('Etiqueta ' + p.id + ' não encontrada.', 'aviso');
-    if (q === '' || !(Number(q) > 0) || Math.floor(Number(q)) !== Number(q)) return Ui.toast('Digite quantas peças saíram (número inteiro).', 'aviso');
-    if (Number(q) > p.saldo) return Ui.toast('Saldo é ' + p.saldo + '. Confira a peça ou faça um inventário.', 'erro');
-    if (!dest) return Ui.toast(dt === 'OUTRO' ? 'Escreva para onde foram as peças.' : 'Informe o número do ' + (dt === 'OP' ? 'OP' : 'pedido') + '.', 'aviso');
+    const m = msgS2(); if (m) { Ui.toast(m, 'aviso'); return; }
     const bt = this; bt.disabled = true;
     try {
-      const r = await Api.chamar('estProdSaida', { idReq: Api.idReq(), id_est: p.id, qtd: Number(q), destino_tipo: dt, destino: dest });
+      const r = await Api.chamar('estProdSaida', { idReq: Api.idReq(), id_est: posSai.id, qtd: Number($('#qsai').value), destino_tipo: destTipo, destino: $('#dest').value.trim() });
       if (r.duplicado) { Ui.toast('Esta saída já tinha sido salva.', 'aviso'); return; }
-      Ui.toast(r.posicao.id + ': saldo ' + r.antes + ' → ' + r.posicao.saldo, 'ok', 'Saída salva');
-      $('#etq').value = ''; $('#qsai').value = ''; $('#dest').value = '';
+      salvas = [];
       await carregar();
-      $('#etq').focus();
+      mostrarFim('Saída salva', e(r.posicao.id) + ': saldo ' + r.antes + ' → ' + r.posicao.saldo);
     } catch (err) { Ui.erro(err); }
     finally { bt.disabled = !ctx.podeEditar; }
+  });
+
+  // ---------- Pronto ----------
+  function mostrarFim(titulo, html) {
+    $('#fim-tit').textContent = titulo;
+    $('#fim-txt').innerHTML = html;
+    $('#bt-fim-etq').hidden = !salvas.length;
+    $('#bt-fim-etq').querySelector('span').textContent = 'IMPRIMIR ETIQUETA' + (salvas.length > 1 ? 'S (' + salvas.length + ')' : '');
+    irPara('fim');
+  }
+  $('#bt-fim-etq').addEventListener('click', function () { if (salvas.length) EP.imprimirEtiquetas(salvas, 1); });
+  $('#bt-novo').addEventListener('click', function () {
+    tipo = ''; prod = null; ladoSel = ''; contagem = []; posSai = null; destTipo = ''; salvas = [];
+    $('#tipos').querySelectorAll('.op-b').forEach(function (x) { x.classList.remove('on'); });
+    $('#dest-b').querySelectorAll('.op-b').forEach(function (x) { x.classList.remove('on'); });
+    ['#busca', '#qtd', '#etq', '#qsai', '#dest'].forEach(function (s) { $(s).value = ''; });
+    $('#res').innerHTML = ''; $('#cmp-dest').hidden = true; $('#i3-msg').textContent = ''; $('#s1-msg').textContent = ''; $('#s2-msg').textContent = '';
+    $('#i2-info').innerHTML = '<div class="vazio-op">O produto escolhido aparece aqui.</div>';
+    $('#s1-info').innerHTML = '<div class="vazio-op">O produto da etiqueta aparece aqui.</div>';
+    irPara(modo === 'inv' ? 'i1' : 's1');
   });
 
   // ---------- Meus lançamentos de hoje ----------
-  function desenharHoje() {
-    if (!hoje.length) { $('#hoje').innerHTML = '<tr><td colspan="6"><div class="vazio">Nenhum lançamento seu hoje.</div></td></tr>'; return; }
-    $('#hoje').innerHTML = hoje.map(function (m) {
-      const mov = m.mov === 'SAIDA'
-        ? '<span class="tg sai">− ' + m.qtd + '</span> <span class="mut">' + e((EP.NOME_DESTINO[m.destinoTipo] ? EP.NOME_DESTINO[m.destinoTipo] + ' ' : '') + m.destino) + '</span>'
-        : '<span class="tg inv">= ' + m.qtd + '</span>';
-      return '<tr><td>' + e(m.data.slice(11)) + '</td><td class="estc">' + e(m.id) + '</td><td>' + e(EP.NOME_TIPO[m.tipo] || m.tipo) + ' · ' + e(m.cod) + '</td><td>' + e(EP.NOME_LADO[m.lado] || m.lado) + '</td><td>' + mov + '</td><td class="num">' + m.depois + '</td></tr>';
-    }).join('');
-  }
+  $('#bt-hoje').addEventListener('click', async function () {
+    await carregar();
+    Ui.janela({
+      titulo: 'Meus lançamentos de hoje', largura: 720,
+      corpo: hoje.length ? '<table class="it"><thead><tr><th>Hora</th><th>Etiqueta</th><th>Produto</th><th>Lado</th><th>Mov.</th><th class="n">Saldo</th></tr></thead><tbody>' +
+        hoje.map(function (m) {
+          const mov = m.mov === 'SAIDA'
+            ? '<span class="tg sai">− ' + m.qtd + '</span> <span class="mut">' + e((EP.NOME_DESTINO[m.destinoTipo] ? EP.NOME_DESTINO[m.destinoTipo] + ' ' : '') + m.destino) + '</span>'
+            : '<span class="tg inv">= ' + m.qtd + '</span>';
+          return '<tr><td>' + e(m.data.slice(11)) + '</td><td class="estc">' + e(m.id) + '</td><td>' + e(EP.NOME_TIPO[m.tipo] || m.tipo) + ' · ' + e(m.cod) + '</td><td>' +
+            e(EP.NOME_LADO[m.lado] || m.lado) + '</td><td>' + mov + '</td><td class="n">' + m.depois + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<div class="lista-vazia">Nenhum lançamento seu hoje.</div>',
+      botoes: [{ texto: 'Fechar', valor: null }]
+    });
+  });
 });
 </script>
 </body>
