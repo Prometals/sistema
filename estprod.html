@@ -129,20 +129,20 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
 <body>
 
 <!-- Estoque de Produtos · Lançamento (operador) — estilo do Registro de Refugo.
-     INVENTÁRIO: 1 Tipo · 2 Produto · 3 Lançar (um ou mais lados do mesmo produto) · 4 Confirmar
+     ENTRADA (inventário): 1 Tipo · 2 Produto · 3 Lançar (um ou mais lados do mesmo produto) · 4 Confirmar
                  → o saldo de cada lado PASSA A SER o que foi contado; imprime as etiquetas.
      SAÍDA:      1 Etiqueta (digitada ou pelo QR: estprod.html?etq=EST-0042) · 2 Quantidade e destino · 3 Confirmar
      Regras no servidor: 27_EstoqueProduto.gs · etiqueta e QR: js/estoque-produto.js -->
 <main class="conteudo">
   <div class="topo-ep">
     <div class="tit-pagina" style="margin:0">
-      <div><h1>Estoque de Produtos · Lançamento</h1><p>Inventário (saldo real contado) ou saída (quanto tirou)</p></div>
+      <div><h1>Estoque de Produtos · Lançamento</h1><p>Entrada (saldo real contado) ou saída (quanto tirou)</p></div>
     </div>
     <button type="button" class="bt-hoje" id="bt-hoje" title="Meus lançamentos de hoje"><svg class="i"><use href="#i-hist"/></svg>Meus lançamentos de hoje</button>
   </div>
 
   <div class="modo" id="modo">
-    <button type="button" class="op-b on" data-m="inv">＝ INVENTÁRIO<small>guardar / contar</small></button>
+    <button type="button" class="op-b on" data-m="inv">＝ ENTRADA<small>guardar / contar</small></button>
     <button type="button" class="op-b" data-m="sai">− SAÍDA<small>tirar do estoque</small></button>
   </div>
 
@@ -158,7 +158,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
 
   <section class="etapa" id="i2">
     <div class="cx">
-      <h2>Produto</h2><p class="sub">Digite parte do código ou da descrição e toque no produto</p>
+      <h2>Produto</h2><p class="sub" id="i2-dica">Digite os números do código e toque no produto</p>
       <div class="busca-g"><svg class="i"><use href="#i-busca"/></svg><input id="busca" class="op-grande" style="letter-spacing:1px;font-size:20px !important" autocomplete="off" placeholder="Ex.: 1175"></div>
       <div class="res" id="res"></div>
     </div>
@@ -183,20 +183,21 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
 
   <section class="etapa" id="i4">
     <div class="cx">
-      <h2>Confirmar inventário</h2><p class="sub" id="i4-sub"></p>
+      <h2>Confirmar entrada</h2><p class="sub" id="i4-sub"></p>
       <div id="conf-inv"></div>
     </div>
     <div class="cx">
       <div class="tot" id="tot-inv"></div>
-      <button type="button" class="reg" id="bt-inv">CONFIRMAR INVENTÁRIO</button>
+      <button type="button" class="reg" id="bt-inv">CONFIRMAR ENTRADA</button>
     </div>
   </section>
 
   <!-- ========== SAÍDA ========== -->
   <section class="etapa" id="s1">
     <div class="cx">
-      <h2>Código da etiqueta</h2><p class="sub">Digite o código (ou leia o QR da etiqueta com a câmera do celular)</p>
+      <h2>Código da etiqueta</h2><p class="sub">Digite o código ou toque no botão verde e aponte a câmera para o QR</p>
       <input id="etq" class="op-grande" autocomplete="off" placeholder="EST-0000">
+      <button type="button" class="add" id="bt-cam"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M14 14h3v3"/></svg>LER QR CODE COM A CÂMERA</button>
       <div class="msg" id="s1-msg"></div>
     </div>
     <div class="cx" id="s1-info"><div class="vazio-op">O produto da etiqueta aparece aqui.</div></div>
@@ -256,6 +257,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
 <script src="js/shell.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="js/estoque-produto.js"></script>
+<script src="js/leitor-qr.js"></script>
 <script>
 // QR da etiqueta: estprod.html?etq=EST-0042. Guarda antes do login, porque o
 // login volta para a página sem o "?etq=…".
@@ -289,7 +291,7 @@ Sessao.iniciarPagina('estprod').then(function (ctx) {
     try { etq = sessionStorage.getItem('pm_estprod_etq') || ''; sessionStorage.removeItem('pm_estprod_etq'); } catch (er) { /* ignora */ }
     if (etq) {
       trocarModo('sai');
-      $('#etq').value = EP.idEtiqueta(etq);
+      $('#etq').value = lerCodigo(etq) || EP.idEtiqueta(etq);
       verEtiqueta();
       if (posSai) irPara('s2');
     }
@@ -352,25 +354,45 @@ Sessao.iniciarPagina('estprod').then(function (ctx) {
   // ---------- Inventário: 1 tipo ----------
   $('#tipos').addEventListener('click', function (ev) {
     const b = ev.target.closest('[data-t]'); if (!b) return;
-    if (tipo !== b.dataset.t) { contagem = []; }
+    if (tipo !== b.dataset.t) {   // trocou o tipo: a busca muda (segmento/disco = código abreviado)
+      contagem = []; prod = null; $('#busca').value = ''; $('#res').innerHTML = '';
+      $('#i2-info').innerHTML = '<div class="vazio-op">O produto escolhido aparece aqui.</div>';
+    }
     tipo = b.dataset.t;
     $('#tipos').querySelectorAll('.op-b').forEach(function (x) { x.classList.toggle('on', x === b); });
     irPara('i2');
   });
 
   // ---------- Inventário: 2 produto ----------
+  // Segmento e disco: a lista mostra só o CÓDIGO ABREVIADO (201175-1), um botão
+  // por código (20TF1175-1 e 20TT1175-1 viram um só). Jogo e terceiros: como no cadastro.
   $('#busca').addEventListener('input', function () {
-    const t = this.value.trim().toUpperCase();
+    const t = this.value.trim().toUpperCase().replace(/\s+/g, '');
     if (t.length < 2) { $('#res').innerHTML = ''; return; }
-    const achados = produtos.filter(function (p) { return (p.cod + ' ' + p.descricao).toUpperCase().indexOf(t) !== -1; }).slice(0, 15);
-    $('#res').innerHTML = achados.length
-      ? achados.map(function (p) { return '<button type="button" data-i="' + produtos.indexOf(p) + '"><b>' + e(p.cod) + '</b><span>' + e(p.descricao) + '</span></button>'; }).join('')
+    let botoes;
+    if (tipo === 'SEGMENTO' || tipo === 'DISCO') {
+      const vistos = {};
+      botoes = [];
+      produtos.forEach(function (p, i) {
+        const c = EP.codigo(p.cod, tipo);
+        if (vistos[c] || c.indexOf(t) === -1) return;
+        vistos[c] = true;
+        botoes.push({ i: i, b: c, s: EP.descricao(p.cod, p.descricao, tipo) });
+      });
+      botoes.sort(function (a, b) { return a.b.localeCompare(b.b, 'pt-BR', { numeric: true }); });
+    } else {
+      botoes = produtos.map(function (p, i) { return { i: i, b: p.cod, s: p.descricao, k: (p.cod + ' ' + p.descricao).toUpperCase() }; })
+        .filter(function (x) { return x.k.indexOf(t) !== -1; });
+    }
+    botoes = botoes.slice(0, 15);
+    $('#res').innerHTML = botoes.length
+      ? botoes.map(function (x) { return '<button type="button" data-i="' + x.i + '"><b>' + e(x.b) + '</b><span>' + e(x.s) + '</span></button>'; }).join('')
       : '<div class="lista-vazia">Nenhum produto do cadastro com "' + e(t) + '".</div>';
   });
   $('#res').addEventListener('click', function (ev) {
     const b = ev.target.closest('button[data-i]'); if (!b) return;
     const novo = produtos[Number(b.dataset.i)];
-    if (!prod || prod.cod !== novo.cod) contagem = [];
+    if (!prod || EP.codigo(prod.cod, tipo) !== EP.codigo(novo.cod, tipo)) contagem = [];
     prod = novo;
     desenharInfoProduto();
     irPara('i3');
@@ -383,9 +405,10 @@ Sessao.iniciarPagina('estprod').then(function (ctx) {
     const c = comoVai();
     $('#i2-info').innerHTML = '<h2>Vai para o estoque como</h2><div class="dados">' +
       '<div class="dado inteiro destaque"><span>Código no estoque</span><b>' + e(c.cod) + '</b></div>' +
-      '<div class="dado"><span>Tipo</span><b>' + e(c.nome) + '</b></div><div class="dado"><span>Produto escolhido</span><b>' + e(prod.cod) + '</b></div>' +
-      '<div class="dado inteiro"><span>Descrição</span><b>' + e(prod.descricao) + '</b></div></div>' +
-      (c.semi ? '<p class="sub" style="margin:0">Segmento e disco não têm as letras de montagem.</p>' : '');
+      (c.semi
+        ? '<div class="dado inteiro"><span>Tipo</span><b>' + e(c.nome) + '</b></div></div>'
+        : '<div class="dado"><span>Tipo</span><b>' + e(c.nome) + '</b></div><div class="dado"><span>Produto escolhido</span><b>' + e(prod.cod) + '</b></div>' +
+          '<div class="dado inteiro"><span>Descrição</span><b>' + e(prod.descricao) + '</b></div></div>');
   }
 
   // ---------- Inventário: 3 lançar ----------
@@ -396,7 +419,7 @@ Sessao.iniciarPagina('estprod').then(function (ctx) {
   function desenharLados() {
     const c = comoVai();
     $('#i3-tit').textContent = c.nome + ' · ' + c.cod;
-    $('#i3-sub').textContent = prod.cod + ' · ' + prod.descricao;
+    $('#i3-sub').textContent = c.semi ? 'Escolha o lado e digite quantas peças tem' : prod.cod + ' · ' + prod.descricao;
     $('#lados').innerHTML = ['LD', 'LE', 'NA'].map(function (l) {
       const p = posDe(l), ja = contagem.some(function (x) { return x.lado === l; });
       return '<button type="button" class="op-b' + (ladoSel === l ? ' on' : '') + '" data-l="' + l + '">' + EP.NOME_LADO[l] +
@@ -442,7 +465,7 @@ Sessao.iniciarPagina('estprod').then(function (ctx) {
   // ---------- Inventário: 4 confirmar ----------
   function desenharConfInv() {
     const c = comoVai();
-    $('#i4-sub').textContent = c.nome + ' · ' + c.cod + ' (' + prod.cod + ')';
+    $('#i4-sub').textContent = c.nome + ' · ' + c.cod + (c.semi ? '' : ' (' + prod.cod + ')');
     $('#conf-inv').innerHTML = '<table class="it"><thead><tr><th>Lado</th><th>Etiqueta</th><th class="n">Antes</th><th class="n">Passa a ser</th></tr></thead><tbody>' +
       contagem.map(function (x) {
         const p = posDe(x.lado);
@@ -456,17 +479,23 @@ Sessao.iniciarPagina('estprod').then(function (ctx) {
     const bt = this; bt.disabled = true;
     try {
       const r = await Api.chamar('estProdInventario', { idReq: Api.idReq(), tipo: tipo, cod: prod.cod, itens: contagem });
-      if (r.duplicado) { Ui.toast('Este inventário já tinha sido salvo.', 'aviso'); return; }
+      if (r.duplicado) { Ui.toast('Esta entrada já tinha sido salva.', 'aviso'); return; }
       salvas = r.posicoes;
       await carregar();
-      mostrarFim('Inventário salvo', salvas.map(function (p) { return p.id + ' · ' + EP.NOME_LADO[p.lado] + ': ' + p.antes + ' → ' + p.saldo; }).join('<br>'));
+      mostrarFim('Entrada salva', salvas.map(function (p) { return p.id + ' · ' + EP.NOME_LADO[p.lado] + ': ' + p.antes + ' → ' + p.saldo; }).join('<br>'));
     } catch (err) { Ui.erro(err); }
     finally { bt.disabled = !ctx.podeEditar; }
   });
 
   // ---------- Saída: 1 etiqueta ----------
+  // "42", "EST-0042" ou o link do QR (…estprod.html?etq=EST-0042) → "EST-0042"
+  function lerCodigo(v) {
+    const m = /[?&]etq=([^&#\s]+)/i.exec(String(v || ''));
+    if (m) { try { return EP.idEtiqueta(decodeURIComponent(m[1])); } catch (er) { return EP.idEtiqueta(m[1]); } }
+    return /^\s*https?:/i.test(String(v || '')) ? '' : EP.idEtiqueta(v);
+  }
   function verEtiqueta() {
-    const id = EP.idEtiqueta($('#etq').value), msg = $('#s1-msg');
+    const id = lerCodigo($('#etq').value), msg = $('#s1-msg');
     posSai = id ? posicoes.find(function (p) { return p.id === id; }) || null : null;
     if (!id) { $('#s1-info').innerHTML = '<div class="vazio-op">O produto da etiqueta aparece aqui.</div>'; msg.textContent = ''; }
     else if (!posSai) {
@@ -483,10 +512,19 @@ Sessao.iniciarPagina('estprod').then(function (ctx) {
       '<div class="dado"><span>Código</span><b>' + e(p.cod) + '</b></div><div class="dado"><span>Lado</span><b>' + e(EP.NOME_LADO[p.lado] || p.lado) + '</b></div>' +
       '<div class="dado inteiro"><span>' + e(EP.NOME_TIPO[p.tipo] || p.tipo) + '</span><b>' + e(p.descricao) + '</b></div>' +
       '<div class="dado inteiro destaque"><span>Saldo atual</span><b>' + p.saldo + '</b></div>' +
-      (p.ultInv ? '<div class="dado inteiro"><span>Último inventário</span><b>' + e(p.ultInv.slice(0, 10)) + (p.ultInvPor ? ' · ' + e(p.ultInvPor) : '') + '</b></div>' : '') + '</div>';
+      (p.ultInv ? '<div class="dado inteiro"><span>Última entrada</span><b>' + e(p.ultInv.slice(0, 10)) + (p.ultInvPor ? ' · ' + e(p.ultInvPor) : '') + '</b></div>' : '') + '</div>';
   }
   $('#etq').addEventListener('input', verEtiqueta);
-  $('#etq').addEventListener('blur', function () { const id = EP.idEtiqueta(this.value); if (id) this.value = id; });
+  $('#etq').addEventListener('blur', function () { const id = lerCodigo(this.value); if (id) this.value = id; });
+  $('#bt-cam').addEventListener('click', async function () {
+    const lido = await LeitorQR.abrir();
+    if (lido === null) return;
+    const id = lerCodigo(lido);
+    if (!id) { $('#s1-msg').className = 'msg erro'; $('#s1-msg').textContent = 'Este QR não é de uma etiqueta do estoque.'; return; }
+    $('#etq').value = id;
+    verEtiqueta();
+    if (posSai) irPara('s2');
+  });
   $('#etq').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && posSai) irPara('s2'); });
 
   // ---------- Saída: 2 quantidade e destino ----------
@@ -494,7 +532,7 @@ Sessao.iniciarPagina('estprod').then(function (ctx) {
     const q = $('#qsai').value.trim(), d = $('#dest').value.trim();
     if (!posSai) return 'Escolha a etiqueta.';
     if (q === '' || !(Number(q) > 0) || Math.floor(Number(q)) !== Number(q)) return 'Digite quantas peças saíram (número inteiro).';
-    if (Number(q) > posSai.saldo) return 'Saldo é ' + posSai.saldo + '. Confira a peça ou faça um inventário.';
+    if (Number(q) > posSai.saldo) return 'Saldo é ' + posSai.saldo + '. Confira a peça ou faça uma entrada.';
     if (!destTipo) return 'Toque em para onde foram as peças: pedido, OP ou outro.';
     if (!d) return destTipo === 'OUTRO' ? 'Escreva para onde foram as peças.' : 'Digite o número do ' + (destTipo === 'OP' ? 'OP' : 'pedido') + '.';
     return '';
@@ -507,7 +545,7 @@ Sessao.iniciarPagina('estprod').then(function (ctx) {
     const q = Number($('#qsai').value || 0), fica = posSai.saldo - q;
     $('#s2-info').innerHTML = '<div class="tot"><div>Saldo agora<b>' + posSai.saldo + '</b></div><div>Sai<b class="verm">' + (q > 0 ? '− ' + q : '—') + '</b></div>' +
       '<div>Fica<b class="' + (fica < 0 ? 'verm' : 'verde') + '">' + (q > 0 ? fica : '—') + '</b></div></div>';
-    const m = q > posSai.saldo ? 'Saldo é ' + posSai.saldo + '. Confira a peça ou faça um inventário.' : '';
+    const m = q > posSai.saldo ? 'Saldo é ' + posSai.saldo + '. Confira a peça ou faça uma entrada.' : '';
     $('#s2-msg').className = 'msg erro'; $('#s2-msg').textContent = m;
     atualizarAvancar();
   }
