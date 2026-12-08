@@ -52,19 +52,28 @@ window.Sucata = (function () {
     return '<path d="' + d + '" fill="#000" shape-rendering="crispEdges"/>';
   }
 
+  // Largura aproximada de um texto em Arial negrito (em mm) — para a moldura da tara
+  function larguraTxt(t, tam) {
+    const em = { ' ': .278, ',': .278, '.': .278, '_': .556, T: .611, A: .722, R: .722, k: .556, g: .611 };
+    let w = 0;
+    for (let i = 0; i < t.length; i++) w += em[t[i]] !== undefined ? em[t[i]] : .556;
+    return w * tam;
+  }
+
   // ---------- Etiqueta mestre: desenho de 100 × 50 (unidade = mm) ----------
   function svgEtiqueta(r) {
-    const tara = r.tara === null || r.tara === undefined || r.tara === '' ? 'TARA ______ kg' : 'TARA ' + kg(r.tara) + ' kg';
-    const larg = Math.min(54, tara.length * 3.0 + 5);
+    const tara = r.tara === null || r.tara === undefined || r.tara === '' ? 'TARA ___ kg' : 'TARA ' + kg(r.tara) + ' kg';
+    // tara em destaque: largura estimada; se passar do espaço, o texto é ajustado para caber
+    const est = larguraTxt(tara, 7.6), cabe = Math.min(est, 51.5);
     const cad = String(r.criado || '').slice(0, 10);
+    const rodape = (NOME_REC[r.tipo] || r.tipo || '').toUpperCase() + (cad ? ' · Cadastro ' + cad : '');
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" preserveAspectRatio="xMidYMid meet" font-family="Arial, Helvetica, sans-serif">' +
       '<rect width="100" height="50" fill="#fff"/>' +
       '<text x="4" y="7" font-size="3.2" font-weight="bold" letter-spacing=".1">SUCATA E RETORNO · PROMETALS</text>' +
       '<text x="9" y="21.5" font-size="10" font-weight="bold">' + esc(r.id) + '</text>' +
-      '<text x="9" y="29" font-size="4.6">' + esc((NOME_REC[r.tipo] || r.tipo || '').toUpperCase()) + '</text>' +
-      '<rect x="9" y="32.2" width="' + larg.toFixed(1) + '" height="7.6" rx="1.8" fill="none" stroke="#000" stroke-width=".6"/>' +
-      '<text x="11.2" y="38" font-size="4.8" font-weight="bold">' + esc(tara) + '</text>' +
-      '<text x="4" y="47" font-size="2.65">' + (cad ? 'Cadastro ' + esc(cad) : '') + '</text>' +
+      '<rect x="9" y="27" width="' + (cabe + 4.6).toFixed(1) + '" height="12" rx="2.2" fill="none" stroke="#000" stroke-width=".8"/>' +
+      '<text x="11.3" y="35.7" font-size="7.6" font-weight="bold"' + (est > cabe ? ' textLength="' + cabe.toFixed(1) + '" lengthAdjust="spacingAndGlyphs"' : '') + '>' + esc(tara) + '</text>' +
+      '<text x="4" y="47" font-size="2.65">' + esc(rodape) + '</text>' +
       qrPath(r.id, 66, 4, 28) +
       '<text x="80" y="41.5" font-size="5.6" font-weight="bold" text-anchor="middle">' + esc(r.id) + '</text>' +
       '</svg>';
