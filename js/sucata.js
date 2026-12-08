@@ -6,6 +6,8 @@
 //     UM desenho só, que se ajusta ao papel escolhido na impressão:
 //     impressora de etiqueta = 100 × 50 mm; folha A4 = a mesma etiqueta
 //     ampliada (A4 deitada).
+//   - Etiqueta DO MATERIAL (separada da mestre): o que tem dentro —
+//     cada lote com liga, lote e peso, e o total. Muda a cada movimento.
 //   - Ficha de movimentação (redundância para a correria).
 //   - Folha do mapa: mapa das ruas + lista e totais.
 // QR: js/qrcode.js (qrcode-generator, licença MIT).
@@ -56,7 +58,7 @@ window.Sucata = (function () {
   function larguraTxt(t, tam) {
     const em = { ' ': .278, ',': .278, '.': .278, ':': .333, '_': .556, T: .611, A: .722, R: .722, k: .556, g: .611 };
     let w = 0;
-    for (let i = 0; i < t.length; i++) w += em[t[i]] !== undefined ? em[t[i]] : .556;
+    for (let i = 0; i < t.length; i++) w += em[t[i]] !== undefined ? em[t[i]] : (/[MW]/.test(t[i]) ? .89 : /[A-Z]/.test(t[i]) ? .722 : .556);
     return w * tam;
   }
 
@@ -82,14 +84,55 @@ window.Sucata = (function () {
 
   // Uma etiqueta por página. Sem tamanho fixo de papel: o desenho ocupa a
   // página que for escolhida (etiqueta 100 × 50 ou A4 deitada).
-  function imprimirEtiquetas(lista) {
-    const w = abrir('Etiqueta ' + (lista.length === 1 ? lista[0].id : 'recipientes'));
+  function imprimirEtiquetas(lista) { imprimirSvgs('Etiqueta mestre ' + (lista.length === 1 ? lista[0].id : 'recipientes'), lista.map(svgEtiqueta)); }
+
+  // ---------- Etiqueta DO MATERIAL (o que tem dentro; muda a cada movimento) ----------
+  // Sem QR (o QR está na etiqueta mestre, ao lado). Mesmo desenho de 100 × 50.
+  function svgMaterial(r) {
+    const tx = function (x, y, tam, txt, extra) { return '<text x="' + x + '" y="' + y + '" font-size="' + tam + '"' + (extra || '') + '>' + esc(txt) + '</text>'; };
+    const B = ' font-weight="bold"', DIR = ' text-anchor="end"';
+    const agora = new Date(), p2 = function (n) { return String(n).padStart(2, '0'); };
+    const quando = p2(agora.getDate()) + '/' + p2(agora.getMonth() + 1) + '/' + agora.getFullYear() + ' ' + p2(agora.getHours()) + ':' + p2(agora.getMinutes());
+    const info = [r.endereco || '', r.classe ? (NOME_CLASSE[r.classe] || r.classe).toUpperCase() : '', ehCliente(r.dono) ? 'CLIENTE ' + r.dono : ''].filter(Boolean).join(' · ');
+    let h = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" preserveAspectRatio="xMidYMid meet" font-family="Arial, Helvetica, sans-serif">' +
+      '<rect width="100" height="50" fill="#fff"/>' +
+      tx(4, 7, 3.2, 'MATERIAL · SUCATA E RETORNO', B + ' letter-spacing=".1"') +
+      tx(96, 9.2, 7, r.id, B + DIR) +
+      tx(4, 13.2, 3.4, info);
+    const ls = r.lotes || [];
+    if (!ls.length) {
+      h += tx(50, 32, 11, 'VAZIO', B + ' text-anchor="middle"');
+    } else {
+      // 1 lote = letras maiores; 2 ou 3 lotes = uma linha por lote
+      const loteTxt = function (l) { return l.lote ? l.lote : 'sem lote'; };
+      if (ls.length === 1) {
+        // 1 lote: liga e peso grandes; o lote embaixo da liga
+        const l = ls[0];
+        h += tx(4, 28, 10, l.liga, B) + tx(96, 28, 10, kg(l.peso) + ' kg', B + DIR) + tx(4, 36, 5, 'Lote: ' + loteTxt(l));
+      } else {
+        // 2 ou 3 lotes: uma linha por lote (liga · lote · peso); o lote numa coluna alinhada
+        const cfg = ls.length === 2 ? { y0: 24, dy: 9.5, liga: 7.5, lote: 4.4, peso: 7.5 } : { y0: 21.5, dy: 7.6, liga: 6.2, lote: 4, peso: 6.2 };
+        const xLote = 4 + Math.max.apply(null, ls.map(function (l) { return larguraTxt(l.liga, cfg.liga); })) + 3;
+        ls.forEach(function (l, i) {
+          const y = cfg.y0 + i * cfg.dy;
+          h += tx(4, y, cfg.liga, l.liga, B) + tx(xLote.toFixed(1), y, cfg.lote, loteTxt(l)) + tx(96, y, cfg.peso, kg(l.peso) + ' kg', B + DIR);
+        });
+      }
+      if (ls.length > 1) h += tx(96, 44, 4.6, 'TOTAL ' + kg(r.peso) + ' kg', B + DIR);
+    }
+    return h + tx(4, 47.5, 2.65, (NOME_REC[r.tipo] || r.tipo || '').toUpperCase() + ' · Impresso em ' + quando) + '</svg>';
+  }
+  function imprimirMaterial(lista) { imprimirSvgs('Etiqueta do material ' + (lista.length === 1 ? lista[0].id : 'recipientes'), lista.map(svgMaterial)); }
+
+  // Uma etiqueta por página, ocupando o papel escolhido (etiqueta 100 × 50 ou A4 deitada)
+  function imprimirSvgs(titulo, svgs) {
+    const w = abrir(titulo);
     if (!w) return;
     w.document.write('<style>@page{size:landscape;margin:0}html,body{margin:0;padding:0;background:#fff}' +
       '*{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;box-sizing:border-box}' +
       '.pg{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden;page-break-after:always;break-after:page}' +
       '.pg:last-child{page-break-after:auto;break-after:auto}.pg svg{width:100%;height:100%;display:block}</style></head><body>' +
-      lista.map(function (r) { return '<div class="pg">' + svgEtiqueta(r) + '</div>'; }).join('') + fimImpressao());
+      svgs.map(function (s) { return '<div class="pg">' + s + '</div>'; }).join('') + fimImpressao());
     w.document.close();
   }
 
@@ -231,6 +274,6 @@ window.Sucata = (function () {
   return {
     TIPOS_REC: TIPOS_REC, NOME_REC: NOME_REC, NOME_CLASSE: NOME_CLASSE, NOME_DESTINO: NOME_DESTINO, NOME_MOV: NOME_MOV, DONO_CASA: DONO_CASA,
     esc: esc, kg: kg, nomeLote: nomeLote, nomeDono: nomeDono, ehCliente: ehCliente, idRec: idRec, partesEnd: partesEnd, totais: totais,
-    svgEtiqueta: svgEtiqueta, imprimirEtiquetas: imprimirEtiquetas, imprimirFicha: imprimirFicha, imprimirMapa: imprimirMapa
+    svgEtiqueta: svgEtiqueta, imprimirEtiquetas: imprimirEtiquetas, svgMaterial: svgMaterial, imprimirMaterial: imprimirMaterial, imprimirFicha: imprimirFicha, imprimirMapa: imprimirMapa
   };
 })();

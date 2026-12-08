@@ -97,7 +97,8 @@ table.tab tbody tr[data-id] { cursor: pointer; }
     <select id="f-rua" title="Rua"><option value="">Todas as ruas</option></select>
     <div class="seg" id="vista"><button type="button" class="on" data-v="mapa">Mapa</button><button type="button" data-v="lista">Lista</button></div>
     <button class="btn2" id="bt-novo" title="Novo recipiente"><svg class="i"><use href="#i-mais"/></svg>Novo recipiente</button>
-    <button class="btn2" id="bt-etq" title="Imprimir etiquetas mestre (do filtro)"><svg class="i"><use href="#i-tag"/></svg>Etiquetas</button>
+    <button class="btn2" id="bt-etq" title="Etiquetas mestre (código e tara) — do filtro"><svg class="i"><use href="#i-tag"/></svg>Etiquetas mestre</button>
+    <button class="btn2" id="bt-mat" title="Etiquetas do material (o que tem dentro) — do filtro"><svg class="i"><use href="#i-pacote"/></svg>Etiquetas do material</button>
     <button class="btn2" id="bt-ficha" title="Imprimir ficha de movimentação"><svg class="i"><use href="#i-lista"/></svg>Ficha</button>
     <button class="btn2" id="bt-imp" title="Imprimir mapa e lista"><svg class="i"><use href="#i-imp"/></svg>Imprimir</button>
   </div>
@@ -273,8 +274,14 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
   $('#bt-etq').addEventListener('click', async function () {
     const l = visiveis();
     if (!l.length) { Ui.toast('Nenhum recipiente neste filtro.', 'aviso'); return; }
-    if (l.length > 1 && !(await Ui.confirmar({ titulo: 'Etiquetas mestre', texto: 'Imprimir ' + l.length + ' etiquetas (uma por página)? Na impressão, escolha a impressora de etiqueta (100 × 50) ou A4.', ok: 'Imprimir' }))) return;
+    if (l.length > 1 && !(await Ui.confirmar({ titulo: 'Etiquetas mestre', texto: 'Imprimir ' + l.length + ' etiquetas mestre (código e tara, uma por página)? Na impressão, escolha a impressora de etiqueta (100 × 50) ou A4.', ok: 'Imprimir' }))) return;
     SC.imprimirEtiquetas(l);
+  });
+  $('#bt-mat').addEventListener('click', async function () {
+    const l = visiveis();
+    if (!l.length) { Ui.toast('Nenhum recipiente neste filtro.', 'aviso'); return; }
+    if (l.length > 1 && !(await Ui.confirmar({ titulo: 'Etiquetas do material', texto: 'Imprimir ' + l.length + ' etiquetas do material (o que tem dentro, uma por página)? Na impressão, escolha a impressora de etiqueta (100 × 50) ou A4.', ok: 'Imprimir' }))) return;
+    SC.imprimirMaterial(l);
   });
   $('#bt-ficha').addEventListener('click', function () {
     Ui.janela({
@@ -308,7 +315,7 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
         return '<tr><td>' + e(m.data) + '</td><td>' + o + '</td><td>' + (m.liga ? e(m.liga + ' · ' + SC.nomeLote(m.lote)) : '') + '</td>' +
           '<td class="num">' + (m.peso === null ? '' : sinal + kg(Math.abs(m.peso))) + '</td><td class="num">' + (m.depois === null ? '' : kg(m.depois)) + '</td><td>' + e(m.usuario) + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="vazio">Sem movimentos.</div>';
-    const botoes = [{ texto: 'Fechar', valor: null }, { texto: 'Etiqueta', valor: 'etq' }];
+    const botoes = [{ texto: 'Fechar', valor: null }, { texto: 'Etiqueta mestre (tara)', valor: 'etq' }, { texto: 'Etiqueta do material', valor: 'mat' }];
     if (ctx.podeEditar) {
       if (!r.lotes.length) botoes.splice(1, 0, { texto: 'Dar baixa', classe: 'esq', valor: 'baixa' });
       botoes.push({ texto: 'Editar', classe: 'pri', valor: 'editar' });
@@ -327,6 +334,7 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
     const v = await janela;
     if (irTara) { editarRec(r, 'tara'); return; }
     if (v === 'etq') SC.imprimirEtiquetas([r]);
+    if (v === 'mat') SC.imprimirMaterial([r]);
     if (v === 'editar') editarRec(r);
     if (v === 'baixa') baixar(r);
   }

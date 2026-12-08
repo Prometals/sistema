@@ -253,6 +253,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
       <div class="res-ic"><svg class="i"><use href="#i-check"/></svg></div>
       <h2 id="fim-tit">Salvo</h2>
       <p id="fim-txt"></p>
+      <button type="button" class="bgrande" id="bt-mat"><svg class="i"><use href="#i-imp"/></svg>IMPRIMIR ETIQUETA DO MATERIAL</button>
       <button type="button" class="bgrande verde-b" id="bt-novo"><svg class="i"><use href="#i-mais"/></svg>NOVO APONTAMENTO</button>
     </div>
   </section>
@@ -294,6 +295,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   // MOVER
   let mv = { rua: '', andar: '', pos: '' };
   let ficha = false;
+  let ultimoRec = null;   // recipiente do último lançamento (para a etiqueta do material)
 
   if (!ctx.podeEditar) $('#bt-reg').disabled = true;
   $('#m-rua').innerHTML = [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="op-b grande" data-v="R' + n + '">R' + n + '</button>'; }).join('') +
@@ -704,6 +706,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       const r = await Api.chamar(rota, d);
       if (r.duplicado) { Ui.toast('Este lançamento já tinha sido salvo.', 'aviso'); return; }
       const nr = r.recipiente;
+      ultimoRec = nr;
       const txt = {
         entrar: 'Entrou ' + kg(r.peso) + ' kg em ' + nr.id + '. Agora tem ' + kg(nr.peso) + ' kg.',
         tirar: 'Saiu ' + kg(d.peso) + ' kg de ' + nr.id + ' (' + SC.NOME_DESTINO[destTipo] + '). Ficou ' + kg(nr.peso) + ' kg.',
@@ -718,6 +721,8 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
 
   // ---------- Pronto ----------
   function mostrarFim(titulo, html) { $('#fim-tit').textContent = titulo; $('#fim-txt').innerHTML = html; irPara('fim'); }
+  // Etiqueta do material: separada da mestre; só imprime quando o operador toca
+  $('#bt-mat').addEventListener('click', function () { if (ultimoRec) SC.imprimirMaterial([ultimoRec]); });
   // Limpa o que foi escolhido (trocar de ação mantém o recipiente digitado)
   function limparCampos(tudo) {
     loteSel = ''; novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false }; bruto = false; destTipo = ''; mv = { rua: '', andar: '', pos: '' };
