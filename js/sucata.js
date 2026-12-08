@@ -7,7 +7,7 @@
 //     impressora de etiqueta = 100 × 50 mm; folha A4 = a mesma etiqueta
 //     ampliada (A4 deitada).
 //   - Etiqueta DO MATERIAL (separada da mestre): o que tem dentro —
-//     cada lote com liga, lote e peso, e o total. Muda a cada movimento.
+//     cada lote com liga, lote e peso, e o total; QR com o código também.
 //   - Ficha de movimentação (redundância para a correria).
 //   - Folha do mapa: mapa das ruas + lista e totais.
 // QR: js/qrcode.js (qrcode-generator, licença MIT).
@@ -87,38 +87,36 @@ window.Sucata = (function () {
   function imprimirEtiquetas(lista) { imprimirSvgs('Etiqueta mestre ' + (lista.length === 1 ? lista[0].id : 'recipientes'), lista.map(svgEtiqueta)); }
 
   // ---------- Etiqueta DO MATERIAL (o que tem dentro; muda a cada movimento) ----------
-  // Sem QR (o QR está na etiqueta mestre, ao lado). Mesmo desenho de 100 × 50.
+  // Separada da mestre. Esquerda: o material; direita: QR (só o código) e o código embaixo.
   function svgMaterial(r) {
     const tx = function (x, y, tam, txt, extra) { return '<text x="' + x + '" y="' + y + '" font-size="' + tam + '"' + (extra || '') + '>' + esc(txt) + '</text>'; };
-    const B = ' font-weight="bold"', DIR = ' text-anchor="end"';
+    const B = ' font-weight="bold"', DIR = ' text-anchor="end"', X2 = 67;   // X2 = fim da área do material
     const agora = new Date(), p2 = function (n) { return String(n).padStart(2, '0'); };
     const quando = p2(agora.getDate()) + '/' + p2(agora.getMonth() + 1) + '/' + agora.getFullYear() + ' ' + p2(agora.getHours()) + ':' + p2(agora.getMinutes());
     const info = [r.endereco || '', r.classe ? (NOME_CLASSE[r.classe] || r.classe).toUpperCase() : '', ehCliente(r.dono) ? 'CLIENTE ' + r.dono : ''].filter(Boolean).join(' · ');
     let h = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" preserveAspectRatio="xMidYMid meet" font-family="Arial, Helvetica, sans-serif">' +
       '<rect width="100" height="50" fill="#fff"/>' +
-      tx(4, 7, 3.2, 'MATERIAL · SUCATA E RETORNO', B + ' letter-spacing=".1"') +
-      tx(96, 9.2, 7, r.id, B + DIR) +
-      tx(4, 13.2, 3.4, info);
+      tx(4, 7, 3.1, 'MATERIAL · SUCATA E RETORNO', B + ' letter-spacing=".1"') +
+      tx(4, 12.6, 3.3, info) +
+      qrPath(r.id, 72, 4, 24) +
+      tx(84, 34.5, 5, r.id, B + ' text-anchor="middle"');
     const ls = r.lotes || [];
+    const loteTxt = function (l) { return l.lote ? l.lote : 'sem lote'; };
     if (!ls.length) {
-      h += tx(50, 32, 11, 'VAZIO', B + ' text-anchor="middle"');
+      h += tx(35, 31, 10, 'VAZIO', B + ' text-anchor="middle"');
+    } else if (ls.length === 1) {
+      // 1 lote: liga e peso grandes, um embaixo do outro; o lote por último
+      const l = ls[0];
+      h += tx(4, 23.5, 8.5, l.liga, B) + tx(4, 34, 8.5, kg(l.peso) + ' kg', B) + tx(4, 41, 4.2, 'Lote: ' + loteTxt(l));
     } else {
-      // 1 lote = letras maiores; 2 ou 3 lotes = uma linha por lote
-      const loteTxt = function (l) { return l.lote ? l.lote : 'sem lote'; };
-      if (ls.length === 1) {
-        // 1 lote: liga e peso grandes; o lote embaixo da liga
-        const l = ls[0];
-        h += tx(4, 28, 10, l.liga, B) + tx(96, 28, 10, kg(l.peso) + ' kg', B + DIR) + tx(4, 36, 5, 'Lote: ' + loteTxt(l));
-      } else {
-        // 2 ou 3 lotes: uma linha por lote (liga · lote · peso); o lote numa coluna alinhada
-        const cfg = ls.length === 2 ? { y0: 24, dy: 9.5, liga: 7.5, lote: 4.4, peso: 7.5 } : { y0: 21.5, dy: 7.6, liga: 6.2, lote: 4, peso: 6.2 };
-        const xLote = 4 + Math.max.apply(null, ls.map(function (l) { return larguraTxt(l.liga, cfg.liga); })) + 3;
-        ls.forEach(function (l, i) {
-          const y = cfg.y0 + i * cfg.dy;
-          h += tx(4, y, cfg.liga, l.liga, B) + tx(xLote.toFixed(1), y, cfg.lote, loteTxt(l)) + tx(96, y, cfg.peso, kg(l.peso) + ' kg', B + DIR);
-        });
-      }
-      if (ls.length > 1) h += tx(96, 44, 4.6, 'TOTAL ' + kg(r.peso) + ' kg', B + DIR);
+      // 2 ou 3 lotes: uma linha por lote (liga · lote · peso) e o total
+      const cfg = ls.length === 2 ? { y0: 22, dy: 8.5, liga: 6, lote: 3.7, peso: 6 } : { y0: 19.6, dy: 7, liga: 5.4, lote: 3.5, peso: 5.4 };
+      const xLote = 4 + Math.max.apply(null, ls.map(function (l) { return larguraTxt(l.liga, cfg.liga); })) + 2.5;
+      ls.forEach(function (l, i) {
+        const y = cfg.y0 + i * cfg.dy;
+        h += tx(4, y, cfg.liga, l.liga, B) + tx(xLote.toFixed(1), y, cfg.lote, loteTxt(l)) + tx(X2, y, cfg.peso, kg(l.peso) + ' kg', B + DIR);
+      });
+      h += tx(X2, 42, 4.4, 'TOTAL ' + kg(r.peso) + ' kg', B + DIR);
     }
     return h + tx(4, 47.5, 2.65, (NOME_REC[r.tipo] || r.tipo || '').toUpperCase() + ' · Impresso em ' + quando) + '</svg>';
   }
