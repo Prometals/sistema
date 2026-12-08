@@ -11,13 +11,13 @@ const CONFIG = {
 
   // Páginas já construídas. As outras aparecem no menu com a etiqueta
   // "em breve" até ficarem prontas (evita link quebrado durante a Fase 5).
-  PAGINAS_PRONTAS: ['inicio', 'consulta', 'pcp', 'mapa', 'producao', 'gerencial', 'fusao', 'historico', 'manutencao', 'relmanutencao', 'comercial', 'plano', 'refugo', 'qualidade', 'estoque', 'compras', 'estprod', 'estprodcons', 'produtos', 'insumos', 'bi', 'usuarios'],
+  PAGINAS_PRONTAS: ['inicio', 'consulta', 'pcp', 'mapa', 'producao', 'gerencial', 'fusao', 'historico', 'manutencao', 'relmanutencao', 'comercial', 'plano', 'refugo', 'qualidade', 'estoque', 'compras', 'estprod', 'estprodcons', 'sucata', 'sucatamapa', 'produtos', 'insumos', 'bi', 'usuarios'],
 
   // Ícone de cada página no menu (id da página → símbolo do icones.js)
   ICONES: {
     inicio: 'i-home', consulta: 'i-busca', pcp: 'i-tabela', mapa: 'i-cal',
     gerencial: 'i-clip', fusao: 'i-fogo', historico: 'i-hist', manutencao: 'i-ferramenta', relmanutencao: 'i-imp', comercial: 'i-moeda', plano: 'i-lista',
-    producao: 'i-check', refugo: 'i-alerta', qualidade: 'i-graf', estoque: 'i-pacote', compras: 'i-carrinho', estprod: 'i-tag', estprodcons: 'i-lista',
+    producao: 'i-check', refugo: 'i-alerta', qualidade: 'i-graf', estoque: 'i-pacote', compras: 'i-carrinho', estprod: 'i-tag', estprodcons: 'i-lista', sucata: 'i-volta', sucatamapa: 'i-camadas',
     produtos: 'i-camadas', insumos: 'i-cubo', bi: 'i-tv', usuarios: 'i-usuarios'
   },
 

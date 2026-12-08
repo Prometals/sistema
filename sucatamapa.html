@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sucata e Retorno · Mapa · Prometals</title>
+<link rel="stylesheet" href="css/tema.css">
+<link rel="stylesheet" href="css/sistema.css">
+<style>
+/* ---------- específico desta página ---------- */
+.placar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
+.pc { display: flex; align-items: center; gap: 14px; background: var(--painel); border: 1px solid var(--linha); border-left: 4px solid var(--c); border-radius: 12px; padding: 12px 16px; min-width: 0;
+      cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.pc:hover { border-color: var(--c); }
+.pc.sel { outline: 2px solid var(--c); outline-offset: -1px; }
+.pc b { font-size: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pc b small { font-size: 13px; font-weight: 700; color: var(--texto-suave); }
+.pc .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pc .tx span { font-size: 11px; font-weight: 800; letter-spacing: .6px; color: var(--texto-suave); text-transform: uppercase; }
+.pc .tx small { font-size: 11.5px; color: var(--texto-suave); }
+.filtros { display: flex; gap: 10px; align-items: center; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.filtros .f-busca { flex: 1; min-width: 220px; position: relative; }
+.filtros .f-busca input { width: 100%; height: 36px; font-size: 13px; padding: 0 10px 0 34px; }
+.filtros .f-busca svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--texto-suave); }
+.filtros select { height: 36px; font-size: 13px; width: auto; flex: none; }
+.seg { display: inline-flex; border: 1px solid var(--borda); border-radius: 9px; overflow: hidden; }
+.seg button { height: 34px; padding: 0 14px; border: 0; background: var(--painel); color: var(--texto-suave); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.seg button.on { background: var(--destaque); color: #fff; }
+/* mapa */
+.ruas { display: grid; gap: 14px; }
+.rua { background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 12px; overflow-x: auto; }
+.rua h3 { margin: 0 0 8px; font-size: 14px; letter-spacing: .5px; }
+.rua h3 small { font-weight: 600; color: var(--texto-suave); margin-left: 8px; }
+.grade-rua { display: grid; gap: 6px; min-width: 760px; }
+.gc { background: var(--painel-2); border-radius: 8px; min-height: 64px; padding: 5px; display: grid; gap: 5px; align-content: start; }
+.gc.cab { min-height: 0; background: transparent; text-align: center; font-size: 11px; font-weight: 800; color: var(--texto-suave); padding: 0; }
+.gc.and { display: grid; place-items: center; font-weight: 800; font-size: 14px; color: var(--texto-suave); background: transparent; }
+.gc .vz { font-size: 11px; color: var(--texto-suave); opacity: .6; text-align: center; align-self: center; padding-top: 18px; }
+.rc { border: 1px solid var(--borda); border-left: 4px solid var(--c, var(--borda)); background: var(--painel); border-radius: 7px; padding: 5px 7px; cursor: pointer; font-size: 11.5px; line-height: 1.3; min-width: 0; }
+.rc:hover { border-color: var(--destaque); }
+.rc .rid { font-family: ui-monospace, Consolas, monospace; font-weight: 800; font-size: 12px; display: flex; justify-content: space-between; gap: 6px; }
+.rc .rid span { font-family: inherit; color: var(--texto-suave); font-weight: 700; }
+.rc .lt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc .cli { color: #a855f7; font-weight: 800; font-size: 10.5px; }
+.rc.vazio { border-style: dashed; color: var(--texto-suave); }
+/* lista */
+.tab-wrap { overflow: auto; max-height: calc(100vh - 320px); min-height: 220px; }
+.tab-wrap table.tab thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); }
+html.tema-claro .tab-wrap table.tab thead th { background: #f1f5f9; }
+table.tab td.num, table.tab th.num { text-align: right; white-space: nowrap; }
+table.tab tbody tr[data-id] { cursor: pointer; }
+.estc { font-family: ui-monospace, Consolas, monospace; font-weight: 700; color: var(--destaque); white-space: nowrap; }
+.mut { color: var(--texto-suave); }
+.tg { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.tg.ret { background: color-mix(in srgb, #3b82f6 16%, transparent); color: #3b82f6; }
+.tg.suc { background: color-mix(in srgb, #f97316 16%, transparent); color: #ea580c; }
+.tg.cli { background: color-mix(in srgb, #a855f7 16%, transparent); color: #a855f7; }
+.tg.fic { background: color-mix(in srgb, #d97706 18%, transparent); color: #b45309; }
+/* janelas */
+.jn table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.jn th { text-align: left; font-size: 11px; color: var(--texto-suave); padding: 6px 8px; border-bottom: 1px solid var(--linha); }
+.jn td { padding: 7px 8px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+.jn td.num, .jn th.num { text-align: right; white-space: nowrap; }
+.jn .cab { font-size: 13px; margin: 0 0 10px; }
+.jn .cab b { font-size: 16px; }
+.jn h4 { margin: 14px 0 6px; font-size: 12px; letter-spacing: .5px; color: var(--texto-suave); text-transform: uppercase; }
+.jn .hist { max-height: 320px; overflow: auto; }
+.form-rec { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form-rec label { display: grid; gap: 4px; font-size: 11px; font-weight: 800; color: var(--texto-suave); letter-spacing: .4px; }
+.form-rec label.inteiro { grid-column: 1 / -1; }
+.form-rec input, .form-rec select { height: 38px; font-size: 14px; }
+.per { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; font-size: 12px; }
+.per input { height: 34px; }
+@media (max-width: 900px) { .placar { grid-template-columns: 1fr 1fr; } .tab-wrap { max-height: none; } }
+</style>
+</head>
+<body>
+
+<!-- Sucata e Retorno · Mapa — onde está cada recipiente, com o que tem dentro.
+     Cards filtram (Retorno, Sucata, Cliente, Vazios); "Foi para o forno" abre as
+     saídas para o forno no período. Clique no recipiente: lotes, histórico,
+     etiqueta mestre, lápis (tara, endereço) e baixa (gerente).
+     Impressões (preto no branco): mapa + lista e totais, ficha de movimentação
+     e etiquetas mestre — seguem o filtro da tela. Regras: 28_SucataRetorno.gs -->
+<main class="conteudo">
+  <div class="tit-pagina">
+    <div><h1>Sucata e Retorno · Mapa</h1><p>Onde está cada material, em qual recipiente e quanto pesa</p></div>
+  </div>
+
+  <div class="placar" id="placar"></div>
+
+  <div class="filtros">
+    <div class="f-busca"><svg class="i"><use href="#i-busca"/></svg><input id="busca" placeholder="Buscar recipiente, liga, lote ou cliente…" autocomplete="off"></div>
+    <select id="f-rua" title="Rua"><option value="">Todas as ruas</option></select>
+    <div class="seg" id="vista"><button type="button" class="on" data-v="mapa">Mapa</button><button type="button" data-v="lista">Lista</button></div>
+    <button class="btn2" id="bt-novo" title="Novo recipiente"><svg class="i"><use href="#i-mais"/></svg>Novo recipiente</button>
+    <button class="btn2" id="bt-etq" title="Imprimir etiquetas mestre (do filtro)"><svg class="i"><use href="#i-tag"/></svg>Etiquetas</button>
+    <button class="btn2" id="bt-ficha" title="Imprimir ficha de movimentação"><svg class="i"><use href="#i-lista"/></svg>Ficha</button>
+    <button class="btn2" id="bt-imp" title="Imprimir mapa e lista"><svg class="i"><use href="#i-imp"/></svg>Imprimir</button>
+  </div>
+
+  <div id="area-mapa" class="ruas"><div class="carregando">Carregando…</div></div>
+  <div id="area-lista" class="bloco" style="padding:0" hidden>
+    <div class="tab-wrap">
+      <table class="tab">
+        <thead><tr><th>Recipiente</th><th>Endereço</th><th>Tipo</th><th>Liga · lote</th><th>Dono</th><th class="num">Tara (kg)</th><th class="num">Peso (kg)</th></tr></thead>
+        <tbody id="linhas"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/icones.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/qrcode.js"></script>
+<script src="js/sucata.js"></script>
+<script>
+Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
+  const $ = function (s) { return document.querySelector(s); };
+  const e = Ui.esc, SC = window.Sucata, kg = SC.kg;
+  const COR = { RETORNO: '#3b82f6', SUCATA: '#f97316' };
+  let recs = [], forno = [], periodo = {}, filtro = '', vista = 'mapa';
+
+  if (!ctx.podeEditar) $('#bt-novo').hidden = true;
+  carregar();
+
+  async function carregar(per) {
+    try {
+      const r = await Api.chamar('sucMapa', per || {});
+      recs = (r.recipientes || []).filter(function (x) { return x.ativo; });
+      forno = r.forno || []; periodo = r.periodo || {};
+      const ruas = recs.map(function (x) { const p = SC.partesEnd(x.endereco); return p ? p.rua : null; }).filter(function (n, i, a) { return n !== null && a.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+      const atual = $('#f-rua').value;
+      $('#f-rua').innerHTML = '<option value="">Todas as ruas</option>' + ruas.map(function (n) { return '<option value="R' + n + '">Rua ' + n + '</option>'; }).join('') + '<option value="FORA">Fora das ruas</option>';
+      $('#f-rua').value = atual;
+      desenhar();
+    } catch (err) {
+      Ui.erro(err);
+      $('#area-mapa').innerHTML = '<div class="vazio">Não foi possível carregar. ' + e(err.message) + '</div>';
+    }
+  }
+
+  function desenhar() { desenharPlacar(); if (vista === 'mapa') desenharMapa(); else desenharLista(); }
+
+  // ---------- Cards ----------
+  function desenharPlacar() {
+    const t = SC.totais(recs), fornoKg = forno.reduce(function (s, m) { return s + (m.peso || 0); }, 0);
+    const n = function (f) { return recs.filter(f).length; };
+    const cards = [
+      ['RETORNO', COR.RETORNO, kg(t.RETORNO) + '<small> kg</small>', 'Retorno', n(function (r) { return r.classe === 'RETORNO'; }) + ' recipientes'],
+      ['SUCATA', COR.SUCATA, kg(t.SUCATA) + '<small> kg</small>', 'Sucata', n(function (r) { return r.classe === 'SUCATA'; }) + ' recipientes'],
+      ['CLIENTE', '#a855f7', kg(t.cliente) + '<small> kg</small>', 'Material de cliente', n(function (r) { return SC.ehCliente(r.dono); }) + ' recipientes'],
+      ['FORNO', '#dc2626', kg(fornoKg) + '<small> kg</small>', 'Foi para o forno', 'no mês · ' + forno.length + ' saída' + (forno.length === 1 ? '' : 's')],
+      ['VAZIOS', '#64748b', n(function (r) { return !r.lotes.length; }), 'Recipientes vazios', 'de ' + recs.length + ' recipientes']
+    ];
+    $('#placar').innerHTML = cards.map(function (c) {
+      return '<button type="button" class="pc' + (filtro === c[0] ? ' sel' : '') + '" data-f="' + c[0] + '" style="--c:' + c[1] + '" title="' + (c[0] === 'FORNO' ? 'Ver o que foi para o forno' : 'Clique para filtrar') + '">' +
+        '<b>' + c[2] + '</b><div class="tx"><span>' + c[3] + '</span><small>' + c[4] + '</small></div></button>';
+    }).join('');
+  }
+
+  function visiveis() {
+    const b = $('#busca').value.trim().toUpperCase(), rua = $('#f-rua').value;
+    return recs.filter(function (r) {
+      if (filtro === 'RETORNO' || filtro === 'SUCATA') { if (r.classe !== filtro) return false; }
+      if (filtro === 'CLIENTE' && !SC.ehCliente(r.dono)) return false;
+      if (filtro === 'VAZIOS' && r.lotes.length) return false;
+      const p = SC.partesEnd(r.endereco);
+      if (rua === 'FORA' && p) return false;
+      if (rua && rua !== 'FORA' && (!p || 'R' + p.rua !== rua)) return false;
+      if (b) {
+        const txt = [r.id, r.endereco, SC.NOME_REC[r.tipo]].concat(r.lotes.map(function (l) { return l.liga + ' ' + l.lote + ' ' + l.dono; })).join(' ').toUpperCase();
+        if (txt.indexOf(b) === -1) return false;
+      }
+      return true;
+    });
+  }
+  function textoFiltro() {
+    const p = [];
+    if (filtro && filtro !== 'FORNO') p.push({ RETORNO: 'Retorno', SUCATA: 'Sucata', CLIENTE: 'Material de cliente', VAZIOS: 'Recipientes vazios' }[filtro]);
+    if ($('#f-rua').value) p.push($('#f-rua').value === 'FORA' ? 'Fora das ruas' : 'Rua ' + $('#f-rua').value.slice(1));
+    if ($('#busca').value.trim()) p.push('"' + $('#busca').value.trim() + '"');
+    return p.join(' · ');
+  }
+
+  // ---------- Mapa ----------
+  function cartao(r) {
+    const linhas = r.lotes.length
+      ? r.lotes.map(function (l) { return '<div class="lt">' + e(l.liga) + ' · ' + e(SC.nomeLote(l.lote)) + ' · <b>' + kg(l.peso) + '</b></div>'; }).join('') +
+        (r.lotes.length > 1 ? '<div class="lt mut">Total ' + kg(r.peso) + ' kg</div>' : '') + (SC.ehCliente(r.dono) ? '<div class="cli">CLIENTE ' + e(r.dono) + '</div>' : '')
+      : '<div class="lt">recipiente vazio</div>';
+    return '<div class="rc' + (r.lotes.length ? '' : ' vazio') + '" data-id="' + e(r.id) + '" style="--c:' + (COR[r.classe] || 'var(--borda)') + '" title="Abrir ' + e(r.id) + '">' +
+      '<div class="rid">' + e(r.id) + '<span>' + (r.classe ? (r.classe === 'RETORNO' ? 'R' : 'S') : '') + '</span></div>' + linhas + '</div>';
+  }
+  function desenharMapa() {
+    const l = visiveis(), ruas = {}, fora = [];
+    l.forEach(function (r) { const p = SC.partesEnd(r.endereco); if (!p) fora.push(r); else (ruas[p.rua] = ruas[p.rua] || []).push(Object.assign({ _p: p }, r)); });
+    // ruas inteiras: posições e andares de TODOS os recipientes da rua (o filtro só esconde o conteúdo)
+    const todos = {};
+    recs.forEach(function (r) { const p = SC.partesEnd(r.endereco); if (p) (todos[p.rua] = todos[p.rua] || []).push(p); });
+    let h = '';
+    Object.keys(ruas).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
+      const ps = todos[n], maxPos = Math.max(6, Math.max.apply(null, ps.map(function (p) { return p.pos; })));
+      const andares = ['A'].concat(ps.map(function (p) { return p.andar; })).filter(function (a, i, arr) { return arr.indexOf(a) === i; }).sort().reverse();
+      const kgRua = ruas[n].reduce(function (s, r) { return s + r.peso; }, 0);
+      let g = '<div class="gc cab"></div>';
+      for (let p = 1; p <= maxPos; p++) g += '<div class="gc cab">' + p + '</div>';
+      andares.forEach(function (a) {
+        g += '<div class="gc and">' + a + '</div>';
+        for (let p = 1; p <= maxPos; p++) {
+          const aqui = ruas[n].filter(function (r) { return r._p.andar === a && r._p.pos === p; });
+          g += '<div class="gc">' + (aqui.length ? aqui.map(cartao).join('') : '<div class="vz">espaço vazio</div>') + '</div>';
+        }
+      });
+      h += '<div class="rua"><h3>RUA ' + n + '<small>' + ruas[n].length + ' recipiente' + (ruas[n].length === 1 ? '' : 's') + ' · ' + kg(kgRua) + ' kg</small></h3>' +
+        '<div class="grade-rua" style="grid-template-columns:36px repeat(' + maxPos + ', minmax(110px, 1fr))">' + g + '</div></div>';
+    });
+    if (fora.length) {
+      h += '<div class="rua"><h3>FORA DAS RUAS<small>' + fora.length + ' recipiente' + (fora.length === 1 ? '' : 's') + '</small></h3><div class="grade-rua" style="grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));min-width:0">' +
+        fora.map(function (r) { return '<div class="gc"><div class="mut" style="font-size:11px;font-weight:800">' + e(r.endereco || '—') + '</div>' + cartao(r) + '</div>'; }).join('') + '</div></div>';
+    }
+    $('#area-mapa').innerHTML = h || '<div class="vazio">' + (recs.length ? 'Nenhum recipiente neste filtro.' : 'Nenhum recipiente cadastrado. Rode a carga inicial (29_CargaSucata.gs) ou cadastre pelo botão Novo recipiente.') + '</div>';
+  }
+
+  // ---------- Lista ----------
+  function desenharLista() {
+    const l = visiveis();
+    $('#linhas').innerHTML = l.length ? l.map(function (r) {
+      return '<tr data-id="' + e(r.id) + '"><td class="estc">' + e(r.id) + '</td><td>' + e(r.endereco) + '</td><td>' + e(SC.NOME_REC[r.tipo] || r.tipo) +
+        (r.classe ? ' <span class="tg ' + (r.classe === 'RETORNO' ? 'ret' : 'suc') + '">' + e(SC.NOME_CLASSE[r.classe]) + '</span>' : '') + '</td>' +
+        '<td>' + (r.lotes.length ? r.lotes.map(function (x) { return e(x.liga) + ' · ' + e(SC.nomeLote(x.lote)) + ' <span class="mut">(' + kg(x.peso) + ')</span>'; }).join('<br>') : '<span class="mut">vazio</span>') + '</td>' +
+        '<td>' + (SC.ehCliente(r.dono) ? '<span class="tg cli">' + e(r.dono) + '</span>' : (r.lotes.length ? 'Prometals' : '')) + '</td>' +
+        '<td class="num">' + (r.tara === null ? '<span class="mut">—</span>' : kg(r.tara)) + '</td><td class="num"><b>' + kg(r.peso) + '</b></td></tr>';
+    }).join('') : '<tr><td colspan="7"><div class="vazio">Nenhum recipiente neste filtro.</div></td></tr>';
+  }
+
+  // ---------- Eventos ----------
+  $('#placar').addEventListener('click', function (ev) {
+    const c = ev.target.closest('[data-f]'); if (!c) return;
+    if (c.dataset.f === 'FORNO') { abrirForno(); return; }
+    filtro = filtro === c.dataset.f ? '' : c.dataset.f;
+    desenhar();
+  });
+  $('#busca').addEventListener('input', desenhar);
+  $('#f-rua').addEventListener('change', desenhar);
+  $('#vista').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-v]'); if (!b) return;
+    vista = b.dataset.v;
+    $('#vista').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('#area-mapa').hidden = vista !== 'mapa'; $('#area-lista').hidden = vista !== 'lista';
+    desenhar();
+  });
+  document.querySelector('main').addEventListener('click', function (ev) {
+    const c = ev.target.closest('.rc[data-id], tr[data-id]'); if (!c) return;
+    const r = recs.find(function (x) { return x.id === c.dataset.id; }); if (r) abrirRec(r);
+  });
+  $('#bt-imp').addEventListener('click', function () {
+    const l = visiveis();
+    if (!l.length) { Ui.toast('Nada para imprimir neste filtro.', 'aviso'); return; }
+    SC.imprimirMapa(l, textoFiltro());
+  });
+  $('#bt-etq').addEventListener('click', async function () {
+    const l = visiveis();
+    if (!l.length) { Ui.toast('Nenhum recipiente neste filtro.', 'aviso'); return; }
+    if (l.length > 1 && !(await Ui.confirmar({ titulo: 'Etiquetas mestre', texto: 'Imprimir ' + l.length + ' etiquetas (uma por página)? Na impressão, escolha a impressora de etiqueta (100 × 50) ou A4.', ok: 'Imprimir' }))) return;
+    SC.imprimirEtiquetas(l);
+  });
+  $('#bt-ficha').addEventListener('click', function () {
+    Ui.janela({
+      titulo: 'Ficha de movimentação', largura: 420,
+      corpo: '<div class="form-rec"><label class="inteiro">QUANTAS FOLHAS<input type="number" id="j-folhas" min="1" max="20" value="1"></label></div>' +
+        '<p class="mut" style="font-size:12.5px;margin:10px 0 0">Para o operador anotar na correria (13 linhas por folha). Depois ele lança no Sucata e Retorno · Lançamento, no botão "Lançar da ficha".</p>',
+      botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Imprimir', classe: 'pri', valor: 'ok' }],
+      antesDeFechar: function (v, caixa) { if (v === 'ok') SC.imprimirFicha(caixa.querySelector('#j-folhas').value); return true; }
+    });
+  });
+  $('#bt-novo').addEventListener('click', function () { editarRec(null); });
+
+  // ---------- Recipiente (detalhe + histórico) ----------
+  async function abrirRec(r) {
+    let h;
+    try { h = await Api.chamar('sucHistorico', { id_rec: r.id }); } catch (err) { Ui.erro(err); return; }
+    const movs = h.movimentos || [];
+    const lotes = r.lotes.length ? '<table><thead><tr><th>Tipo</th><th>Liga</th><th>Lote</th><th>Dono</th><th class="num">Peso (kg)</th></tr></thead><tbody>' +
+      r.lotes.map(function (l) {
+        return '<tr><td><span class="tg ' + (l.classe === 'RETORNO' ? 'ret' : 'suc') + '">' + e(SC.NOME_CLASSE[l.classe]) + '</span></td><td><b>' + e(l.liga) + '</b></td><td>' + e(SC.nomeLote(l.lote)) + '</td>' +
+          '<td>' + (SC.ehCliente(l.dono) ? '<span class="tg cli">' + e(l.dono) + '</span>' : 'Prometals') + '</td><td class="num">' + kg(l.peso) + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<div class="vazio">Recipiente vazio.</div>';
+    const hist = movs.length ? '<div class="hist"><table><thead><tr><th>Quando</th><th>O que</th><th>Liga · lote</th><th class="num">kg</th><th class="num">Ficou</th><th>Quem</th></tr></thead><tbody>' +
+      movs.map(function (m) {
+        let o = e(SC.NOME_MOV[m.mov] || m.mov);
+        if (m.destinoTipo) o += ' <span class="mut">' + e(SC.NOME_DESTINO[m.destinoTipo] + (m.destino ? ' ' + m.destino : '')) + '</span>';
+        else if (m.destino) o += ' <span class="mut">' + e(m.destino) + '</span>';
+        if (m.mov === 'MOVER' || m.mov === 'EDICAO') o += m.endAntes !== m.endDepois ? ' <span class="mut">' + e(m.endAntes + ' → ' + m.endDepois) + '</span>' : '';
+        if (m.ficha) o += ' <span class="tg fic" title="Lançado em ' + e(m.dataLanc) + '">ficha</span>';
+        const sinal = m.peso === null ? '' : (m.mov === 'SAIDA' ? '− ' : (m.mov === 'PESAGEM' ? (m.peso > 0 ? '+ ' : m.peso < 0 ? '− ' : '') : '+ '));
+        return '<tr><td>' + e(m.data) + '</td><td>' + o + '</td><td>' + (m.liga ? e(m.liga + ' · ' + SC.nomeLote(m.lote)) : '') + '</td>' +
+          '<td class="num">' + (m.peso === null ? '' : sinal + kg(Math.abs(m.peso))) + '</td><td class="num">' + (m.depois === null ? '' : kg(m.depois)) + '</td><td>' + e(m.usuario) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="vazio">Sem movimentos.</div>';
+    const botoes = [{ texto: 'Fechar', valor: null }, { texto: 'Etiqueta', valor: 'etq' }];
+    if (ctx.podeEditar) {
+      if (!r.lotes.length) botoes.splice(1, 0, { texto: 'Dar baixa', classe: 'esq', valor: 'baixa' });
+      botoes.push({ texto: 'Editar', classe: 'pri', valor: 'editar' });
+    }
+    const v = await Ui.janela({
+      titulo: r.id + ' · ' + (SC.NOME_REC[r.tipo] || r.tipo), largura: 760,
+      corpo: '<div class="jn"><p class="cab"><b>' + e(r.endereco || '—') + '</b> &nbsp;·&nbsp; ' + kg(r.peso) + ' kg de material &nbsp;·&nbsp; tara ' + (r.tara === null ? '<span class="mut">não cadastrada</span>' : kg(r.tara) + ' kg') +
+        (r.obs ? '<br><span class="mut">' + e(r.obs) + '</span>' : '') + '</p>' + lotes + '<h4>Histórico</h4>' + hist + '</div>',
+      botoes: botoes
+    });
+    if (v === 'etq') SC.imprimirEtiquetas([r]);
+    if (v === 'editar') editarRec(r);
+    if (v === 'baixa') baixar(r);
+  }
+
+  // ---------- Cadastrar / editar (gerente) ----------
+  async function editarRec(r) {
+    let salvo = null;
+    await Ui.janela({
+      titulo: r ? 'Editar ' + r.id : 'Novo recipiente', largura: 460,
+      corpo: '<div class="form-rec">' +
+        (r ? '' : '<label class="inteiro">TIPO<select id="j-tipo"><option value="">Escolha…</option>' + SC.TIPOS_REC.map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select></label>') +
+        '<label>ENDEREÇO<input id="j-end" maxlength="30" placeholder="R1-A1" value="' + e(r ? r.endereco : '') + '"></label>' +
+        '<label>TARA (kg)<input id="j-tara" inputmode="decimal" placeholder="em branco = sem tara" value="' + (r && r.tara !== null ? e(kg(r.tara)) : '') + '"></label>' +
+        '<label class="inteiro">OBSERVAÇÃO<input id="j-obs" maxlength="200" value="' + e(r ? r.obs : '') + '"></label></div>' +
+        '<p class="mut" style="font-size:12px;margin:10px 0 0">Endereço: rua-andar+posição (R1-A1 = rua 1, chão, 1ª posição da parede). Fora das ruas: FORNO ou outro nome.</p>',
+      botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Salvar', classe: 'pri', valor: 'ok' }],
+      antesDeFechar: async function (v, caixa) {
+        if (v !== 'ok') return true;
+        const d = { idReq: Api.idReq(), endereco: caixa.querySelector('#j-end').value, tara: caixa.querySelector('#j-tara').value.trim().replace(/\./g, ''), obs: caixa.querySelector('#j-obs').value };
+        if (r) d.id = r.id; else d.tipo = caixa.querySelector('#j-tipo').value;
+        try {
+          const res = await Api.chamar('sucSalvarRecipiente', d);
+          salvo = res.recipiente;
+          await carregar();
+          Ui.toast((r ? 'Recipiente salvo: ' : 'Recipiente criado: ') + salvo.id, 'ok');
+          return true;
+        } catch (err) { Ui.erro(err); return false; }
+      }
+    });
+    // recipiente novo: oferece a etiqueta mestre (depois de fechar o cadastro)
+    if (salvo && !r && await Ui.confirmar({ titulo: salvo.id, texto: 'Imprimir a etiqueta mestre agora?', ok: 'Imprimir' })) SC.imprimirEtiquetas([salvo]);
+  }
+
+  async function baixar(r) {
+    if (!(await Ui.confirmar({ titulo: 'Baixa de ' + r.id, texto: 'O ' + (SC.NOME_REC[r.tipo] || '').toLowerCase() + ' ' + r.id + ' sai de uso e some do mapa (o histórico fica guardado). Confirma?', ok: 'Dar baixa' }))) return;
+    try { await Api.chamar('sucBaixarRecipiente', { idReq: Api.idReq(), id: r.id }); Ui.toast(r.id + ' baixado.', 'ok'); carregar(); } catch (err) { Ui.erro(err); }
+  }
+
+  // ---------- Foi para o forno ----------
+  function abrirForno() {
+    const corpo = function () {
+      const porLiga = {};
+      forno.forEach(function (m) { porLiga[m.liga] = (porLiga[m.liga] || 0) + (m.peso || 0); });
+      const ligas = Object.keys(porLiga).sort(function (a, b) { return porLiga[b] - porLiga[a]; });
+      return '<div class="per">De <input type="date" id="j-de" value="' + e(periodo.de || '') + '"> até <input type="date" id="j-ate" value="' + e(periodo.ate || '') + '"></div>' +
+        (forno.length ? '<h4>Por liga</h4><table><tbody>' + ligas.map(function (l) { return '<tr><td><b>' + e(l) + '</b></td><td class="num">' + kg(porLiga[l]) + ' kg</td></tr>'; }).join('') + '</tbody></table>' +
+          '<h4>Saídas</h4><div class="hist"><table><thead><tr><th>Quando</th><th>Recipiente</th><th>Liga · lote</th><th>Corrida</th><th class="num">kg</th><th>Quem</th></tr></thead><tbody>' +
+          forno.map(function (m) {
+            return '<tr><td>' + e(m.data) + (m.ficha ? ' <span class="tg fic">ficha</span>' : '') + '</td><td class="estc">' + e(m.idRec) + '</td><td>' + e(m.liga + ' · ' + SC.nomeLote(m.lote)) + '</td><td>' + e(m.destino || '—') + '</td>' +
+              '<td class="num">' + kg(m.peso) + '</td><td>' + e(m.usuario) + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<div class="vazio">Nada foi para o forno neste período.</div>');
+    };
+    Ui.janela({
+      titulo: 'Foi para o forno', largura: 720, corpo: '<div class="jn" id="j-forno">' + corpo() + '</div>',
+      botoes: [{ texto: 'Fechar', valor: null }, { texto: 'Filtrar período', classe: 'pri', valor: 'filtrar' }],
+      antesDeFechar: async function (v, caixa) {
+        if (v !== 'filtrar') return true;
+        await carregar({ de: caixa.querySelector('#j-de').value, ate: caixa.querySelector('#j-ate').value });
+        caixa.querySelector('#j-forno').innerHTML = corpo();
+        return false;
+      }
+    });
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sucata e Retorno · Lançamento · Prometals</title>
+<link rel="stylesheet" href="css/tema.css">
+<link rel="stylesheet" href="css/sistema.css">
+<style>
+/* ---------- específico desta página (mesmo estilo do Registro de Refugo e do Estoque de Produtos) ---------- */
+.topo-ep { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.modo { display: flex; gap: 8px; }
+.modo .op-b { min-width: 170px; min-height: 52px; font-size: 15px; }
+
+/* stepper */
+.stepper { display: flex; padding: 10px 4px 14px; }
+.st { flex: 1; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--texto-suave); min-width: 0; }
+.st span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; background: var(--painel-2); font-size: 13px; flex: none; }
+.st::after { content: ""; flex: 1; height: 2px; background: var(--linha); margin: 0 12px; min-width: 12px; }
+.st:last-child::after { display: none; }
+.st.feito i { background: #16a34a; color: #fff; } .st.feito { color: var(--texto); }
+.st.atual i { background: var(--destaque); color: #fff; } .st.atual { color: var(--destaque); }
+
+/* etapas */
+.etapa { display: none; gap: 16px; min-width: 0; }
+.etapa.ativa { display: grid; }
+.cx { background: var(--painel); border: 1px solid var(--linha); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cx h2 { margin: 0; font-size: 18px; } .cx .sub { margin: -8px 0 0; font-size: 12.5px; color: var(--texto-suave); }
+.rot { font-size: 11px; font-weight: 800; color: var(--texto-suave); letter-spacing: .5px; text-transform: uppercase; }
+
+/* botões de escolha */
+.grade { display: grid; gap: 8px; }
+.op-b { min-width: 0; min-height: 46px; padding: 4px 8px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 13.5px; line-height: 1.15; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 3px; cursor: pointer; text-align: center; }
+.op-b small { font-size: 11px; color: var(--texto-suave); font-weight: 700; }
+.op-b.on { background: color-mix(in srgb, var(--destaque) 20%, var(--painel-2)); border-color: var(--destaque); color: var(--destaque); }
+.op-b.on small { color: var(--destaque); }
+.op-b:disabled { opacity: .4; cursor: not-allowed; }
+
+/* campos */
+.cmp { display: grid; gap: 6px; min-width: 0; }
+.cmp input { height: 46px; font-size: 16px; font-weight: 700; }
+.op-grande { height: 60px !important; font-size: 26px !important; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; font-family: ui-monospace, Consolas, monospace; }
+.busca-g { position: relative; }
+.busca-g input { padding-left: 40px; }
+.busca-g svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--texto-suave); }
+.res { display: grid; gap: 6px; max-height: 52vh; overflow: auto; }
+.res button { text-align: left; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); padding: 11px 12px; border-radius: 10px; font: inherit; font-size: 13.5px; cursor: pointer; }
+.res button b { display: block; font-size: 15px; }
+.res button span { color: var(--texto-suave); font-size: 12.5px; }
+.res button:hover { border-color: var(--destaque); }
+.add { height: 50px; border-radius: 10px; background: #16a34a; border: 0; color: #fff; font: inherit; font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; width: 100%; }
+.add svg { width: 18px; height: 18px; }
+.add:disabled { opacity: .45; cursor: not-allowed; }
+.msg { font-size: 12px; font-weight: 700; min-height: 15px; color: var(--texto-suave); }
+.msg.erro { color: #f87171; } .msg.ok { color: #34d399; }
+html.tema-claro .msg.erro { color: #b91c1c; } html.tema-claro .msg.ok { color: #15803d; }
+
+/* dados */
+.dados { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dado { background: var(--painel-2); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.dado span { display: block; font-size: 10.5px; font-weight: 800; color: var(--texto-suave); letter-spacing: .5px; text-transform: uppercase; }
+.dado b { display: block; font-size: 16px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dado.inteiro { grid-column: 1 / -1; }
+.dado.destaque b { font-size: 26px; color: #34d399; }
+html.tema-claro .dado.destaque b { color: #15803d; }
+.dado.nao { background: rgba(220,38,38,.12); } .dado.nao b { color: #f87171; }
+.vazio-op { flex: 1; display: grid; place-items: center; color: var(--texto-suave); font-size: 13px; border: 1px dashed var(--borda); border-radius: 10px; min-height: 140px; text-align: center; padding: 10px; }
+
+/* listas */
+table.it { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.it th { text-align: left; font-size: 10.5px; color: var(--texto-suave); letter-spacing: .5px; padding: 7px 8px; border-bottom: 1px solid var(--linha); text-transform: uppercase; }
+table.it td { padding: 10px 8px; border-bottom: 1px solid var(--linha); }
+table.it .n { text-align: right; font-variant-numeric: tabular-nums; }
+table.it .big { font-size: 18px; font-weight: 800; }
+.x { width: 34px; height: 34px; border: 1px solid var(--borda); background: transparent; border-radius: 8px; color: var(--texto-suave); cursor: pointer; font-size: 16px; }
+.lista-vazia { padding: 22px; text-align: center; font-size: 13px; color: var(--texto-suave); border: 1px dashed var(--borda); border-radius: 10px; }
+.estc { font-family: ui-monospace, Consolas, monospace; font-weight: 700; color: var(--destaque); white-space: nowrap; }
+.mut { color: var(--texto-suave); }
+.verde { color: #34d399; } .verm { color: #f87171; }
+html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1c; }
+
+/* confirmar / fim */
+.tot { display: grid; gap: 10px; }
+.tot div { background: var(--painel-2); border-radius: 10px; padding: 12px 14px; font-size: 11px; font-weight: 800; color: var(--texto-suave); letter-spacing: .5px; text-transform: uppercase; }
+.tot b { display: block; font-size: 24px; color: var(--texto); letter-spacing: 0; margin-top: 3px; text-transform: none; }
+.reg { height: 56px; border-radius: 12px; border: 0; background: #16a34a; color: #fff; font: inherit; font-weight: 800; font-size: 16px; margin-top: auto; cursor: pointer; width: 100%; }
+.reg.saida { background: #dc2626; }
+.reg:disabled { opacity: .55; cursor: wait; }
+.cartao { width: min(480px, 100%); background: var(--painel); border: 1px solid var(--linha); border-radius: 16px; padding: 26px; display: grid; gap: 12px; text-align: center; box-shadow: var(--sombra); }
+.cartao h2 { margin: 0; font-size: 20px; } .cartao p { margin: 0; color: var(--texto-suave); font-size: 13.5px; }
+.res-ic { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto; background: rgba(22,163,74,.16); color: #34d399; }
+.res-ic svg { width: 34px; height: 34px; }
+.bgrande { height: 52px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel-2); font: inherit; font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; width: 100%; color: var(--texto); }
+.bgrande.verde-b { background: #16a34a; border-color: #16a34a; color: #fff; }
+.bgrande svg { width: 18px; height: 18px; }
+
+/* rodapé de navegação */
+.rod { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.rod .dir { margin-left: auto; display: flex; gap: 10px; }
+.bn { height: 44px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); font: inherit; font-weight: 800; cursor: pointer; color: var(--texto); white-space: nowrap; }
+.bn.pri { background: var(--destaque); border-color: var(--destaque); color: #fff; }
+.bn:disabled { opacity: .4; cursor: not-allowed; }
+.bt-hoje { height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel); color: var(--texto); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.bt-hoje svg { width: 16px; height: 16px; }
+.tg { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.tg.inv { background: color-mix(in srgb, #3b82f6 16%, transparent); color: #3b82f6; }
+.tg.sai { background: color-mix(in srgb, #dc2626 16%, transparent); color: #dc2626; }
+[hidden] { display: none !important; }
+/* ---------- Sucata e Retorno ---------- */
+.modo .op-b { min-width: 140px; }
+.etapa.ativa.duas { grid-template-columns: 1.05fr 1fr; }
+.etapa.ativa.conf { grid-template-columns: 1fr 340px; }
+#fim.ativa { display: grid; place-items: center; min-height: 360px; }
+.g2 { grid-template-columns: repeat(2, 1fr); }
+.g3 { grid-template-columns: repeat(3, 1fr); }
+.g4 { grid-template-columns: repeat(4, 1fr); }
+.g6 { grid-template-columns: repeat(6, 1fr); }
+.ligas { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.op-b.grande { min-height: 60px; font-size: 18px; }
+.op-b.lt { align-items: flex-start; text-align: left; padding: 8px 12px; }
+.ficha-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: color-mix(in srgb, #d97706 14%, var(--painel)); border: 1px solid #d97706; border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; font-size: 13px; font-weight: 700; }
+.ficha-bar input { height: 38px; font-size: 15px; font-weight: 700; }
+.bt-ficha.on { border-color: #d97706; color: #d97706; }
+.topo-bts { display: flex; gap: 8px; flex-wrap: wrap; }
+.recbox h2 { font-family: ui-monospace, Consolas, monospace; letter-spacing: 1px; }
+.peso-g { height: 64px !important; font-size: 30px !important; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.end-g { font-size: 34px; font-weight: 800; font-family: ui-monospace, Consolas, monospace; text-align: center; padding: 10px; border-radius: 12px; background: var(--painel-2); }
+.tg.cli { background: color-mix(in srgb, #a855f7 16%, transparent); color: #a855f7; }
+.tg.ret { background: color-mix(in srgb, #3b82f6 16%, transparent); color: #3b82f6; }
+.tg.suc { background: color-mix(in srgb, #f97316 16%, transparent); color: #ea580c; }
+.tg.fic { background: color-mix(in srgb, #d97706 18%, transparent); color: #b45309; }
+.aviso-mix { font-size: 12px; color: var(--texto-suave); margin: -4px 0 0; }
+.reg.pesar { background: #2563eb; } .reg.mover { background: #475569; }
+@media (max-width: 900px) {
+  .etapa.ativa.duas, .etapa.ativa.conf { grid-template-columns: 1fr; }
+  .modo { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .modo .op-b { min-width: 0; }
+  .st span { display: none; }
+  .g6 { grid-template-columns: repeat(4, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- Sucata e Retorno · Lançamento (operador) — mesmo estilo do Registro de Refugo.
+     Lê o QR da etiqueta mestre do recipiente (ou digita o código) e escolhe:
+       ENTRAR (pesa o que colocou) · TIRAR (pesa o que tirou; vários lotes = divide
+       proporcional) · PESAR (conferência: o peso real vira o saldo) · MOVER (endereço).
+     "Lançar da ficha": para a ficha preenchida na correria — informa quando aconteceu.
+     Regras no servidor: 28_SucataRetorno.gs · nomes e impressões: js/sucata.js -->
+<main class="conteudo">
+  <div class="topo-ep">
+    <div class="tit-pagina" style="margin:0">
+      <div><h1>Sucata e Retorno · Lançamento</h1><p>Leia o QR do recipiente e escolha o que fez</p></div>
+    </div>
+    <div class="topo-bts">
+      <button type="button" class="bt-hoje bt-ficha" id="bt-ficha" title="Lançar o que foi anotado na ficha"><svg class="i"><use href="#i-lista"/></svg>Lançar da ficha</button>
+      <button type="button" class="bt-hoje" id="bt-hoje" title="Meus lançamentos de hoje"><svg class="i"><use href="#i-hist"/></svg>Meus lançamentos de hoje</button>
+    </div>
+  </div>
+
+  <div class="ficha-bar" id="ficha-bar" hidden>
+    <span>LANÇANDO DA FICHA · quando aconteceu:</span>
+    <input type="date" id="f-data"> <input type="time" id="f-hora">
+    <span class="mut" style="font-weight:600">Lance as linhas na ordem da ficha.</span>
+  </div>
+
+  <div class="modo" id="modo">
+    <button type="button" class="op-b on" data-m="entrar">＋ ENTRAR<small>colocou material</small></button>
+    <button type="button" class="op-b" data-m="tirar">− TIRAR<small>tirou material</small></button>
+    <button type="button" class="op-b" data-m="pesar">⚖ PESAR<small>conferir o peso</small></button>
+    <button type="button" class="op-b" data-m="mover">⇄ MOVER<small>mudou de lugar</small></button>
+  </div>
+
+  <div class="stepper" id="stepper"></div>
+
+  <!-- 1 · RECIPIENTE (todas as ações) -->
+  <section class="etapa duas ativa" id="e-r">
+    <div class="cx">
+      <h2>Recipiente</h2><p class="sub">Toque no botão verde e aponte a câmera para o QR da etiqueta (ou digite o código)</p>
+      <button type="button" class="add" id="bt-cam"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M14 14h3v3"/></svg>LER QR CODE COM A CÂMERA</button>
+      <input id="rec" class="op-grande" autocomplete="off" placeholder="BER-001">
+      <div class="msg" id="r-msg"></div>
+    </div>
+    <div class="cx recbox" id="r-info"><div class="vazio-op">O recipiente aparece aqui.</div></div>
+  </section>
+
+  <!-- ENTRAR · 2 o que entra -->
+  <section class="etapa duas" id="e-o">
+    <div class="cx" id="o-form"></div>
+    <div class="cx" id="o-res"></div>
+  </section>
+
+  <!-- ENTRAR · 3 peso / PESAR · 2 peso real -->
+  <section class="etapa duas" id="e-p">
+    <div class="cx">
+      <h2 id="p-tit">Peso</h2><p class="sub" id="p-sub"></p>
+      <div class="grade g2" id="p-modo" hidden>
+        <button type="button" class="op-b on" data-b="0">SÓ O MATERIAL<small>peso líquido</small></button>
+        <button type="button" class="op-b" data-b="1">COM O RECIPIENTE<small>o sistema tira a tara</small></button>
+      </div>
+      <div class="cmp"><div class="rot" id="p-rot">Peso (kg)</div>
+        <input id="peso" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
+      <div class="msg" id="p-msg"></div>
+    </div>
+    <div class="cx" id="p-res"></div>
+  </section>
+
+  <!-- TIRAR · 2 quanto e para onde -->
+  <section class="etapa duas" id="e-t">
+    <div class="cx">
+      <h2>Quanto tirou e para onde</h2><p class="sub" id="t-sub"></p>
+      <div class="cmp"><div class="rot">Peso que tirou (kg)</div>
+        <input id="tpeso" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
+      <button type="button" class="op-b" id="bt-tudo">TIROU TUDO<small>esvaziou o recipiente</small></button>
+      <div class="rot">Para onde foi</div>
+      <div class="grade g4" id="dest-b">
+        <button type="button" class="op-b grande" data-d="FORNO">FORNO</button>
+        <button type="button" class="op-b grande" data-d="VENDA">VENDA</button>
+        <button type="button" class="op-b grande" data-d="DEVOLUCAO">DEVOLUÇÃO<small>ao cliente</small></button>
+        <button type="button" class="op-b grande" data-d="OUTRO">OUTRO</button>
+      </div>
+      <div class="cmp" id="cmp-dest" hidden><div class="rot" id="rot-dest"></div><input id="dest" autocomplete="off" maxlength="120"></div>
+      <div class="msg" id="t-msg"></div>
+    </div>
+    <div class="cx" id="t-res"></div>
+  </section>
+
+  <!-- MOVER · 2 novo endereço -->
+  <section class="etapa duas" id="e-m">
+    <div class="cx">
+      <h2>Para onde foi o recipiente</h2>
+      <div class="rot">Rua</div><div class="grade g6" id="m-rua"></div>
+      <div class="rot">Andar <span class="mut" style="text-transform:none;letter-spacing:0">(A = chão)</span></div><div class="grade g3" id="m-and"></div>
+      <div class="rot">Posição <span class="mut" style="text-transform:none;letter-spacing:0">(da parede para fora)</span></div><div class="grade g6" id="m-pos"></div>
+      <div class="cmp" id="cmp-outro" hidden><div class="rot">Outro lugar</div><input id="m-outro" autocomplete="off" maxlength="30" placeholder="Ex.: FUNDIÇÃO"></div>
+      <div class="msg" id="m-msg"></div>
+    </div>
+    <div class="cx" id="m-res"></div>
+  </section>
+
+  <!-- CONFIRMAR (todas) -->
+  <section class="etapa conf" id="e-c">
+    <div class="cx"><h2 id="c-tit">Confirmar</h2><div id="c-det"></div></div>
+    <div class="cx"><div class="tot" id="c-tot"></div><button type="button" class="reg" id="bt-reg">CONFIRMAR</button></div>
+  </section>
+
+  <!-- PRONTO -->
+  <section class="etapa" id="fim">
+    <div class="cartao">
+      <div class="res-ic"><svg class="i"><use href="#i-check"/></svg></div>
+      <h2 id="fim-tit">Salvo</h2>
+      <p id="fim-txt"></p>
+      <button type="button" class="bgrande verde-b" id="bt-novo"><svg class="i"><use href="#i-mais"/></svg>NOVO APONTAMENTO</button>
+    </div>
+  </section>
+
+  <div class="rod" id="rod">
+    <button type="button" class="bn" id="bt-voltar">← Voltar</button>
+    <div class="dir"><button type="button" class="bn pri" id="bt-avancar">Avançar →</button></div>
+  </div>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/icones.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/qrcode.js"></script>
+<script src="js/leitor-qr.js"></script>
+<script src="js/sucata.js"></script>
+<script>
+Sessao.iniciarPagina('sucata').then(function (ctx) {
+  const $ = function (s) { return document.querySelector(s); };
+  const e = Ui.esc, SC = window.Sucata;
+  const ETAPAS = {
+    entrar: [['e-r', 'Recipiente'], ['e-o', 'O que entra'], ['e-p', 'Peso'], ['e-c', 'Confirmar']],
+    tirar:  [['e-r', 'Recipiente'], ['e-t', 'Quanto e para onde'], ['e-c', 'Confirmar']],
+    pesar:  [['e-r', 'Recipiente'], ['e-p', 'Peso real'], ['e-c', 'Confirmar']],
+    mover:  [['e-r', 'Recipiente'], ['e-m', 'Novo endereço'], ['e-c', 'Confirmar']]
+  };
+  const ROT_DEST = { FORNO: 'Nº da corrida (se souber)', VENDA: 'Para quem foi vendido / nº da NF', DEVOLUCAO: 'Cliente (se quiser anotar)', OUTRO: 'Para onde foi' };
+  let recs = [], sug = { ligas: [], lotes: [], donos: [] }, grupos = [], hoje = [];
+  let acao = 'entrar', etapa = 'e-r', rec = null;
+  // ENTRAR
+  let loteSel = '', novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false };
+  // peso (ENTRAR e PESAR): bruto = pesou com o recipiente
+  let bruto = false;
+  // TIRAR
+  let destTipo = '';
+  // MOVER
+  let mv = { rua: '', andar: '', pos: '' };
+  let ficha = false;
+
+  if (!ctx.podeEditar) $('#bt-reg').disabled = true;
+  $('#m-rua').innerHTML = [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="op-b grande" data-v="R' + n + '">R' + n + '</button>'; }).join('') +
+    '<button type="button" class="op-b grande" data-v="FORNO">FORNO</button><button type="button" class="op-b grande" data-v="OUTRO">OUTRO</button>';
+  $('#m-and').innerHTML = ['A', 'B', 'C'].map(function (a) { return '<button type="button" class="op-b grande" data-v="' + a + '">' + a + '</button>'; }).join('');
+  $('#m-pos').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return '<button type="button" class="op-b grande" data-v="' + n + '">' + n + '</button>'; }).join('');
+
+  carregar();
+  irPara('e-r');
+
+  async function carregar() {
+    try {
+      const r = await Api.chamar('sucBase', {});
+      recs = r.recipientes || []; sug = r.sugestoes || sug; grupos = r.grupos || []; hoje = r.hoje || [];
+      if (rec) rec = recs.find(function (x) { return x.id === rec.id; }) || null;
+    } catch (err) { Ui.erro(err); }
+  }
+
+  // ---------- números ----------
+  function num(v) {
+    let s = String(v || '').trim();
+    if (s.indexOf(',') !== -1) s = s.replace(/\./g, '').replace(',', '.');
+    const n = Number(s);
+    return s === '' || isNaN(n) ? null : Math.round(n * 10) / 10;
+  }
+  const kg = SC.kg;
+  // Divide um peso entre os lotes, proporcional (mesma regra do servidor)
+  function dividir(lotes, peso) {
+    const pesos = lotes.map(function (l) { return l.peso; }), total = pesos.reduce(function (s, p) { return s + p; }, 0);
+    const r1 = function (n) { return Math.round(n * 10) / 10; };
+    const partes = pesos.map(function (p) { return total > 0 ? r1(peso * p / total) : 0; });
+    const dif = r1(peso - partes.reduce(function (s, p) { return s + p; }, 0));
+    if (dif) { let k = 0; pesos.forEach(function (p, i) { if (p > pesos[k]) k = i; }); partes[k] = r1(partes[k] + dif); }
+    return partes;
+  }
+
+  // ---------- navegação ----------
+  function trocarAcao(a) {
+    acao = a;
+    limparCampos(false);
+    $('#modo').querySelectorAll('[data-m]').forEach(function (b) { b.classList.toggle('on', b.dataset.m === a); });
+    irPara('e-r');
+  }
+  $('#modo').addEventListener('click', function (ev) { const b = ev.target.closest('[data-m]'); if (b && b.dataset.m !== acao) trocarAcao(b.dataset.m); });
+
+  function irPara(id) {
+    etapa = id;
+    document.querySelectorAll('.etapa').forEach(function (s) { s.classList.toggle('ativa', s.id === id); });
+    const lista = ETAPAS[acao], pos = lista.findIndex(function (x) { return x[0] === id; });
+    $('#stepper').hidden = id === 'fim'; $('#rod').hidden = id === 'fim';
+    $('#stepper').innerHTML = lista.map(function (x, i) {
+      return '<div class="st' + (i < pos ? ' feito' : (i === pos ? ' atual' : '')) + '"><i>' + (i < pos ? '✓' : i + 1) + '</i><span>' + x[1] + '</span></div>';
+    }).join('');
+    $('#bt-voltar').disabled = pos <= 0;
+    $('#bt-avancar').hidden = pos === lista.length - 1;
+    if (id === 'e-r') { verRec(); setTimeout(function () { $('#rec').focus(); }, 30); }
+    if (id === 'e-o') desenharO();
+    if (id === 'e-p') { desenharP(); setTimeout(function () { $('#peso').focus(); }, 30); }
+    if (id === 'e-t') { desenharT(); setTimeout(function () { $('#tpeso').focus(); }, 30); }
+    if (id === 'e-m') desenharM();
+    if (id === 'e-c') desenharC();
+    atualizarAvancar();
+  }
+  function erroEtapa() {
+    if (etapa === 'e-r') {
+      if (!rec) return 'Leia o QR ou digite o código do recipiente.';
+      if ((acao === 'tirar' || acao === 'pesar') && !rec.lotes.length) return 'Este recipiente está vazio no sistema. Para colocar material, use ENTRAR.';
+      return '';
+    }
+    if (etapa === 'e-o') return erroO();
+    if (etapa === 'e-p') return erroP();
+    if (etapa === 'e-t') return erroT();
+    if (etapa === 'e-m') return erroM();
+    return '';
+  }
+  function atualizarAvancar() { $('#bt-avancar').disabled = !!erroEtapa(); }
+  $('#bt-avancar').addEventListener('click', function () {
+    const m = erroEtapa();
+    if (m) { Ui.toast(m, 'aviso'); return; }
+    const lista = ETAPAS[acao], pos = lista.findIndex(function (x) { return x[0] === etapa; });
+    irPara(lista[pos + 1][0]);
+  });
+  $('#bt-voltar').addEventListener('click', function () {
+    const lista = ETAPAS[acao], pos = lista.findIndex(function (x) { return x[0] === etapa; });
+    if (pos > 0) irPara(lista[pos - 1][0]);
+  });
+
+  // ---------- Lançar da ficha ----------
+  $('#bt-ficha').addEventListener('click', function () {
+    ficha = !ficha;
+    this.classList.toggle('on', ficha);
+    $('#ficha-bar').hidden = !ficha;
+    if (ficha && !$('#f-data').value) { const d = new Date(); $('#f-data').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    if (ficha) $('#f-hora').focus();
+  });
+  function dataFicha() {
+    if (!ficha) return '';
+    if (!$('#f-data').value || !$('#f-hora').value) return null;
+    return $('#f-data').value + 'T' + $('#f-hora').value;
+  }
+
+  // ---------- 1 · recipiente ----------
+  function verRec() {
+    const id = SC.idRec($('#rec').value), msg = $('#r-msg');
+    rec = id ? recs.find(function (r) { return r.id === id; }) || null : null;
+    if (!id) { $('#r-info').innerHTML = '<div class="vazio-op">O recipiente aparece aqui.</div>'; msg.textContent = ''; }
+    else if (!rec) { msg.className = 'msg erro'; msg.textContent = 'Recipiente ' + id + ' não encontrado. Confira o código.'; $('#r-info').innerHTML = '<div class="vazio-op">Recipiente ' + e(id) + ' não encontrado.</div>'; }
+    else {
+      const m = erroEtapa();
+      msg.className = 'msg ' + (m ? 'erro' : 'ok'); msg.textContent = m || 'Recipiente encontrado.';
+      $('#r-info').innerHTML = infoRec(rec);
+    }
+    atualizarAvancar();
+  }
+  function infoRec(r) {
+    return '<h2>' + e(r.id) + '</h2><div class="dados">' +
+      '<div class="dado"><span>Recipiente</span><b>' + e(SC.NOME_REC[r.tipo] || r.tipo) + '</b></div><div class="dado"><span>Endereço</span><b>' + e(r.endereco || '—') + '</b></div>' +
+      '<div class="dado"><span>Tara</span><b>' + (r.tara === null ? '<span class="mut">sem tara</span>' : kg(r.tara) + ' kg') + '</b></div>' +
+      '<div class="dado destaque"><span>Material</span><b>' + kg(r.peso) + ' kg</b></div></div>' + tabLotes(r.lotes);
+  }
+  function tagClasse(c) { return c ? '<span class="tg ' + (c === 'RETORNO' ? 'ret' : 'suc') + '">' + e(SC.NOME_CLASSE[c]) + '</span>' : ''; }
+  function tabLotes(lotes, extra) {
+    if (!lotes.length) return '<div class="lista-vazia">Recipiente vazio.</div>';
+    return '<table class="it"><thead><tr><th>Tipo</th><th>Liga</th><th>Lote</th><th class="n">Peso (kg)</th>' + (extra ? '<th class="n">' + extra.tit + '</th>' : '') + '</tr></thead><tbody>' +
+      lotes.map(function (l, i) {
+        return '<tr><td>' + tagClasse(l.classe) + (SC.ehCliente(l.dono) ? ' <span class="tg cli">' + e(l.dono) + '</span>' : '') + '</td><td class="big">' + e(l.liga) + '</td><td>' + e(SC.nomeLote(l.lote)) + '</td>' +
+          '<td class="n">' + kg(l.peso) + '</td>' + (extra ? '<td class="n big">' + extra.val(l, i) + '</td>' : '') + '</tr>';
+      }).join('') + '</tbody></table>';
+  }
+  $('#rec').addEventListener('input', verRec);
+  $('#rec').addEventListener('blur', function () { const id = SC.idRec(this.value); if (id) this.value = id; });
+  $('#rec').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !erroEtapa()) $('#bt-avancar').click(); });
+  $('#bt-cam').addEventListener('click', async function () {
+    const lido = await LeitorQR.abrir();
+    if (lido === null) return;
+    const id = SC.idRec(lido);
+    if (!id) { $('#r-msg').className = 'msg erro'; $('#r-msg').textContent = 'Este QR não é de um recipiente (BER, TAM ou BAG).'; return; }
+    $('#rec').value = id; verRec();
+    if (!erroEtapa()) $('#bt-avancar').click();
+  });
+
+  // ---------- ENTRAR · 2 o que entra ----------
+  function ligasCompativeis(ligas) {
+    const u = ligas.filter(function (l, i) { return ligas.indexOf(l) === i; });
+    if (u.length <= 1) return true;
+    return grupos.some(function (g) { return u.every(function (l) { return g.ligas.indexOf(l) !== -1; }); });
+  }
+  function desenharO() {
+    const ls = rec.lotes, cheio = ls.length >= 3;
+    const fixo = ls.length ? { classe: rec.classe, dono: rec.dono } : null;
+    if (fixo) { novo.classe = fixo.classe; novo.dono = fixo.dono; novo.cliente = SC.ehCliente(fixo.dono); }
+    let h = '<h2>O que está entrando</h2>';
+    if (ls.length) {
+      h += '<div class="rot">Somar num lote que já está no ' + e(SC.NOME_REC[rec.tipo].toLowerCase()) + '</div><div class="grade">' +
+        ls.map(function (l) {
+          return '<button type="button" class="op-b lt' + (loteSel === l.id ? ' on' : '') + '" data-lote="' + e(l.id) + '">' + e(l.liga) + ' · ' + e(SC.nomeLote(l.lote)) +
+            '<small>' + e(SC.NOME_CLASSE[l.classe]) + ' · ' + e(SC.nomeDono(l.dono)) + ' · tem ' + kg(l.peso) + ' kg</small></button>';
+        }).join('') +
+        '<button type="button" class="op-b lt' + (loteSel === 'NOVO' ? ' on' : '') + '" data-lote="NOVO"' + (cheio ? ' disabled' : '') + '>＋ OUTRO LOTE<small>' + (cheio ? 'já tem 3 lotes (máximo)' : 'liga ou lote diferente') + '</small></button></div>';
+    }
+    if (!ls.length || loteSel === 'NOVO') {
+      // tipo
+      h += '<div class="rot">Tipo</div><div class="grade g2" id="o-cl">' + ['RETORNO', 'SUCATA'].map(function (c) {
+        return '<button type="button" class="op-b grande' + (novo.classe === c ? ' on' : '') + '" data-cl="' + c + '"' + (fixo && fixo.classe !== c ? ' disabled' : '') + '>' + c + '</button>';
+      }).join('') + '</div>';
+      if (fixo) h += '<p class="aviso-mix">Retorno e sucata não se misturam: este recipiente já tem ' + e(SC.NOME_CLASSE[fixo.classe].toLowerCase()) + '.</p>';
+      // liga
+      const ligasRec = ls.map(function (l) { return l.liga; });
+      h += '<div class="rot">Liga</div><div class="grade ligas" id="o-lg">' + sug.ligas.map(function (lg) {
+        const ok = ligasCompativeis(ligasRec.concat([lg]));
+        return '<button type="button" class="op-b' + (novo.liga === lg ? ' on' : '') + '" data-lg="' + e(lg) + '"' + (ok ? '' : ' disabled title="Não mistura com ' + e(ligasRec[0] || '') + '"') + '>' + e(lg) + '</button>';
+      }).join('') + '</div><div class="cmp"><input id="o-liga" autocomplete="off" maxlength="20" placeholder="Outra liga: digite aqui" value="' + (novo.liga && sug.ligas.indexOf(novo.liga) === -1 ? e(novo.liga) : '') + '"></div>';
+      if (ls.length && grupos.length) h += '<p class="aviso-mix">Ligas diferentes só do mesmo grupo: ' + grupos.map(function (g) { return e(g.nome) + ' (' + e(g.ligas.join(', ')) + ')'; }).join('; ') + '.</p>';
+      // dono
+      h += '<div class="rot">De quem é</div><div class="grade g2" id="o-dn">' +
+        '<button type="button" class="op-b' + (!novo.cliente ? ' on' : '') + '" data-dn="0"' + (fixo && SC.ehCliente(fixo.dono) ? ' disabled' : '') + '>PROMETALS</button>' +
+        '<button type="button" class="op-b' + (novo.cliente ? ' on' : '') + '" data-dn="1"' + (fixo && !SC.ehCliente(fixo.dono) ? ' disabled' : '') + '>CLIENTE</button></div>' +
+        (novo.cliente ? '<div class="cmp"><input id="o-cli" autocomplete="off" maxlength="40" list="o-clis" placeholder="Nome do cliente" value="' + e(SC.ehCliente(novo.dono) ? novo.dono : '') + '"' + (fixo ? ' disabled' : '') + '>' +
+          '<datalist id="o-clis">' + sug.donos.map(function (d) { return '<option value="' + e(d) + '">'; }).join('') + '</datalist></div>' : '');
+      // lote
+      if (novo.classe && novo.liga) {
+        const dono = novo.cliente ? novo.dono : SC.DONO_CASA;
+        const exist = sug.lotes.filter(function (x) { return x.classe === novo.classe && x.liga === novo.liga && x.dono === dono; }).map(function (x) { return x.lote; });
+        const nums = exist.map(function (l) { const m = /^(\d+)º LOTE$/.exec(l); return m ? Number(m[1]) : 0; });
+        const prox = Math.max.apply(null, [0].concat(nums)) + 1 + 'º LOTE';
+        h += '<div class="rot">Lote</div><div class="grade g3" id="o-lt">' +
+          exist.map(function (l) { return '<button type="button" class="op-b' + (novo.lote === l ? ' on' : '') + '" data-lt="' + e(l) + '">' + e(l) + '</button>'; }).join('') +
+          '<button type="button" class="op-b' + (novo.lote === '' ? ' on' : '') + '" data-lt="">SEM LOTE</button>' +
+          (novo.classe === 'SUCATA' || novo.cliente ? '<button type="button" class="op-b' + (novo.lote === prox ? ' on' : '') + '" data-lt="' + e(prox) + '">NOVA ENTREGA<small>' + e(prox) + '</small></button>' : '') + '</div>' +
+          '<div class="cmp"><input id="o-lote" autocomplete="off" maxlength="30" placeholder="' + (novo.classe === 'RETORNO' ? 'Corrida-campanha (ex.: 49-242)' : 'Outro lote: digite aqui') + '" value="' +
+          (novo.lote && exist.indexOf(novo.lote) === -1 && novo.lote !== prox ? e(novo.lote) : '') + '"></div>';
+      }
+    }
+    h += '<div class="msg erro" id="o-msg"></div>';
+    $('#o-form').innerHTML = h;
+    desenharOres();
+  }
+  function alvoO() {
+    if (loteSel && loteSel !== 'NOVO') {
+      const l = rec.lotes.find(function (x) { return x.id === loteSel; });
+      return l ? { classe: l.classe, liga: l.liga, lote: l.lote, dono: l.dono, existe: true } : null;
+    }
+    return { classe: novo.classe, liga: novo.liga, lote: novo.lote, dono: novo.cliente ? novo.dono : SC.DONO_CASA, existe: false };
+  }
+  function erroO() {
+    if (rec.lotes.length && !loteSel) return 'Escolha o lote onde vai somar (ou OUTRO LOTE).';
+    const a = alvoO();
+    if (!a) return 'Escolha o lote.';
+    if (a.existe) return '';
+    if (!a.classe) return 'Escolha o tipo: retorno ou sucata.';
+    if (!a.liga) return 'Escolha a liga.';
+    if (!ligasCompativeis(rec.lotes.map(function (l) { return l.liga; }).concat([a.liga]))) return 'A liga ' + a.liga + ' não mistura com ' + rec.lotes[0].liga + '.';
+    if (novo.cliente && (!a.dono || a.dono === SC.DONO_CASA)) return 'Escreva o nome do cliente.';
+    if (a.lote === null) return 'Escolha o lote (ou SEM LOTE).';
+    return '';
+  }
+  function desenharOres() {
+    const a = alvoO(), m = erroO();
+    $('#o-res').innerHTML = '<h2>Vai entrar em ' + e(rec.id) + '</h2>' + (a && a.liga ? '<div class="dados">' +
+      '<div class="dado"><span>Tipo</span><b>' + e(SC.NOME_CLASSE[a.classe] || '—') + '</b></div><div class="dado"><span>Liga</span><b>' + e(a.liga) + '</b></div>' +
+      '<div class="dado"><span>Lote</span><b>' + (a.lote === null ? '—' : e(SC.nomeLote(a.lote))) + '</b></div><div class="dado"><span>Dono</span><b>' + e(SC.nomeDono(a.dono)) + '</b></div></div>' : '<div class="vazio-op">Escolha o que está entrando.</div>');
+    const om = $('#o-msg'); if (om) om.textContent = '';
+    atualizarAvancar();
+    return m;
+  }
+  $('#o-form').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.lote !== undefined) { loteSel = b.dataset.lote; if (loteSel === 'NOVO') { novo.liga = ''; novo.lote = null; } }
+    else if (b.dataset.cl) { if (novo.classe !== b.dataset.cl) { novo.classe = b.dataset.cl; novo.lote = null; } }
+    else if (b.dataset.lg !== undefined) { novo.liga = b.dataset.lg; novo.lote = null; }
+    else if (b.dataset.dn !== undefined) { novo.cliente = b.dataset.dn === '1'; novo.dono = novo.cliente ? (SC.ehCliente(novo.dono) ? novo.dono : '') : SC.DONO_CASA; novo.lote = null; }
+    else if (b.dataset.lt !== undefined) { novo.lote = b.dataset.lt; }
+    else return;
+    desenharO();
+  });
+  $('#o-form').addEventListener('input', function (ev) {
+    const t = ev.target;
+    if (t.id === 'o-liga') { novo.liga = t.value.trim().toUpperCase(); novo.lote = null; $('#o-lg').querySelectorAll('.op-b').forEach(function (x) { x.classList.toggle('on', x.dataset.lg === novo.liga); }); }
+    if (t.id === 'o-cli') { novo.dono = t.value.trim().toUpperCase().replace(/^CLIENTE\s+/, ''); }
+    if (t.id === 'o-lote') { novo.lote = t.value.trim().toUpperCase(); const lt = $('#o-lt'); if (lt) lt.querySelectorAll('.op-b').forEach(function (x) { x.classList.remove('on'); }); }
+    desenharOres();
+  });
+  // redesenha os lotes quando termina de digitar a liga ou o cliente
+  $('#o-form').addEventListener('change', function (ev) { if (ev.target.id === 'o-liga' || ev.target.id === 'o-cli') desenharO(); });
+
+  // ---------- ENTRAR · 3 peso / PESAR · 2 peso real ----------
+  function liquido() {
+    const p = num($('#peso').value);
+    if (p === null) return null;
+    return bruto ? Math.round((p - (rec.tara || 0)) * 10) / 10 : p;
+  }
+  function desenharP() {
+    const temTara = rec.tara !== null;
+    if (!temTara) bruto = false;
+    $('#p-modo').hidden = !temTara;
+    $('#p-modo').querySelectorAll('[data-b]').forEach(function (b) { b.classList.toggle('on', (b.dataset.b === '1') === bruto); });
+    $('#p-tit').textContent = acao === 'pesar' ? 'Peso real do recipiente' : 'Peso do que entrou';
+    $('#p-sub').textContent = acao === 'pesar' ? 'Pese o ' + SC.NOME_REC[rec.tipo].toLowerCase() + ' e informe o peso. O sistema corrige o saldo.' : 'Pese o material que colocou no ' + SC.NOME_REC[rec.tipo].toLowerCase() + '.';
+    $('#p-rot').textContent = bruto ? 'Peso com o recipiente (kg) — tara ' + kg(rec.tara) + ' kg' : (acao === 'pesar' ? 'Peso só do material (kg)' : 'Peso que entrou (kg)');
+    atualizarP();
+  }
+  function erroP() {
+    const l = liquido(), p = num($('#peso').value);
+    if (p === null) return 'Digite o peso em kg.';
+    if (p > 5000) return 'Peso acima de 5000 kg: confira.';
+    if (acao === 'entrar' && !(l > 0)) return bruto ? 'O peso tem que ser maior que a tara (' + kg(rec.tara) + ' kg).' : 'O peso tem que ser maior que zero.';
+    if (acao === 'pesar' && l < 0) return 'O peso ficou menor que a tara (' + kg(rec.tara) + ' kg).';
+    return '';
+  }
+  function atualizarP() {
+    const l = liquido(), m = erroP();
+    $('#p-msg').className = 'msg erro'; $('#p-msg').textContent = $('#peso').value.trim() ? m : '';
+    if (acao === 'entrar') {
+      const a = alvoO(), atual = a && a.existe ? rec.lotes.find(function (x) { return x.id === loteSel; }).peso : 0;
+      $('#p-res').innerHTML = '<div class="tot"><div>' + e(a.liga) + ' · ' + e(SC.nomeLote(a.lote)) + ' agora<b>' + kg(atual) + ' kg</b></div>' +
+        '<div>Entra<b class="verde">' + (l > 0 ? '+ ' + kg(l) + ' kg' : '—') + '</b></div><div>Fica<b>' + (l > 0 ? kg(atual + l) + ' kg' : '—') + '</b></div>' +
+        (bruto && l !== null ? '<div>Peso só do material<b>' + kg(l) + ' kg</b></div>' : '') + '</div>';
+    } else {
+      const dif = l === null ? null : Math.round((l - rec.peso) * 10) / 10;
+      const novos = l !== null && l >= 0 ? dividir(rec.lotes, l) : null;
+      $('#p-res').innerHTML = '<div class="tot"><div>No sistema<b>' + kg(rec.peso) + ' kg</b></div><div>Pesado agora<b>' + (l !== null ? kg(l) + ' kg' : '—') + '</b></div>' +
+        '<div>Diferença<b class="' + (dif < 0 ? 'verm' : 'verde') + '">' + (dif === null ? '—' : (dif > 0 ? '+ ' : dif < 0 ? '− ' : '') + kg(Math.abs(dif)) + ' kg') + '</b></div></div>' +
+        (rec.lotes.length > 1 && novos ? tabLotes(rec.lotes, { tit: 'Fica', val: function (x, i) { return kg(novos[i]); } }) : '');
+    }
+    atualizarAvancar();
+  }
+  $('#peso').addEventListener('input', atualizarP);
+  $('#peso').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !erroP()) $('#bt-avancar').click(); });
+  $('#p-modo').addEventListener('click', function (ev) { const b = ev.target.closest('[data-b]'); if (!b) return; bruto = b.dataset.b === '1'; desenharP(); $('#peso').focus(); });
+
+  // ---------- TIRAR · 2 ----------
+  function desenharT() {
+    $('#t-sub').textContent = rec.id + ' · ' + SC.NOME_REC[rec.tipo] + ' · tem ' + kg(rec.peso) + ' kg';
+    $('#dest-b').querySelectorAll('[data-d]').forEach(function (b) { b.classList.toggle('on', b.dataset.d === destTipo); });
+    atualizarT();
+  }
+  function erroT() {
+    const p = num($('#tpeso').value), d = $('#dest').value.trim();
+    if (p === null || !(p > 0)) return 'Digite quanto tirou (kg).';
+    if (p > rec.peso + 0.05) return 'O recipiente tem ' + kg(rec.peso) + ' kg no sistema. Confira o peso, lance a entrada que falta ou faça PESAR.';
+    if (!destTipo) return 'Toque em para onde foi: forno, venda, devolução ou outro.';
+    if ((destTipo === 'VENDA' || destTipo === 'OUTRO') && !d) return destTipo === 'VENDA' ? 'Escreva para quem foi vendido (ou o nº da NF).' : 'Escreva para onde foi.';
+    return '';
+  }
+  function atualizarT() {
+    const p = num($('#tpeso').value), m = erroT();
+    $('#t-msg').className = 'msg erro'; $('#t-msg').textContent = $('#tpeso').value.trim() && p > rec.peso + 0.05 ? m : '';
+    const tudo = p !== null && Math.abs(p - rec.peso) <= 0.05;
+    const partes = p > 0 ? (tudo ? rec.lotes.map(function (l) { return l.peso; }) : dividir(rec.lotes, Math.min(p, rec.peso))) : null;
+    $('#t-res').innerHTML = '<div class="tot"><div>Tem agora<b>' + kg(rec.peso) + ' kg</b></div><div>Tira<b class="verm">' + (p > 0 ? '− ' + kg(p) + ' kg' : '—') + '</b></div>' +
+      '<div>Fica<b class="' + (p > rec.peso + 0.05 ? 'verm' : 'verde') + '">' + (p > 0 ? kg(Math.max(rec.peso - p, 0)) + ' kg' : '—') + '</b></div></div>' +
+      (rec.lotes.length > 1 ? '<p class="aviso-mix">Recipiente com ' + rec.lotes.length + ' lotes: o sistema divide o que saiu pelo peso de cada lote.</p>' +
+        tabLotes(rec.lotes, { tit: 'Sai', val: function (x, i) { return partes ? kg(partes[i]) : '—'; } }) : '');
+    atualizarAvancar();
+  }
+  $('#tpeso').addEventListener('input', atualizarT);
+  $('#bt-tudo').addEventListener('click', function () { $('#tpeso').value = kg(rec.peso).replace(/\./g, ''); atualizarT(); });
+  $('#dest-b').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-d]'); if (!b) return;
+    destTipo = b.dataset.d;
+    $('#dest-b').querySelectorAll('[data-d]').forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('#cmp-dest').hidden = false; $('#rot-dest').textContent = ROT_DEST[destTipo];
+    $('#dest').inputMode = destTipo === 'FORNO' ? 'numeric' : 'text';
+    $('#dest').focus(); atualizarT();
+  });
+  $('#dest').addEventListener('input', atualizarAvancar);
+
+  // ---------- MOVER · 2 ----------
+  function endNovo() {
+    if (mv.rua === 'FORNO') return 'FORNO';
+    if (mv.rua === 'OUTRO') return $('#m-outro').value.trim().toUpperCase();
+    return mv.rua && mv.andar && mv.pos ? mv.rua + '-' + mv.andar + mv.pos : '';
+  }
+  function desenharM() {
+    [['#m-rua', mv.rua], ['#m-and', mv.andar], ['#m-pos', mv.pos]].forEach(function (x) {
+      $(x[0]).querySelectorAll('[data-v]').forEach(function (b) { b.classList.toggle('on', b.dataset.v === String(x[1])); });
+    });
+    const naRua = /^R\d$/.test(mv.rua);
+    $('#m-and').querySelectorAll('button').forEach(function (b) { b.disabled = !naRua; });
+    $('#m-pos').querySelectorAll('button').forEach(function (b) { b.disabled = !naRua; });
+    $('#cmp-outro').hidden = mv.rua !== 'OUTRO';
+    const n = endNovo();
+    $('#m-res').innerHTML = '<h2>' + e(rec.id) + '</h2><div class="tot"><div>Está em<b>' + e(rec.endereco || '—') + '</b></div></div>' +
+      '<div class="rot">Vai para</div><div class="end-g">' + (n ? e(n) : '<span class="mut">—</span>') + '</div>';
+    atualizarAvancar();
+  }
+  function erroM() {
+    const n = endNovo();
+    if (!n) return mv.rua === 'OUTRO' ? 'Escreva o lugar.' : 'Escolha a rua, o andar e a posição.';
+    if (n === rec.endereco) return 'O recipiente já está em ' + n + '.';
+    return '';
+  }
+  ['#m-rua', '#m-and', '#m-pos'].forEach(function (s, i) {
+    $(s).addEventListener('click', function (ev) {
+      const b = ev.target.closest('[data-v]'); if (!b || b.disabled) return;
+      if (i === 0) mv.rua = b.dataset.v; else if (i === 1) mv.andar = b.dataset.v; else mv.pos = b.dataset.v;
+      desenharM();
+      if (mv.rua === 'OUTRO') $('#m-outro').focus();
+    });
+  });
+  $('#m-outro').addEventListener('input', desenharM);
+
+  // ---------- CONFIRMAR ----------
+  const TIT = { entrar: 'Confirmar entrada', tirar: 'Confirmar saída', pesar: 'Confirmar pesagem', mover: 'Confirmar mudança de lugar' };
+  const BT = { entrar: ['CONFIRMAR ENTRADA', ''], tirar: ['CONFIRMAR SAÍDA', 'saida'], pesar: ['CONFIRMAR PESAGEM', 'pesar'], mover: ['CONFIRMAR MUDANÇA', 'mover'] };
+  function desenharC() {
+    $('#c-tit').textContent = TIT[acao];
+    $('#bt-reg').textContent = BT[acao][0]; $('#bt-reg').className = 'reg ' + BT[acao][1];
+    const df = dataFicha();
+    const quando = ficha ? '<div class="dado inteiro"><span>Da ficha · aconteceu em</span><b>' + (df ? e(df.slice(8, 10) + '/' + df.slice(5, 7) + '/' + df.slice(0, 4) + ' ' + df.slice(11)) : '<span class="verm">informe a data e a hora no alto</span>') + '</b></div>' : '';
+    let det = '<div class="dados"><div class="dado"><span>Recipiente</span><b>' + e(rec.id) + '</b></div><div class="dado"><span>Endereço</span><b>' + e(rec.endereco || '—') + '</b></div>' + quando, tot = '';
+    if (acao === 'entrar') {
+      const a = alvoO(), l = liquido(), atual = a.existe ? rec.lotes.find(function (x) { return x.id === loteSel; }).peso : 0;
+      det += '<div class="dado"><span>Tipo</span><b>' + e(SC.NOME_CLASSE[a.classe]) + '</b></div><div class="dado"><span>Liga</span><b>' + e(a.liga) + '</b></div>' +
+        '<div class="dado"><span>Lote</span><b>' + e(SC.nomeLote(a.lote)) + '</b></div><div class="dado"><span>Dono</span><b>' + e(SC.nomeDono(a.dono)) + '</b></div></div>';
+      tot = '<div>Entra<b class="verde">+ ' + kg(l) + ' kg</b></div><div>' + e(a.liga) + ' fica<b>' + kg(atual + l) + ' kg</b></div>';
+    } else if (acao === 'tirar') {
+      const p = num($('#tpeso').value), d = $('#dest').value.trim();
+      det += '<div class="dado inteiro"><span>Para onde foi</span><b>' + e(SC.NOME_DESTINO[destTipo] + (d ? ' · ' + (destTipo === 'FORNO' ? 'corrida ' : '') + d : '')) + '</b></div></div>';
+      if (rec.lotes.length > 1) { const pt = Math.abs(p - rec.peso) <= 0.05 ? rec.lotes.map(function (l) { return l.peso; }) : dividir(rec.lotes, p); det += tabLotes(rec.lotes, { tit: 'Sai', val: function (x, i) { return kg(pt[i]); } }); }
+      tot = '<div>Tem<b>' + kg(rec.peso) + ' kg</b></div><div>Tira<b class="verm">− ' + kg(p) + ' kg</b></div><div>Fica<b class="verde">' + kg(Math.max(rec.peso - p, 0)) + ' kg</b></div>';
+    } else if (acao === 'pesar') {
+      const l = liquido(), dif = Math.round((l - rec.peso) * 10) / 10;
+      det += '</div>' + (rec.lotes.length > 1 ? tabLotes(rec.lotes, { tit: 'Fica', val: function (x, i) { return kg(dividir(rec.lotes, l)[i]); } }) : '');
+      tot = '<div>No sistema<b>' + kg(rec.peso) + ' kg</b></div><div>Pesado<b>' + kg(l) + ' kg</b></div><div>Diferença<b class="' + (dif < 0 ? 'verm' : 'verde') + '">' + (dif > 0 ? '+ ' : dif < 0 ? '− ' : '') + kg(Math.abs(dif)) + ' kg</b></div>';
+    } else {
+      det += '</div>';
+      tot = '<div>Está em<b>' + e(rec.endereco || '—') + '</b></div><div>Vai para<b>' + e(endNovo()) + '</b></div>';
+    }
+    $('#c-det').innerHTML = det; $('#c-tot').innerHTML = tot;
+  }
+  $('#bt-reg').addEventListener('click', async function () {
+    const df = dataFicha();
+    if (df === null) { Ui.toast('Lançando da ficha: informe a data e a hora em que aconteceu (no alto da tela).', 'aviso'); $('#f-hora').focus(); return; }
+    const bt = this; bt.disabled = true;
+    const d = { idReq: Api.idReq(), id_rec: rec.id, data_fato: df };
+    let rota = '';
+    if (acao === 'entrar') {
+      rota = 'sucEntrar';
+      const a = alvoO();
+      if (a.existe) d.id_lote = loteSel; else { d.classe = a.classe; d.liga = a.liga; d.lote = a.lote; d.dono = a.dono; }
+      d.peso = num($('#peso').value); d.bruto = bruto;
+    } else if (acao === 'tirar') {
+      rota = 'sucTirar'; d.peso = num($('#tpeso').value); d.destino_tipo = destTipo; d.destino = $('#dest').value.trim();
+    } else if (acao === 'pesar') {
+      rota = 'sucPesar'; d.peso = num($('#peso').value); d.bruto = bruto;
+    } else { rota = 'sucMover'; d.endereco = endNovo(); }
+    try {
+      const r = await Api.chamar(rota, d);
+      if (r.duplicado) { Ui.toast('Este lançamento já tinha sido salvo.', 'aviso'); return; }
+      const nr = r.recipiente;
+      const txt = {
+        entrar: 'Entrou ' + kg(r.peso) + ' kg em ' + nr.id + '. Agora tem ' + kg(nr.peso) + ' kg.',
+        tirar: 'Saiu ' + kg(d.peso) + ' kg de ' + nr.id + ' (' + SC.NOME_DESTINO[destTipo] + '). Ficou ' + kg(nr.peso) + ' kg.',
+        pesar: nr.id + ': ' + kg(r.antes) + ' → ' + kg(r.depois) + ' kg (diferença ' + (r.variacao > 0 ? '+' : '') + kg(r.variacao) + ' kg).',
+        mover: nr.id + ' agora está em ' + nr.endereco + '.'
+      }[acao];
+      await carregar();
+      mostrarFim({ entrar: 'Entrada salva', tirar: 'Saída salva', pesar: 'Pesagem salva', mover: 'Mudança salva' }[acao], e(txt) + (ficha ? '<br><span class="tg fic">da ficha</span>' : ''));
+    } catch (err) { Ui.erro(err); }
+    finally { bt.disabled = !ctx.podeEditar; }
+  });
+
+  // ---------- Pronto ----------
+  function mostrarFim(titulo, html) { $('#fim-tit').textContent = titulo; $('#fim-txt').innerHTML = html; irPara('fim'); }
+  // Limpa o que foi escolhido (trocar de ação mantém o recipiente digitado)
+  function limparCampos(tudo) {
+    loteSel = ''; novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false }; bruto = false; destTipo = ''; mv = { rua: '', andar: '', pos: '' };
+    ['#peso', '#tpeso', '#dest', '#m-outro'].concat(tudo ? ['#rec'] : []).forEach(function (s) { $(s).value = ''; });
+    $('#cmp-dest').hidden = true;
+    if (tudo) { rec = null; $('#r-msg').textContent = ''; }
+  }
+  $('#bt-novo').addEventListener('click', function () {
+    limparCampos(true);
+    if (ficha) $('#f-hora').value = '';   // próxima linha da ficha: hora nova
+    irPara('e-r');
+  });
+
+  // ---------- Meus lançamentos de hoje ----------
+  $('#bt-hoje').addEventListener('click', async function () {
+    await carregar();
+    Ui.janela({
+      titulo: 'Meus lançamentos de hoje', largura: 760,
+      corpo: hoje.length ? '<table class="it"><thead><tr><th>Hora</th><th>Recipiente</th><th>O que</th><th>Liga · lote</th><th class="n">Peso (kg)</th></tr></thead><tbody>' +
+        hoje.map(function (m) {
+          const o = e(SC.NOME_MOV[m.mov] || m.mov) + (m.destinoTipo ? ' <span class="mut">' + e(SC.NOME_DESTINO[m.destinoTipo] + (m.destino ? ' ' + m.destino : '')) + '</span>' : '') +
+            (m.mov === 'MOVER' ? ' <span class="mut">' + e(m.endAntes + ' → ' + m.endDepois) + '</span>' : '') + (m.ficha ? ' <span class="tg fic">ficha ' + e(m.data) + '</span>' : '');
+          return '<tr><td>' + e(m.dataLanc.slice(11)) + '</td><td class="estc">' + e(m.idRec) + '</td><td>' + o + '</td><td>' + (m.liga ? e(m.liga + ' · ' + SC.nomeLote(m.lote)) : '') + '</td>' +
+            '<td class="n">' + (m.peso === null ? '' : (m.mov === 'SAIDA' || m.peso < 0 ? '− ' : '+ ') + kg(Math.abs(m.peso))) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<div class="lista-vazia">Nenhum lançamento seu hoje.</div>',
+      botoes: [{ texto: 'Fechar', valor: null }]
+    });
+  });
+});
+</script>
+</body>
+</html>
