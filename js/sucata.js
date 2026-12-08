@@ -138,7 +138,7 @@ window.Sucata = (function () {
     let mapa = '';
     Object.keys(ruas).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
       const l = ruas[n];
-      const maxPos = Math.max(6, Math.max.apply(null, l.map(function (r) { return r._p.pos; })));
+      const maxPos = Math.max(7, Math.max.apply(null, l.map(function (r) { return r._p.pos; })));   // fileira: posições 1 a 7
       const andares = ['A'].concat(l.map(function (r) { return r._p.andar; })).filter(function (a, i, arr) { return arr.indexOf(a) === i; }).sort().reverse();
       let t = '<div class="rua"><table><thead><tr><th class="and">RUA ' + n + '</th>';
       for (let p = 1; p <= maxPos; p++) t += '<th>' + p + '</th>';
@@ -179,7 +179,7 @@ window.Sucata = (function () {
       'h2{font-size:17px;margin:0 0 4px}.sub{font-size:11.5px;margin-bottom:8px}' +
       'table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;font-size:10.5px;padding:3px 4px;text-align:left;vertical-align:top;font-weight:normal}' +
       'th{font-weight:bold}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}' +
-      '.rua{margin-bottom:8px;page-break-inside:avoid;break-inside:avoid}.rua td{width:15%}.rua th.and{width:6%;text-align:center;vertical-align:middle}.rua td.esq{width:auto}' +
+      '.rua{margin-bottom:8px;page-break-inside:avoid;break-inside:avoid}.rua td{width:13%}.rua th.and{width:6%;text-align:center;vertical-align:middle}.rua td.esq{width:auto}' +
       '.rc{border-top:1px dashed #000;padding:2px 0}.rc:first-child{border-top:0}.rid{text-decoration:underline}i.vz{font-size:9.5px}' +
       '.n{text-align:right;white-space:nowrap}.quebra{page-break-before:always;break-before:page}' +
       '.tot{width:55%;margin-top:10px}.ass{display:flex;justify-content:space-between;font-size:12px;margin-top:16px}</style></head><body>' +

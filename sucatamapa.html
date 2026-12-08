@@ -71,6 +71,9 @@ table.tab tbody tr[data-id] { cursor: pointer; }
 .form-rec input, .form-rec select { height: 38px; font-size: 14px; }
 .per { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; font-size: 12px; }
 .per input { height: 34px; }
+.bt-tara { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; margin-left: 4px; border-radius: 7px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; vertical-align: middle; }
+.bt-tara svg { width: 13px; height: 13px; }
+.bt-tara:hover { border-color: var(--destaque); color: var(--destaque); }
 @media (max-width: 900px) { .placar { grid-template-columns: 1fr 1fr; } .tab-wrap { max-height: none; } }
 </style>
 </head>
@@ -123,6 +126,7 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
   const $ = function (s) { return document.querySelector(s); };
   const e = Ui.esc, SC = window.Sucata, kg = SC.kg;
   const COR = { RETORNO: '#3b82f6', SUCATA: '#f97316' };
+  const SUC_POSICOES = 7;   // posições por fileira (A1…A7)
   let recs = [], forno = [], periodo = {}, filtro = '', vista = 'mapa';
 
   if (!ctx.podeEditar) $('#bt-novo').hidden = true;
@@ -204,7 +208,7 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
     recs.forEach(function (r) { const p = SC.partesEnd(r.endereco); if (p) (todos[p.rua] = todos[p.rua] || []).push(p); });
     let h = '';
     Object.keys(ruas).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
-      const ps = todos[n], maxPos = Math.max(6, Math.max.apply(null, ps.map(function (p) { return p.pos; })));
+      const ps = todos[n], maxPos = Math.max(SUC_POSICOES, Math.max.apply(null, ps.map(function (p) { return p.pos; })));   // fileira vai até a posição 7
       const andares = ['A'].concat(ps.map(function (p) { return p.andar; })).filter(function (a, i, arr) { return arr.indexOf(a) === i; }).sort().reverse();
       const kgRua = ruas[n].reduce(function (s, r) { return s + r.peso; }, 0);
       let g = '<div class="gc cab"></div>';
@@ -234,7 +238,8 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
         (r.classe ? ' <span class="tg ' + (r.classe === 'RETORNO' ? 'ret' : 'suc') + '">' + e(SC.NOME_CLASSE[r.classe]) + '</span>' : '') + '</td>' +
         '<td>' + (r.lotes.length ? r.lotes.map(function (x) { return e(x.liga) + ' · ' + e(SC.nomeLote(x.lote)) + ' <span class="mut">(' + kg(x.peso) + ')</span>'; }).join('<br>') : '<span class="mut">vazio</span>') + '</td>' +
         '<td>' + (SC.ehCliente(r.dono) ? '<span class="tg cli">' + e(r.dono) + '</span>' : (r.lotes.length ? 'Prometals' : '')) + '</td>' +
-        '<td class="num">' + (r.tara === null ? '<span class="mut">—</span>' : kg(r.tara)) + '</td><td class="num"><b>' + kg(r.peso) + '</b></td></tr>';
+        '<td class="num">' + (ctx.podeEditar ? '<button type="button" class="bt-tara" data-tara="' + e(r.id) + '" title="Editar a tara">' + (r.tara === null ? 'sem tara' : kg(r.tara)) + Ui.ic('i-lapis') + '</button>'
+          : (r.tara === null ? '<span class="mut">—</span>' : kg(r.tara))) + '</td><td class="num"><b>' + kg(r.peso) + '</b></td></tr>';
     }).join('') : '<tr><td colspan="7"><div class="vazio">Nenhum recipiente neste filtro.</div></td></tr>';
   }
 
@@ -255,6 +260,8 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
     desenhar();
   });
   document.querySelector('main').addEventListener('click', function (ev) {
+    const bt = ev.target.closest('[data-tara]');
+    if (bt) { const rt = recs.find(function (x) { return x.id === bt.dataset.tara; }); if (rt) editarRec(rt, 'tara'); return; }
     const c = ev.target.closest('.rc[data-id], tr[data-id]'); if (!c) return;
     const r = recs.find(function (x) { return x.id === c.dataset.id; }); if (r) abrirRec(r);
   });
@@ -306,20 +313,28 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
       if (!r.lotes.length) botoes.splice(1, 0, { texto: 'Dar baixa', classe: 'esq', valor: 'baixa' });
       botoes.push({ texto: 'Editar', classe: 'pri', valor: 'editar' });
     }
-    const v = await Ui.janela({
+    let irTara = false;
+    const janela = Ui.janela({
       titulo: r.id + ' · ' + (SC.NOME_REC[r.tipo] || r.tipo), largura: 760,
       corpo: '<div class="jn"><p class="cab"><b>' + e(r.endereco || '—') + '</b> &nbsp;·&nbsp; ' + kg(r.peso) + ' kg de material &nbsp;·&nbsp; tara ' + (r.tara === null ? '<span class="mut">não cadastrada</span>' : kg(r.tara) + ' kg') +
+        (ctx.podeEditar ? '<button type="button" class="bt-tara" data-j-tara title="Editar a tara">' + Ui.ic('i-lapis') + (r.tara === null ? 'cadastrar tara' : 'editar') + '</button>' : '') +
         (r.obs ? '<br><span class="mut">' + e(r.obs) + '</span>' : '') + '</p>' + lotes + '<h4>Histórico</h4>' + hist + '</div>',
       botoes: botoes
     });
+    // lápis da tara: fecha esta janela e abre a edição já no campo da tara
+    const jt = document.querySelector('.modal-fundo:last-child [data-j-tara]');
+    if (jt) jt.addEventListener('click', function () { irTara = true; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    const v = await janela;
+    if (irTara) { editarRec(r, 'tara'); return; }
     if (v === 'etq') SC.imprimirEtiquetas([r]);
     if (v === 'editar') editarRec(r);
     if (v === 'baixa') baixar(r);
   }
 
   // ---------- Cadastrar / editar (gerente) ----------
-  async function editarRec(r) {
+  async function editarRec(r, foco) {
     let salvo = null;
+    if (foco === 'tara') setTimeout(function () { const t = document.querySelector('.modal-fundo:last-child #j-tara'); if (t) { t.focus(); t.select(); } }, 80);
     await Ui.janela({
       titulo: r ? 'Editar ' + r.id : 'Novo recipiente', largura: 460,
       corpo: '<div class="form-rec">' +
@@ -327,7 +342,7 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
         '<label>ENDEREÇO<input id="j-end" maxlength="30" placeholder="R1-A1" value="' + e(r ? r.endereco : '') + '"></label>' +
         '<label>TARA (kg)<input id="j-tara" inputmode="decimal" placeholder="em branco = sem tara" value="' + (r && r.tara !== null ? e(kg(r.tara)) : '') + '"></label>' +
         '<label class="inteiro">OBSERVAÇÃO<input id="j-obs" maxlength="200" value="' + e(r ? r.obs : '') + '"></label></div>' +
-        '<p class="mut" style="font-size:12px;margin:10px 0 0">Endereço: rua-andar+posição (R1-A1 = rua 1, chão, 1ª posição da parede). Fora das ruas: FORNO ou outro nome.</p>',
+        '<p class="mut" style="font-size:12px;margin:10px 0 0">Endereço: rua-andar+posição (R1-A1 = rua 1, chão, 1ª posição da parede). Fora das ruas: escreva o nome do lugar.</p>',
       botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Salvar', classe: 'pri', valor: 'ok' }],
       antesDeFechar: async function (v, caixa) {
         if (v !== 'ok') return true;

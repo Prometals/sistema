@@ -394,20 +394,21 @@ Sessao.iniciarPagina('historico').then(function (ctx) {
   }
 
   // ---------- Adicionar OP a uma corrida ATIVA (mesmas regras do Plano de Fusão) ----------
-  // Lista: OPs ativas, da mesma liga, com saldo de moldes e que ainda não estão na corrida.
+  // Lista: OPs ativas, da mesma liga, com saldo de moldes. OP que já está na
+  // corrida também aparece: os moldes novos somam na linha dela (mesma posição do romaneio).
   // Peso = moldes × peso por molde (peso disponível ÷ moldes disponíveis). Alerta acima de 700 kg.
   async function adicionar(idCorrida) {
     const c = acharCorrida(idCorrida);
     if (!c) return;
     let base;
+    const naCorrida = {};   // id_item → moldes que a OP já tem nesta corrida
     try {
       const r = await Api.chamar('listarCarteira', { visao: 'PRODUCAO' });
-      const naCorrida = {};
-      c.itens.forEach(function (it) { if (it.moldes_liquido > 0) naCorrida[it.id_item] = true; });
+      c.itens.forEach(function (it) { if (it.moldes_liquido > 0) naCorrida[it.id_item] = it.moldes_liquido; });
       base = (r.itens || []).filter(function (x) {
         return x.op && ['ABERTA', 'EM_PRODUCAO'].indexOf(x.status) !== -1 && String(x.liga || '').toUpperCase() === String(c.liga || '').toUpperCase() &&
-          Number(x.qtdmoldes || 0) > 0 && Number(x.pesomoldes || 0) > 0 && !naCorrida[x.id_item];
-      }).sort(function (a, b) { return (Number(a.op) || 0) - (Number(b.op) || 0); });
+          Number(x.qtdmoldes || 0) > 0 && Number(x.pesomoldes || 0) > 0;
+      }).sort(function (a, b) { return (naCorrida[b.id_item] ? 1 : 0) - (naCorrida[a.id_item] ? 1 : 0) || (Number(a.op) || 0) - (Number(b.op) || 0); });
     } catch (err) { Ui.erro(err); return; }
     if (!base.length) { Ui.toast('Nenhuma OP da liga ' + c.liga + ' com moldes disponíveis para adicionar.', 'aviso'); return; }
     const porMolde = function (x) { return Number(x.pesomoldes || 0) / Number(x.qtdmoldes || 1); };
@@ -416,12 +417,13 @@ Sessao.iniciarPagina('historico').then(function (ctx) {
     let feito = null;
     const janela = Ui.janela({
       titulo: 'Adicionar OP à corrida ' + c.id_corrida,
-      subtitulo: 'A OP entra no fim do romaneio e os moldes saem do saldo dela.',
+      subtitulo: 'OP nova entra no fim do romaneio; OP que já está na corrida soma na linha dela. Os moldes saem do saldo da OP.',
       largura: 500,
       corpo: '<div class="resumo-op"><span>Corrida</span><b>' + e(c.id_corrida) + ' · ' + e(c.liga) + '</b>' +
         '<span>Peso atual</span><b>' + kg(atual) + ' kg · ' + pl(c.moldes_liquido, 'molde', 'moldes') + '</b></div>' +
         '<label class="est-campo add-op">OP<select name="op">' + base.map(function (x) {
-          return '<option value="' + e(x.id_item) + '">OP ' + e(x.op) + ' · ' + e(x.cliente || '-') + ' · saldo ' + Number(x.qtdmoldes) + '</option>';
+          return '<option value="' + e(x.id_item) + '">OP ' + e(x.op) + ' · ' + e(x.cliente || '-') + ' · saldo ' + Number(x.qtdmoldes) +
+            (naCorrida[x.id_item] ? ' · já na corrida: ' + naCorrida[x.id_item] : '') + '</option>';
         }).join('') + '</select></label>' +
         '<label class="est-campo">Quantos moldes? <small data-saldo></small>' +
         '<span class="est-passo"><button type="button" data-d="-1">−</button><input name="qtd" inputmode="numeric" value="1"><button type="button" data-d="1">+</button></span></label>' +
@@ -440,7 +442,7 @@ Sessao.iniciarPagina('historico').then(function (ctx) {
         try {
           feito = await Api.chamar('adicionarItemCorrida', { idReq: idReq, id_corrida: c.id_corrida, id_item: x.id_item, moldes: q, peso: peso });
         } catch (err) { Ui.msgErro(msg, err.message || 'Erro ao adicionar.'); return false; }
-        Ui.toast(pl(q, 'molde', 'moldes') + ' da OP ' + x.op + ' na corrida ' + c.id_corrida + '.', 'ok', 'OP adicionada');
+        Ui.toast(pl(q, 'molde', 'moldes') + ' da OP ' + x.op + ' na corrida ' + c.id_corrida + (naCorrida[x.id_item] ? ' (somou na linha da OP).' : '.'), 'ok', naCorrida[x.id_item] ? 'Moldes somados' : 'OP adicionada');
         return true;
       }
     });
@@ -469,7 +471,7 @@ Sessao.iniciarPagina('historico').then(function (ctx) {
     // (janela fechou) → se adicionou, recarrega e oferece reimprimir
     if (!feito) return;
     await carregar();
-    if (await Ui.confirmar({ titulo: 'Romaneio atualizado', texto: 'Imprimir o romaneio ' + c.id_corrida + ' com a OP nova?', ok: 'Imprimir romaneio', cancelar: 'Depois' })) reimprimir(c.id_corrida);
+    if (await Ui.confirmar({ titulo: 'Romaneio atualizado', texto: 'Imprimir o romaneio ' + c.id_corrida + ' atualizado?', ok: 'Imprimir romaneio', cancelar: 'Depois' })) reimprimir(c.id_corrida);
   }
 
   // ---------- Estorno de uma OP (quantidade + motivo) ----------

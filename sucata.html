@@ -116,6 +116,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
 .g3 { grid-template-columns: repeat(3, 1fr); }
 .g4 { grid-template-columns: repeat(4, 1fr); }
 .g6 { grid-template-columns: repeat(6, 1fr); }
+.g7 { grid-template-columns: repeat(7, 1fr); }
 .ligas { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
 .op-b.grande { min-height: 60px; font-size: 18px; }
 .op-b.lt { align-items: flex-start; text-align: left; padding: 8px 12px; }
@@ -233,7 +234,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
       <h2>Para onde foi o recipiente</h2>
       <div class="rot">Rua</div><div class="grade g6" id="m-rua"></div>
       <div class="rot">Andar <span class="mut" style="text-transform:none;letter-spacing:0">(A = chão)</span></div><div class="grade g3" id="m-and"></div>
-      <div class="rot">Posição <span class="mut" style="text-transform:none;letter-spacing:0">(da parede para fora)</span></div><div class="grade g6" id="m-pos"></div>
+      <div class="rot">Posição <span class="mut" style="text-transform:none;letter-spacing:0">(da parede para fora)</span></div><div class="grade g7" id="m-pos"></div>
       <div class="cmp" id="cmp-outro" hidden><div class="rot">Outro lugar</div><input id="m-outro" autocomplete="off" maxlength="30" placeholder="Ex.: FUNDIÇÃO"></div>
       <div class="msg" id="m-msg"></div>
     </div>
@@ -296,9 +297,9 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
 
   if (!ctx.podeEditar) $('#bt-reg').disabled = true;
   $('#m-rua').innerHTML = [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="op-b grande" data-v="R' + n + '">R' + n + '</button>'; }).join('') +
-    '<button type="button" class="op-b grande" data-v="FORNO">FORNO</button><button type="button" class="op-b grande" data-v="OUTRO">OUTRO</button>';
+    '<button type="button" class="op-b grande" data-v="OUTRO">OUTRO</button>';
   $('#m-and').innerHTML = ['A', 'B', 'C'].map(function (a) { return '<button type="button" class="op-b grande" data-v="' + a + '">' + a + '</button>'; }).join('');
-  $('#m-pos').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return '<button type="button" class="op-b grande" data-v="' + n + '">' + n + '</button>'; }).join('');
+  $('#m-pos').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(function (n) { return '<button type="button" class="op-b grande" data-v="' + n + '">' + n + '</button>'; }).join('');
 
   carregar();
   irPara('e-r');
@@ -622,7 +623,6 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
 
   // ---------- MOVER · 2 ----------
   function endNovo() {
-    if (mv.rua === 'FORNO') return 'FORNO';
     if (mv.rua === 'OUTRO') return $('#m-outro').value.trim().toUpperCase();
     return mv.rua && mv.andar && mv.pos ? mv.rua + '-' + mv.andar + mv.pos : '';
   }
