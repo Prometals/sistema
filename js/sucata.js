@@ -54,7 +54,7 @@ window.Sucata = (function () {
 
   // Largura aproximada de um texto em Arial negrito (em mm) — para a moldura da tara
   function larguraTxt(t, tam) {
-    const em = { ' ': .278, ',': .278, '.': .278, '_': .556, T: .611, A: .722, R: .722, k: .556, g: .611 };
+    const em = { ' ': .278, ',': .278, '.': .278, ':': .333, '_': .556, T: .611, A: .722, R: .722, k: .556, g: .611 };
     let w = 0;
     for (let i = 0; i < t.length; i++) w += em[t[i]] !== undefined ? em[t[i]] : .556;
     return w * tam;
@@ -62,17 +62,18 @@ window.Sucata = (function () {
 
   // ---------- Etiqueta mestre: desenho de 100 × 50 (unidade = mm) ----------
   function svgEtiqueta(r) {
-    const tara = r.tara === null || r.tara === undefined || r.tara === '' ? 'TARA ___ kg' : 'TARA ' + kg(r.tara) + ' kg';
-    // tara em destaque: largura estimada; se passar do espaço, o texto é ajustado para caber
-    const est = larguraTxt(tara, 7.6), cabe = Math.min(est, 51.5);
+    // "TARA:" menor e o valor maior, sem moldura; largura estimada (se passar do espaço, ajusta para caber)
+    const valor = r.tara === null || r.tara === undefined || r.tara === '' ? '___ kg' : kg(r.tara) + ' kg';
+    const T1 = 5, T2 = 9;   // tamanho de "TARA:" e do valor
+    const est = larguraTxt('TARA: ', T1) + larguraTxt(valor, T2), cabe = Math.min(est, 51.5);
     const cad = String(r.criado || '').slice(0, 10);
     const rodape = (NOME_REC[r.tipo] || r.tipo || '').toUpperCase() + (cad ? ' · Cadastro ' + cad : '');
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" preserveAspectRatio="xMidYMid meet" font-family="Arial, Helvetica, sans-serif">' +
       '<rect width="100" height="50" fill="#fff"/>' +
       '<text x="4" y="7" font-size="3.2" font-weight="bold" letter-spacing=".1">SUCATA E RETORNO · PROMETALS</text>' +
       '<text x="9" y="21.5" font-size="10" font-weight="bold">' + esc(r.id) + '</text>' +
-      '<rect x="9" y="27" width="' + (cabe + 4.6).toFixed(1) + '" height="12" rx="2.2" fill="none" stroke="#000" stroke-width=".8"/>' +
-      '<text x="11.3" y="35.7" font-size="7.6" font-weight="bold"' + (est > cabe ? ' textLength="' + cabe.toFixed(1) + '" lengthAdjust="spacingAndGlyphs"' : '') + '>' + esc(tara) + '</text>' +
+      '<text x="9" y="36.3" font-weight="bold"' + (est > cabe ? ' textLength="' + cabe.toFixed(1) + '" lengthAdjust="spacingAndGlyphs"' : '') + '>' +
+        '<tspan font-size="' + T1 + '">TARA: </tspan><tspan font-size="' + T2 + '">' + esc(valor) + '</tspan></text>' +
       '<text x="4" y="47" font-size="2.65">' + esc(rodape) + '</text>' +
       qrPath(r.id, 66, 4, 28) +
       '<text x="80" y="41.5" font-size="5.6" font-weight="bold" text-anchor="middle">' + esc(r.id) + '</text>' +
