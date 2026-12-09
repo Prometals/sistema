@@ -17,7 +17,7 @@ window.Sucata = (function () {
   const NOME_REC = { BERCO: 'Berço', TAMBOR: 'Tambor', BAG: 'Bag' };
   const NOME_CLASSE = { RETORNO: 'Retorno', SUCATA: 'Sucata' };
   const NOME_DESTINO = { FORNO: 'Forno', VENDA: 'Venda', DEVOLUCAO: 'Devolução', OUTRO: 'Outro' };
-  const NOME_MOV = { ENTRADA: 'Entrou', SAIDA: 'Tirou', PESAGEM: 'Pesou', MOVER: 'Mudou de lugar', CARGA: 'Carga inicial', CADASTRO: 'Cadastro', EDICAO: 'Edição', BAIXA: 'Baixa' };
+  const NOME_MOV = { ENTRADA: 'Entrou', SAIDA: 'Tirou', PESAGEM: 'Pesou', MOVER: 'Mudou de lugar', CARGA: 'Carga inicial', CADASTRO: 'Cadastro', EDICAO: 'Edição', BAIXA: 'Baixa', LOTE: 'Lote' };
   const DONO_CASA = 'PROMETALS';
 
   function esc(v) { return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
