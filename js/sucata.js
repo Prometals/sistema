@@ -88,7 +88,8 @@ window.Sucata = (function () {
 
   // ---------- Etiqueta DO MATERIAL (o que tem dentro; muda a cada movimento) ----------
   // Separada da mestre. Esquerda: o material; direita: QR (só o código) e o código embaixo.
-  function svgMaterial(r) {
+  // evento (opcional) = etiqueta de um movimento do histórico: vai no rodapé (ex.: "Carga inicial 04/12/2026 12:00")
+  function svgMaterial(r, evento) {
     const tx = function (x, y, tam, txt, extra) { return '<text x="' + x + '" y="' + y + '" font-size="' + tam + '"' + (extra || '') + '>' + esc(txt) + '</text>'; };
     const B = ' font-weight="bold"', DIR = ' text-anchor="end"', X2 = 67;   // X2 = fim da área do material
     const agora = new Date(), p2 = function (n) { return String(n).padStart(2, '0'); };
@@ -118,9 +119,20 @@ window.Sucata = (function () {
       });
       h += tx(X2, 42, 4.4, 'TOTAL ' + kg(r.peso) + ' kg', B + DIR);
     }
-    return h + tx(4, 47.5, 2.65, (NOME_REC[r.tipo] || r.tipo || '').toUpperCase() + ' · Impresso em ' + quando) + '</svg>';
+    return h + tx(4, 47.5, 2.65, evento ? evento + ' · impresso ' + quando.slice(0, 5) + ' ' + quando.slice(11) : (NOME_REC[r.tipo] || r.tipo || '').toUpperCase() + ' · Impresso em ' + quando) + '</svg>';
   }
-  function imprimirMaterial(lista) { imprimirSvgs('Etiqueta do material ' + (lista.length === 1 ? lista[0].id : 'recipientes'), lista.map(svgMaterial)); }
+  function imprimirMaterial(lista) { imprimirSvgs('Etiqueta do material ' + (lista.length === 1 ? lista[0].id : 'recipientes'), lista.map(function (r) { return svgMaterial(r); })); }
+
+  // Etiqueta de UM movimento do histórico (carga inicial, entrada, saída, pesagem):
+  // o material daquele lançamento, com o que aconteceu e quando no rodapé.
+  // Entrada / carga / saída = o peso movimentado; pesagem = o peso que ficou.
+  function imprimirMovimento(r, m) {
+    const peso = m.mov === 'PESAGEM' ? m.depois : Math.abs(m.peso || 0);
+    const r2 = { id: r.id, tipo: r.tipo, endereco: r.endereco, classe: m.classe, dono: m.dono, peso: peso,
+      lotes: [{ classe: m.classe, liga: m.liga, lote: m.lote, dono: m.dono, peso: peso }] };
+    const ev = (NOME_MOV[m.mov] || m.mov) + (m.destinoTipo ? ' ' + (NOME_DESTINO[m.destinoTipo] || '') + (m.destino ? ' ' + m.destino : '') : '') + ' ' + m.data;
+    imprimirSvgs('Etiqueta ' + r.id + ' · ' + (NOME_MOV[m.mov] || m.mov), [svgMaterial(r2, ev)]);
+  }
 
   // Uma etiqueta por página, ocupando o papel escolhido (etiqueta 100 × 50 ou A4 deitada)
   function imprimirSvgs(titulo, svgs) {
@@ -272,6 +284,6 @@ window.Sucata = (function () {
   return {
     TIPOS_REC: TIPOS_REC, NOME_REC: NOME_REC, NOME_CLASSE: NOME_CLASSE, NOME_DESTINO: NOME_DESTINO, NOME_MOV: NOME_MOV, DONO_CASA: DONO_CASA,
     esc: esc, kg: kg, nomeLote: nomeLote, nomeDono: nomeDono, ehCliente: ehCliente, idRec: idRec, partesEnd: partesEnd, totais: totais,
-    svgEtiqueta: svgEtiqueta, imprimirEtiquetas: imprimirEtiquetas, svgMaterial: svgMaterial, imprimirMaterial: imprimirMaterial, imprimirFicha: imprimirFicha, imprimirMapa: imprimirMapa
+    svgEtiqueta: svgEtiqueta, imprimirEtiquetas: imprimirEtiquetas, svgMaterial: svgMaterial, imprimirMaterial: imprimirMaterial, imprimirMovimento: imprimirMovimento, imprimirFicha: imprimirFicha, imprimirMapa: imprimirMapa
   };
 })();

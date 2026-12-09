@@ -327,8 +327,8 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
         return '<tr><td><span class="tg ' + (l.classe === 'RETORNO' ? 'ret' : 'suc') + '">' + e(SC.NOME_CLASSE[l.classe]) + '</span></td><td><b>' + e(l.liga) + '</b></td><td>' + e(SC.nomeLote(l.lote)) + '</td>' +
           '<td>' + (SC.ehCliente(l.dono) ? '<span class="tg cli">' + e(l.dono) + '</span>' : 'Prometals') + '</td><td class="num">' + kg(l.peso) + '</td></tr>';
       }).join('') + '</tbody></table>' : '<div class="vazio">Recipiente vazio.</div>';
-    const hist = movs.length ? '<div class="hist"><table><thead><tr><th>Quando</th><th>O que</th><th>Liga · lote</th><th class="num">kg</th><th class="num">Ficou</th><th>Quem</th></tr></thead><tbody>' +
-      movs.map(function (m) {
+    const hist = movs.length ? '<div class="hist"><table><thead><tr><th>Quando</th><th>O que</th><th>Liga · lote</th><th class="num">kg</th><th class="num">Ficou</th><th>Quem</th><th></th></tr></thead><tbody>' +
+      movs.map(function (m, i) {
         let o = e(SC.NOME_MOV[m.mov] || m.mov);
         if (m.destinoTipo) o += ' <span class="mut">' + e(SC.NOME_DESTINO[m.destinoTipo] + (m.destino ? ' ' + m.destino : '')) + '</span>';
         else if (m.destino) o += ' <span class="mut">' + e(m.destino) + '</span>';
@@ -336,7 +336,9 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
         if (m.ficha) o += ' <span class="tg fic" title="Lançado em ' + e(m.dataLanc) + '">ficha</span>';
         const sinal = m.peso === null ? '' : (m.mov === 'SAIDA' ? '− ' : (m.mov === 'PESAGEM' ? (m.peso > 0 ? '+ ' : m.peso < 0 ? '− ' : '') : '+ '));
         return '<tr><td>' + e(m.data) + '</td><td>' + o + '</td><td>' + (m.liga ? e(m.liga + ' · ' + SC.nomeLote(m.lote)) : '') + '</td>' +
-          '<td class="num">' + (m.peso === null ? '' : sinal + kg(Math.abs(m.peso))) + '</td><td class="num">' + (m.depois === null ? '' : kg(m.depois)) + '</td><td>' + e(m.usuario) + '</td></tr>';
+          '<td class="num">' + (m.peso === null ? '' : sinal + kg(Math.abs(m.peso))) + '</td><td class="num">' + (m.depois === null ? '' : kg(m.depois)) + '</td><td>' + e(m.usuario) + '</td>' +
+          // impressora: etiqueta do material deste movimento (carga, entrada, saída, pesagem)
+          '<td class="num">' + (m.liga && m.peso !== null ? '<button type="button" class="bt-tara" data-imp-mov="' + i + '" title="Imprimir a etiqueta deste movimento">' + Ui.ic('i-imp') + '</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="vazio">Sem movimentos.</div>';
     const botoes = [{ texto: 'Fechar', valor: null }, { texto: 'Etiqueta mestre (tara)', valor: 'etq' }, { texto: 'Etiqueta do material', valor: 'mat' }];
     if (ctx.podeEditar) {
@@ -352,6 +354,11 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
       botoes: botoes
     });
     // lápis da tara: fecha esta janela e abre a edição já no campo da tara
+    const hs = document.querySelector('.modal-fundo:last-child .hist');
+    if (hs) hs.addEventListener('click', function (ev) {
+      const bi = ev.target.closest('[data-imp-mov]'); if (!bi) return;
+      SC.imprimirMovimento(r, movs[Number(bi.dataset.impMov)]);
+    });
     const jt = document.querySelector('.modal-fundo:last-child [data-j-tara]');
     if (jt) jt.addEventListener('click', function () { irTara = true; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     const v = await janela;
