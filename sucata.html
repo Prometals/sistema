@@ -706,7 +706,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       const r = await Api.chamar(rota, d);
       if (r.duplicado) { Ui.toast('Este lançamento já tinha sido salvo.', 'aviso'); return; }
       const nr = r.recipiente;
-      ultimoRec = nr;
+      ultimoRec = r.descartado ? null : nr;   // bag descartado não tem etiqueta do material
       const txt = {
         entrar: 'Entrou ' + kg(r.peso) + ' kg em ' + nr.id + '. Agora tem ' + kg(nr.peso) + ' kg.',
         tirar: 'Saiu ' + kg(d.peso) + ' kg de ' + nr.id + ' (' + SC.NOME_DESTINO[destTipo] + '). Ficou ' + kg(nr.peso) + ' kg.',
@@ -714,7 +714,9 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
         mover: nr.id + ' agora está em ' + nr.endereco + '.'
       }[acao];
       await carregar();
-      mostrarFim({ entrar: 'Entrada salva', tirar: 'Saída salva', pesar: 'Pesagem salva', mover: 'Mudança salva' }[acao], e(txt) + (ficha ? '<br><span class="tg fic">da ficha</span>' : ''));
+      $('#bt-mat').hidden = !!r.descartado;
+      mostrarFim({ entrar: 'Entrada salva', tirar: 'Saída salva', pesar: 'Pesagem salva', mover: 'Mudança salva' }[acao], e(txt) +
+        (r.descartado ? '<br><b>' + e(nr.id) + ' esvaziado e descartado.</b>' : '') + (ficha ? '<br><span class="tg fic">da ficha</span>' : ''));
     } catch (err) { Ui.erro(err); }
     finally { bt.disabled = !ctx.podeEditar; }
   });
