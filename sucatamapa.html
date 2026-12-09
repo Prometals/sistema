@@ -23,6 +23,7 @@
 .filtros .f-busca input { width: 100%; height: 36px; font-size: 13px; padding: 0 10px 0 34px; }
 .filtros .f-busca svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--texto-suave); }
 .filtros select { height: 36px; font-size: 13px; width: auto; flex: none; }
+#f-per { display: inline-flex; gap: 6px; align-items: center; } #f-per input { height: 36px; font-size: 13px; width: auto; }
 .seg { display: inline-flex; border: 1px solid var(--borda); border-radius: 9px; overflow: hidden; }
 .seg button { height: 34px; padding: 0 14px; border: 0; background: var(--painel); color: var(--texto-suave); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .seg button.on { background: var(--destaque); color: #fff; }
@@ -95,6 +96,10 @@ table.tab tbody tr[data-id] { cursor: pointer; }
   <div class="filtros">
     <div class="f-busca"><svg class="i"><use href="#i-busca"/></svg><input id="busca" placeholder="Buscar recipiente, liga, lote ou cliente…" autocomplete="off"></div>
     <select id="f-rua" title="Rua"><option value="">Todas as ruas</option></select>
+    <select id="f-mex" title="Só os recipientes que tiveram lançamento no período (para imprimir só as etiquetas do que mudou)">
+      <option value="">Todos (mexidos ou não)</option><option value="hora">Mexidos na última hora</option><option value="hoje">Mexidos hoje</option><option value="periodo">Mexidos no período…</option>
+    </select>
+    <span id="f-per" hidden><input type="date" id="f-de" title="De"> <input type="date" id="f-ate" title="Até"></span>
     <div class="seg" id="vista"><button type="button" class="on" data-v="mapa">Mapa</button><button type="button" data-v="lista">Lista</button></div>
     <button class="btn2" id="bt-novo" title="Novo recipiente"><svg class="i"><use href="#i-mais"/></svg>Novo recipiente</button>
     <button class="btn2" id="bt-etq" title="Etiquetas mestre (código e tara) — do filtro"><svg class="i"><use href="#i-tag"/></svg>Etiquetas mestre</button>
@@ -168,9 +173,20 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
     }).join('');
   }
 
+  // Filtro "Mexidos": último lançamento do recipiente (texto aaaa-mm-dd hh:mm:ss) dentro do período
+  function p2(n) { return String(n).padStart(2, '0'); }
+  function txtData(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); }
+  function faixaMexidos() {
+    const m = $('#f-mex').value, agora = new Date();
+    if (m === 'hora') return [txtData(new Date(agora.getTime() - 3600000)), '9999'];
+    if (m === 'hoje') return [txtData(agora).slice(0, 10), '9999'];
+    if (m === 'periodo') return [$('#f-de').value || '0000', ($('#f-ate').value || '9999') + ' 99'];
+    return null;
+  }
   function visiveis() {
-    const b = $('#busca').value.trim().toUpperCase(), rua = $('#f-rua').value;
+    const b = $('#busca').value.trim().toUpperCase(), rua = $('#f-rua').value, fx = faixaMexidos();
     return recs.filter(function (r) {
+      if (fx && !(r.ultLanc && r.ultLanc >= fx[0] && r.ultLanc <= fx[1])) return false;
       if (filtro === 'RETORNO' || filtro === 'SUCATA') { if (r.classe !== filtro) return false; }
       if (filtro === 'CLIENTE' && !SC.ehCliente(r.dono)) return false;
       if (filtro === 'VAZIOS' && r.lotes.length) return false;
@@ -189,6 +205,10 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
     if (filtro && filtro !== 'FORNO') p.push({ RETORNO: 'Retorno', SUCATA: 'Sucata', CLIENTE: 'Material de cliente', VAZIOS: 'Recipientes vazios' }[filtro]);
     if ($('#f-rua').value) p.push($('#f-rua').value === 'FORA' ? 'Fora das ruas' : 'Rua ' + $('#f-rua').value.slice(1));
     if ($('#busca').value.trim()) p.push('"' + $('#busca').value.trim() + '"');
+    const mx = $('#f-mex').value;
+    if (mx === 'hora') p.push('Mexidos na última hora');
+    if (mx === 'hoje') p.push('Mexidos hoje');
+    if (mx === 'periodo') p.push('Mexidos de ' + ($('#f-de').value ? $('#f-de').value.split('-').reverse().join('/') : '…') + ' até ' + ($('#f-ate').value ? $('#f-ate').value.split('-').reverse().join('/') : 'hoje'));
     return p.join(' · ');
   }
 
@@ -253,6 +273,9 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
   });
   $('#busca').addEventListener('input', desenhar);
   $('#f-rua').addEventListener('change', desenhar);
+  $('#f-mex').addEventListener('change', function () { $('#f-per').hidden = this.value !== 'periodo'; desenhar(); });
+  $('#f-de').addEventListener('change', desenhar);
+  $('#f-ate').addEventListener('change', desenhar);
   $('#vista').addEventListener('click', function (ev) {
     const b = ev.target.closest('[data-v]'); if (!b) return;
     vista = b.dataset.v;

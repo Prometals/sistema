@@ -139,6 +139,15 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
   .modo .op-b { min-width: 0; }
   .st span { display: none; }
   .g6 { grid-template-columns: repeat(4, 1fr); }
+  /* celular: números de conferência (tem / tira / fica / diferença) maiores */
+  .tot div { font-size: 12.5px; padding: 14px 16px; }
+  .tot b { font-size: 34px; }
+  .dado b { font-size: 18px; }
+  .dado.destaque b { font-size: 32px; }
+  table.it { font-size: 16px; }
+  table.it td.big, table.it td.n { font-size: 20px; }
+  #dest-b { grid-template-columns: 1fr 1fr; }
+  .peso-g { height: 72px !important; font-size: 36px !important; }
 }
 </style>
 </head>
@@ -182,6 +191,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
       <h2>Recipiente</h2><p class="sub">Toque no botão verde e aponte a câmera para o QR da etiqueta (ou digite o código)</p>
       <button type="button" class="add" id="bt-cam"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M14 14h3v3"/></svg>LER QR CODE COM A CÂMERA</button>
       <input id="rec" class="op-grande" autocomplete="off" placeholder="BER-001">
+      <button type="button" class="op-b grande" id="bt-bagnovo">＋ BAG NOVO<small>bag que acabou de chegar · o código sai sozinho</small></button>
       <div class="msg" id="r-msg"></div>
     </div>
     <div class="cx recbox" id="r-info"><div class="vazio-op">O recipiente aparece aqui.</div></div>
@@ -231,7 +241,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
   <!-- MOVER · 2 novo endereço -->
   <section class="etapa duas" id="e-m">
     <div class="cx">
-      <h2>Para onde foi o recipiente</h2>
+      <h2 id="m-tit">Para onde foi o recipiente</h2>
       <div class="rot">Rua</div><div class="grade g6" id="m-rua"></div>
       <div class="rot">Andar <span class="mut" style="text-transform:none;letter-spacing:0">(A = chão)</span></div><div class="grade g3" id="m-and"></div>
       <div class="rot">Posição <span class="mut" style="text-transform:none;letter-spacing:0">(da parede para fora)</span></div><div class="grade g7" id="m-pos"></div>
@@ -253,6 +263,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
       <div class="res-ic"><svg class="i"><use href="#i-check"/></svg></div>
       <h2 id="fim-tit">Salvo</h2>
       <p id="fim-txt"></p>
+      <button type="button" class="bgrande" id="bt-mestre" hidden><svg class="i"><use href="#i-imp"/></svg>IMPRIMIR ETIQUETA MESTRE</button>
       <button type="button" class="bgrande" id="bt-mat"><svg class="i"><use href="#i-imp"/></svg>IMPRIMIR ETIQUETA DO MATERIAL</button>
       <button type="button" class="bgrande verde-b" id="bt-novo"><svg class="i"><use href="#i-mais"/></svg>NOVO APONTAMENTO</button>
     </div>
@@ -281,8 +292,12 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     entrar: [['e-r', 'Recipiente'], ['e-o', 'O que entra'], ['e-p', 'Peso'], ['e-c', 'Confirmar']],
     tirar:  [['e-r', 'Recipiente'], ['e-t', 'Quanto e para onde'], ['e-c', 'Confirmar']],
     pesar:  [['e-r', 'Recipiente'], ['e-p', 'Peso real'], ['e-c', 'Confirmar']],
-    mover:  [['e-r', 'Recipiente'], ['e-m', 'Novo endereço'], ['e-c', 'Confirmar']]
+    mover:  [['e-r', 'Recipiente'], ['e-m', 'Novo endereço'], ['e-c', 'Confirmar']],
+    bagnovo: [['e-r', 'Recipiente'], ['e-m', 'Endereço'], ['e-o', 'O que entra'], ['e-p', 'Peso'], ['e-c', 'Confirmar']]
   };
+  const TARA_BAG = 1;   // mesma do servidor (SUC_TARA_BAG)
+  // Etapas da ação; ENTRAR com bag novo tem o passo do endereço
+  function etapas() { return acao === 'entrar' && rec && rec.novo ? ETAPAS.bagnovo : ETAPAS[acao]; }
   const ROT_DEST = { FORNO: 'Nº da corrida (se souber)', VENDA: 'Para quem foi vendido / nº da NF', DEVOLUCAO: 'Cliente (se quiser anotar)', OUTRO: 'Para onde foi' };
   let recs = [], sug = { ligas: [], lotes: [], donos: [] }, grupos = [], hoje = [];
   let acao = 'entrar', etapa = 'e-r', rec = null;
@@ -336,6 +351,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   function trocarAcao(a) {
     acao = a;
     limparCampos(false);
+    if (rec && rec.novo) { rec = null; $('#rec').value = ''; }   // bag novo só vale no ENTRAR
     $('#modo').querySelectorAll('[data-m]').forEach(function (b) { b.classList.toggle('on', b.dataset.m === a); });
     irPara('e-r');
   }
@@ -344,14 +360,17 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   function irPara(id) {
     etapa = id;
     document.querySelectorAll('.etapa').forEach(function (s) { s.classList.toggle('ativa', s.id === id); });
-    const lista = ETAPAS[acao], pos = lista.findIndex(function (x) { return x[0] === id; });
+    const lista = etapas(), pos = lista.findIndex(function (x) { return x[0] === id; });
     $('#stepper').hidden = id === 'fim'; $('#rod').hidden = id === 'fim';
     $('#stepper').innerHTML = lista.map(function (x, i) {
       return '<div class="st' + (i < pos ? ' feito' : (i === pos ? ' atual' : '')) + '"><i>' + (i < pos ? '✓' : i + 1) + '</i><span>' + x[1] + '</span></div>';
     }).join('');
     $('#bt-voltar').disabled = pos <= 0;
     $('#bt-avancar').hidden = pos === lista.length - 1;
-    if (id === 'e-r') { verRec(); setTimeout(function () { $('#rec').focus(); }, 30); }
+    if (id === 'e-r') {
+      $('#bt-bagnovo').hidden = acao !== 'entrar';
+      if (rec && rec.novo) mostrarBagNovo(); else { verRec(); setTimeout(function () { $('#rec').focus(); }, 30); }
+    }
     if (id === 'e-o') desenharO();
     if (id === 'e-p') { desenharP(); setTimeout(function () { $('#peso').focus(); }, 30); }
     if (id === 'e-t') { desenharT(); setTimeout(function () { $('#tpeso').focus(); }, 30); }
@@ -375,11 +394,11 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#bt-avancar').addEventListener('click', function () {
     const m = erroEtapa();
     if (m) { Ui.toast(m, 'aviso'); return; }
-    const lista = ETAPAS[acao], pos = lista.findIndex(function (x) { return x[0] === etapa; });
+    const lista = etapas(), pos = lista.findIndex(function (x) { return x[0] === etapa; });
     irPara(lista[pos + 1][0]);
   });
   $('#bt-voltar').addEventListener('click', function () {
-    const lista = ETAPAS[acao], pos = lista.findIndex(function (x) { return x[0] === etapa; });
+    const lista = etapas(), pos = lista.findIndex(function (x) { return x[0] === etapa; });
     if (pos > 0) irPara(lista[pos - 1][0]);
   });
 
@@ -398,6 +417,19 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   }
 
   // ---------- 1 · recipiente ----------
+  // ＋ BAG NOVO: o código sai sozinho na hora de confirmar (próximo BAG livre), tara 1 kg
+  function mostrarBagNovo() {
+    $('#r-msg').className = 'msg ok'; $('#r-msg').textContent = 'Bag novo: escolha onde ele vai ficar e o que entra nele.';
+    $('#r-info').innerHTML = '<h2>BAG NOVO</h2><div class="dados"><div class="dado"><span>Código</span><b>sai sozinho</b></div>' +
+      '<div class="dado"><span>Tara</span><b>' + kg(TARA_BAG) + ' kg</b></div></div><p class="sub" style="margin:0">Para cancelar, digite ou leia o código de outro recipiente.</p>';
+    atualizarAvancar();
+  }
+  $('#bt-bagnovo').addEventListener('click', function () {
+    limparCampos(true);
+    rec = { id: 'BAG NOVO', novo: true, tipo: 'BAG', tara: TARA_BAG, endereco: '', lotes: [], peso: 0, classe: '', dono: '' };
+    mostrarBagNovo();
+    $('#bt-avancar').click();
+  });
   function verRec() {
     const id = SC.idRec($('#rec').value), msg = $('#r-msg');
     rec = id ? recs.find(function (r) { return r.id === id; }) || null : null;
@@ -637,7 +669,8 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#m-pos').querySelectorAll('button').forEach(function (b) { b.disabled = !naRua; });
     $('#cmp-outro').hidden = mv.rua !== 'OUTRO';
     const n = endNovo();
-    $('#m-res').innerHTML = '<h2>' + e(rec.id) + '</h2><div class="tot"><div>Está em<b>' + e(rec.endereco || '—') + '</b></div></div>' +
+    $('#m-tit').textContent = rec.novo ? 'Onde o bag novo vai ficar' : 'Para onde foi o recipiente';
+    $('#m-res').innerHTML = '<h2>' + e(rec.novo ? 'Bag novo' : rec.id) + '</h2>' + (rec.novo ? '' : '<div class="tot"><div>Está em<b>' + e(rec.endereco || '—') + '</b></div></div>') +
       '<div class="rot">Vai para</div><div class="end-g">' + (n ? e(n) : '<span class="mut">—</span>') + '</div>';
     atualizarAvancar();
   }
@@ -665,7 +698,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#bt-reg').textContent = BT[acao][0]; $('#bt-reg').className = 'reg ' + BT[acao][1];
     const df = dataFicha();
     const quando = ficha ? '<div class="dado inteiro"><span>Da ficha · aconteceu em</span><b>' + (df ? e(df.slice(8, 10) + '/' + df.slice(5, 7) + '/' + df.slice(0, 4) + ' ' + df.slice(11)) : '<span class="verm">informe a data e a hora no alto</span>') + '</b></div>' : '';
-    let det = '<div class="dados"><div class="dado"><span>Recipiente</span><b>' + e(rec.id) + '</b></div><div class="dado"><span>Endereço</span><b>' + e(rec.endereco || '—') + '</b></div>' + quando, tot = '';
+    let det = '<div class="dados"><div class="dado"><span>Recipiente</span><b>' + e(rec.novo ? 'Bag novo (código automático)' : rec.id) + '</b></div><div class="dado"><span>Endereço</span><b>' + e((rec.novo ? endNovo() : rec.endereco) || '—') + '</b></div>' + quando, tot = '';
     if (acao === 'entrar') {
       const a = alvoO(), l = liquido(), atual = a.existe ? rec.lotes.find(function (x) { return x.id === loteSel; }).peso : 0;
       det += '<div class="dado"><span>Tipo</span><b>' + e(SC.NOME_CLASSE[a.classe]) + '</b></div><div class="dado"><span>Liga</span><b>' + e(a.liga) + '</b></div>' +
@@ -692,7 +725,13 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     const bt = this; bt.disabled = true;
     const d = { idReq: Api.idReq(), id_rec: rec.id, data_fato: df };
     let rota = '';
-    if (acao === 'entrar') {
+    if (acao === 'entrar' && rec.novo) {
+      rota = 'sucNovoBag';
+      const a = alvoO();
+      delete d.id_rec;
+      d.endereco = endNovo(); d.classe = a.classe; d.liga = a.liga; d.lote = a.lote; d.dono = a.dono;
+      d.peso = num($('#peso').value); d.bruto = bruto;
+    } else if (acao === 'entrar') {
       rota = 'sucEntrar';
       const a = alvoO();
       if (a.existe) d.id_lote = loteSel; else { d.classe = a.classe; d.liga = a.liga; d.lote = a.lote; d.dono = a.dono; }
@@ -708,13 +747,14 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       const nr = r.recipiente;
       ultimoRec = r.descartado ? null : nr;   // bag descartado não tem etiqueta do material
       const txt = {
-        entrar: 'Entrou ' + kg(r.peso) + ' kg em ' + nr.id + '. Agora tem ' + kg(nr.peso) + ' kg.',
+        entrar: rec.novo ? 'Bag novo ' + nr.id + ' em ' + nr.endereco + ' com ' + kg(r.peso) + ' kg.' : 'Entrou ' + kg(r.peso) + ' kg em ' + nr.id + '. Agora tem ' + kg(nr.peso) + ' kg.',
         tirar: 'Saiu ' + kg(d.peso) + ' kg de ' + nr.id + ' (' + SC.NOME_DESTINO[destTipo] + '). Ficou ' + kg(nr.peso) + ' kg.',
         pesar: nr.id + ': ' + kg(r.antes) + ' → ' + kg(r.depois) + ' kg (diferença ' + (r.variacao > 0 ? '+' : '') + kg(r.variacao) + ' kg).',
         mover: nr.id + ' agora está em ' + nr.endereco + '.'
       }[acao];
       await carregar();
       $('#bt-mat').hidden = !!r.descartado;
+      $('#bt-mestre').hidden = rota !== 'sucNovoBag';   // bag novo ainda não tem a etiqueta mestre
       mostrarFim({ entrar: 'Entrada salva', tirar: 'Saída salva', pesar: 'Pesagem salva', mover: 'Mudança salva' }[acao], e(txt) +
         (r.descartado ? '<br><b>' + e(nr.id) + ' esvaziado e descartado.</b>' : '') + (ficha ? '<br><span class="tg fic">da ficha</span>' : ''));
     } catch (err) { Ui.erro(err); }
@@ -725,6 +765,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   function mostrarFim(titulo, html) { $('#fim-tit').textContent = titulo; $('#fim-txt').innerHTML = html; irPara('fim'); }
   // Etiqueta do material: separada da mestre; só imprime quando o operador toca
   $('#bt-mat').addEventListener('click', function () { if (ultimoRec) SC.imprimirMaterial([ultimoRec]); });
+  $('#bt-mestre').addEventListener('click', function () { if (ultimoRec) SC.imprimirEtiquetas([ultimoRec]); });
   // Limpa o que foi escolhido (trocar de ação mantém o recipiente digitado)
   function limparCampos(tudo) {
     loteSel = ''; novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false }; bruto = false; destTipo = ''; mv = { rua: '', andar: '', pos: '' };
@@ -741,7 +782,9 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   // ---------- Meus lançamentos de hoje ----------
   $('#bt-hoje').addEventListener('click', async function () {
     await carregar();
-    Ui.janela({
+    const ids = hoje.map(function (m) { return m.idRec; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+    const mexidos = recs.filter(function (x) { return ids.indexOf(x.id) !== -1; });   // ativos (bag descartado fica de fora)
+    const v = await Ui.janela({
       titulo: 'Meus lançamentos de hoje', largura: 760,
       corpo: hoje.length ? '<table class="it"><thead><tr><th>Hora</th><th>Recipiente</th><th>O que</th><th>Liga · lote</th><th class="n">Peso (kg)</th></tr></thead><tbody>' +
         hoje.map(function (m) {
@@ -750,8 +793,9 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
           return '<tr><td>' + e(m.dataLanc.slice(11)) + '</td><td class="estc">' + e(m.idRec) + '</td><td>' + o + '</td><td>' + (m.liga ? e(m.liga + ' · ' + SC.nomeLote(m.lote)) : '') + '</td>' +
             '<td class="n">' + (m.peso === null ? '' : (m.mov === 'SAIDA' || m.peso < 0 ? '− ' : '+ ') + kg(Math.abs(m.peso))) + '</td></tr>';
         }).join('') + '</tbody></table>' : '<div class="lista-vazia">Nenhum lançamento seu hoje.</div>',
-      botoes: [{ texto: 'Fechar', valor: null }]
+      botoes: [{ texto: 'Fechar', valor: null }].concat(mexidos.length ? [{ texto: 'Imprimir etiquetas do material de hoje (' + mexidos.length + ')', classe: 'pri', valor: 'imp' }] : [])
     });
+    if (v === 'imp') SC.imprimirMaterial(mexidos);
   });
 });
 </script>
