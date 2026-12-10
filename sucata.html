@@ -623,18 +623,10 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
         '<button type="button" class="op-b' + (novo.cliente ? ' on' : '') + '" data-dn="1"' + (fixo && !SC.ehCliente(fixo.dono) ? ' disabled' : '') + '>CLIENTE</button></div>' +
         (novo.cliente ? '<div class="cmp"><input id="o-cli" autocomplete="off" maxlength="40" list="o-clis" placeholder="Nome do cliente" value="' + e(SC.ehCliente(novo.dono) ? novo.dono : '') + '"' + (fixo ? ' disabled' : '') + '>' +
           '<datalist id="o-clis">' + sug.donos.map(function (d) { return '<option value="' + e(d) + '">'; }).join('') + '</datalist></div>' : '');
-      // lote
+      // lote: só o campo para digitar. Em branco = sem lote (pode completar depois no Mapa)
       if (novo.classe && novo.liga) {
-        const dono = novo.cliente ? novo.dono : SC.DONO_CASA;
-        const exist = sug.lotes.filter(function (x) { return x.classe === novo.classe && x.liga === novo.liga && x.dono === dono; }).map(function (x) { return x.lote; });
-        const nums = exist.map(function (l) { const m = /^(\d+)º LOTE$/.exec(l); return m ? Number(m[1]) : 0; });
-        const prox = Math.max.apply(null, [0].concat(nums)) + 1 + 'º LOTE';
-        h += '<div class="rot">Lote</div><div class="grade g3" id="o-lt">' +
-          exist.map(function (l) { return '<button type="button" class="op-b' + (novo.lote === l ? ' on' : '') + '" data-lt="' + e(l) + '">' + e(l) + '</button>'; }).join('') +
-          '<button type="button" class="op-b' + (novo.lote === '' ? ' on' : '') + '" data-lt="">SEM LOTE</button>' +
-          (novo.classe === 'SUCATA' || novo.cliente ? '<button type="button" class="op-b' + (novo.lote === prox ? ' on' : '') + '" data-lt="' + e(prox) + '">NOVA ENTREGA<small>' + e(prox) + '</small></button>' : '') + '</div>' +
-          '<div class="cmp"><input id="o-lote" autocomplete="off" maxlength="30" placeholder="' + (novo.classe === 'RETORNO' ? 'Corrida-campanha (ex.: 49-242)' : 'Outro lote: digite aqui') + '" value="' +
-          (novo.lote && exist.indexOf(novo.lote) === -1 && novo.lote !== prox ? e(novo.lote) : '') + '"></div>';
+        h += '<div class="rot">Lote</div><div class="cmp"><input id="o-lote" autocomplete="off" maxlength="30" placeholder="' +
+          (novo.classe === 'RETORNO' ? 'Corrida-campanha (ex.: 49-242) · sem lote: deixe em branco' : 'Lote · sem lote: deixe em branco') + '" value="' + e(novo.lote || '') + '"></div>';
       }
     }
     h += '<div class="msg erro" id="o-msg"></div>';
@@ -646,7 +638,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       const l = rec.lotes.find(function (x) { return x.id === loteSel; });
       return l ? { classe: l.classe, liga: l.liga, lote: l.lote, dono: l.dono, existe: true } : null;
     }
-    return { classe: novo.classe, liga: novo.liga, lote: novo.lote, dono: novo.cliente ? novo.dono : SC.DONO_CASA, existe: false };
+    return { classe: novo.classe, liga: novo.liga, lote: novo.lote || '', dono: novo.cliente ? novo.dono : SC.DONO_CASA, existe: false };   // em branco = sem lote
   }
   function erroO() {
     if (rec.lotes.length && !loteSel) return 'Escolha o lote onde vai somar (ou OUTRO LOTE).';
@@ -657,7 +649,6 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     if (!a.liga) return 'Escolha a liga.';
     if (!ligasCompativeis(rec.lotes.map(function (l) { return l.liga; }).concat([a.liga]))) return 'A liga ' + a.liga + ' não mistura com ' + rec.lotes[0].liga + '.';
     if (novo.cliente && (!a.dono || a.dono === SC.DONO_CASA)) return 'Escreva o nome do cliente.';
-    if (a.lote === null) return 'Escolha o lote (ou SEM LOTE).';
     return '';
   }
   function desenharOres() {
@@ -683,7 +674,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     const t = ev.target;
     if (t.id === 'o-liga') { novo.liga = t.value.trim().toUpperCase(); novo.lote = null; $('#o-lg').querySelectorAll('.op-b').forEach(function (x) { x.classList.toggle('on', x.dataset.lg === novo.liga); }); }
     if (t.id === 'o-cli') { novo.dono = t.value.trim().toUpperCase().replace(/^CLIENTE\s+/, ''); }
-    if (t.id === 'o-lote') { novo.lote = t.value.trim().toUpperCase(); const lt = $('#o-lt'); if (lt) lt.querySelectorAll('.op-b').forEach(function (x) { x.classList.remove('on'); }); }
+    if (t.id === 'o-lote') { novo.lote = t.value.trim().toUpperCase(); }
     desenharOres();
   });
   // redesenha os lotes quando termina de digitar a liga ou o cliente
