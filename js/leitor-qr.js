@@ -13,6 +13,13 @@
 // QR que aparecer e devolve o texto dele. null = cancelou / sem câmera.
 // Usa o leitor nativo do navegador (BarcodeDetector) quando existe e o
 // jsQR (acima) nos outros (ex.: iPhone). Precisa de https (GitHub Pages ok).
+//
+// Para ler uma etiqueta atrás da outra sem demora:
+//   · a câmera FICA LIGADA 30 s depois de cada leitura (reabre na hora);
+//   · resolução HD e foco contínuo (quando o celular aceita);
+//   · o leitor nativo só é trocado pelo jsQR se falhar várias vezes seguidas;
+//   · vigia: se a imagem travar por 2 s, religa a câmera sozinho;
+//   · lanterna (se o celular tiver) e vibração ao ler.
 // ------------------------------------------------------------
 window.LeitorQR = (function () {
   const CSS =
@@ -20,66 +27,155 @@ window.LeitorQR = (function () {
     '.lqr-caixa{position:relative;width:min(92vw,480px);aspect-ratio:1;border-radius:16px;overflow:hidden;background:#000}' +
     '.lqr-caixa video{width:100%;height:100%;object-fit:cover;display:block}' +
     '.lqr-mira{position:absolute;inset:14%;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}' +
+    '.lqr-luz{position:absolute;right:10px;top:10px;width:52px;height:52px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;cursor:pointer;z-index:2}' +
+    '.lqr-luz svg{width:26px;height:26px}.lqr-luz.on{background:#facc15;color:#111}' +
     '.lqr-txt{color:#fff;font:700 15px system-ui,sans-serif;text-align:center}' +
     '.lqr-bt{height:52px;min-width:200px;border-radius:12px;border:0;background:#fff;color:#111;font:800 15px system-ui,sans-serif;cursor:pointer}';
+  const MANTER_MS = 30000;    // câmera continua ligada depois de ler (próxima etiqueta abre na hora)
+  const TRAVOU_MS = 2000;     // imagem parada por mais que isso = religa a câmera
+  const FALHAS_NATIVO = 8;    // erros seguidos do leitor nativo antes de usar o jsQR
+  const ICONE_LUZ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v4l-3 4v11a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V10L6 6z"/><path d="M6 6h12M12 13v3"/></svg>';
+
+  let fluxo = null, desligar = null, aberto = false, ultimo = { txt: '', t: 0 };
+  let detector = null, falhasNativo = 0;   // erros seguidos do nativo (vale para a página toda)
+  try { if ('BarcodeDetector' in window) detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detector = null; }
+
+  function vivo(s) { return !!s && s.getVideoTracks().some(function (t) { return t.readyState === 'live'; }); }
+  function pararFluxo() {
+    clearTimeout(desligar); desligar = null;
+    if (fluxo) fluxo.getTracks().forEach(function (t) { t.stop(); });
+    fluxo = null;
+  }
+  // Pede a câmera (ou reaproveita a que ficou ligada). forcar = religa do zero.
+  async function pegarFluxo(forcar) {
+    clearTimeout(desligar); desligar = null;
+    if (!forcar && vivo(fluxo)) return fluxo;
+    pararFluxo();
+    const pedir = function (v) { return navigator.mediaDevices.getUserMedia({ video: v, audio: false }); };
+    try {
+      fluxo = await pedir({ facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } });
+    } catch (e) {
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e;   // sem permissão: não adianta insistir
+      fluxo = await pedir({ facingMode: { ideal: 'environment' } });                      // celular não aceitou HD: resolução padrão
+    }
+    const tr = fluxo.getVideoTracks()[0];
+    try {
+      const cap = tr && tr.getCapabilities ? tr.getCapabilities() : {};
+      if (cap.focusMode && cap.focusMode.indexOf('continuous') !== -1) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+    } catch (e) { /* celular sem controle de foco: segue no automático dele */ }
+    return fluxo;
+  }
+  function temLuz() {
+    const tr = fluxo && fluxo.getVideoTracks()[0];
+    try { return !!(tr && tr.getCapabilities && tr.getCapabilities().torch); } catch (e) { return false; }
+  }
+  function luz(ligar) {
+    const tr = fluxo && fluxo.getVideoTracks()[0];
+    if (!tr) return Promise.resolve();
+    return tr.applyConstraints({ advanced: [{ torch: !!ligar }] }).catch(function () { /* ignora */ });
+  }
+  // Saiu da página / foi para outro app: solta a câmera na hora (se a janela não estiver aberta)
+  document.addEventListener('visibilitychange', function () { if (document.hidden && !aberto) pararFluxo(); });
+  window.addEventListener('pagehide', pararFluxo);
 
   function abrir() {
     return new Promise(function (resolver) {
+      if (aberto) { resolver(null); return; }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         Ui.toast('Este navegador não deixa usar a câmera. Digite o código da etiqueta.', 'erro'); resolver(null); return;
       }
       if (!document.getElementById('lqr-css')) {
         const st = document.createElement('style'); st.id = 'lqr-css'; st.textContent = CSS; document.head.appendChild(st);
       }
+      aberto = true;
       const fundo = document.createElement('div');
       fundo.className = 'lqr-fundo';
-      fundo.innerHTML = '<div class="lqr-caixa"><video playsinline muted></video><div class="lqr-mira"></div></div>' +
+      fundo.innerHTML = '<div class="lqr-caixa"><video playsinline muted autoplay></video><div class="lqr-mira"></div>' +
+        '<button type="button" class="lqr-luz" title="Lanterna" hidden>' + ICONE_LUZ + '</button></div>' +
         '<div class="lqr-txt">Aponte a câmera para o QR da etiqueta</div><button type="button" class="lqr-bt">CANCELAR</button>';
       document.body.appendChild(fundo);
-      const video = fundo.querySelector('video');
+      const video = fundo.querySelector('video'), btLuz = fundo.querySelector('.lqr-luz'), txt = fundo.querySelector('.lqr-txt');
       const canvas = document.createElement('canvas');
       const ctx2d = canvas.getContext('2d', { willReadFrequently: true });
-      let fluxo = null, acabou = false, detector = null;
-      try { if ('BarcodeDetector' in window) detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detector = null; }
+      let acabou = false, luzLigada = false, religando = false, religadas = 0;
+      let tempoVideo = -1, paradoDesde = Date.now();
 
       function fechar(valor) {
         if (acabou) return;
-        acabou = true;
-        if (fluxo) fluxo.getTracks().forEach(function (t) { t.stop(); });
+        acabou = true; aberto = false;
         document.removeEventListener('keydown', tecla);
+        if (luzLigada) luz(false);
+        video.srcObject = null;
         fundo.remove();
+        // câmera continua ligada por um tempo: a próxima leitura abre na hora
+        if (fluxo) desligar = setTimeout(pararFluxo, document.hidden ? 0 : MANTER_MS);
+        if (valor) { ultimo = { txt: valor, t: Date.now() }; try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* ignora */ } }
         resolver(valor);
       }
       function tecla(ev) { if (ev.key === 'Escape') fechar(null); }
       document.addEventListener('keydown', tecla);
       fundo.querySelector('.lqr-bt').addEventListener('click', function () { fechar(null); });
+      btLuz.addEventListener('click', function () { luzLigada = !luzLigada; btLuz.classList.toggle('on', luzLigada); luz(luzLigada); });
+
+      // A mesma etiqueta lida logo em seguida (ainda na frente da câmera) é ignorada por 1,5 s
+      function aceitar(v) {
+        if (!v) return false;
+        if (v === ultimo.txt && Date.now() - ultimo.t < 1500) return false;
+        fechar(v); return true;
+      }
+
+      function ligarVideo(s) {
+        video.srcObject = s;
+        video.play().catch(function () { /* ignora */ });
+        btLuz.hidden = !temLuz();
+        tempoVideo = -1; paradoDesde = Date.now();
+        s.getVideoTracks().forEach(function (t) { t.onended = function () { if (!acabou) religar(); }; });
+      }
+      // Imagem travou ou a câmera caiu: pede de novo (até 3 vezes por abertura)
+      async function religar() {
+        if (religando || acabou) return;
+        if (religadas >= 3) { txt.textContent = 'A câmera não está respondendo. Toque em CANCELAR e tente de novo.'; return; }
+        religando = true; religadas++;
+        txt.textContent = 'Ajustando a câmera…';
+        try {
+          const s = await pegarFluxo(true);
+          if (acabou) return;
+          luzLigada = false; btLuz.classList.remove('on');
+          ligarVideo(s);
+          txt.textContent = 'Aponte a câmera para o QR da etiqueta';
+        } catch (e) { /* tenta de novo na próxima volta do vigia */ }
+        finally { religando = false; paradoDesde = Date.now(); }
+      }
 
       async function ler() {
         if (acabou) return;
-        if (video.readyState >= 2 && video.videoWidth) {
-          try {
-            if (detector) {
+        // vigia: o vídeo tem que andar
+        if (video.currentTime !== tempoVideo) { tempoVideo = video.currentTime; paradoDesde = Date.now(); }
+        else if (!religando && !document.hidden && Date.now() - paradoDesde > TRAVOU_MS) religar();
+        if (video.readyState >= 2 && video.videoWidth && !religando) {
+          if (detector && falhasNativo < FALHAS_NATIVO) {
+            try {
               const r = await detector.detect(video);
-              if (r && r.length && r[0].rawValue) { fechar(r[0].rawValue); return; }
-            } else {
-              const lado = Math.min(video.videoWidth, video.videoHeight, 720);
-              const esc = lado / Math.min(video.videoWidth, video.videoHeight);
-              canvas.width = Math.round(video.videoWidth * esc); canvas.height = Math.round(video.videoHeight * esc);
-              ctx2d.drawImage(video, 0, 0, canvas.width, canvas.height);
-              const img = ctx2d.getImageData(0, 0, canvas.width, canvas.height);
-              const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
-              if (r && r.data) { fechar(r.data); return; }
-            }
-          } catch (e) { detector = null; }   // leitor nativo falhou: segue com o jsQR
+              falhasNativo = 0;
+              if (r && r.length && aceitar(r[0].rawValue)) return;
+            } catch (e) { falhasNativo++; }   // erro à toa (quadro não pronto): conta e tenta de novo
+          } else {
+            // jsQR: a imagem inteira, reduzida para no máximo 960 px no lado maior (HD fica rápido)
+            const w = video.videoWidth, h = video.videoHeight, esc = Math.min(1, 960 / Math.max(w, h));
+            canvas.width = Math.round(w * esc); canvas.height = Math.round(h * esc);
+            ctx2d.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const img = ctx2d.getImageData(0, 0, canvas.width, canvas.height);
+            const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+            if (r && aceitar(r.data)) return;
+          }
         }
-        setTimeout(ler, 120);
+        setTimeout(ler, 90);
       }
 
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      pegarFluxo(false)
         .then(function (s) {
-          if (acabou) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
-          fluxo = s; video.srcObject = s;
-          video.play().catch(function () { /* ignora */ });
+          if (acabou) return;
+          ligarVideo(s);
           ler();
         })
         .catch(function () {
