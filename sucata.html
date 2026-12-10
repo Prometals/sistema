@@ -428,7 +428,6 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#bt-avancar').hidden = pos === lista.length - 1;
     if (id === 'e-r') {
       $('#bt-bagnovo').hidden = acao !== 'entrar';
-      $('#fifo-box').hidden = acao !== 'tirar';
       if (acao === 'tirar') desenharFifo();
       if (rec && rec.novo) mostrarBagNovo(); else { verRec(); setTimeout(function () { $('#rec').focus(); }, 30); }
     }
@@ -494,6 +493,8 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   function verRec() {
     const id = SC.idRec($('#rec').value), msg = $('#r-msg');
     rec = id ? recs.find(function (r) { return r.id === id; }) || null : null;
+    // Quadro do FIFO (escolher pelo material): só no TIRAR e só enquanto não tem recipiente
+    $('#fifo-box').hidden = acao !== 'tirar' || !!rec;
     if (!id) { $('#r-info').innerHTML = '<div class="vazio-op">O recipiente aparece aqui.</div>'; msg.textContent = ''; }
     else if (!rec) { msg.className = 'msg erro'; msg.textContent = 'Recipiente ' + id + ' não encontrado. Confira o código.'; $('#r-info').innerHTML = '<div class="vazio-op">Recipiente ' + e(id) + ' não encontrado.</div>'; }
     else {
