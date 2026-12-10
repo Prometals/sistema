@@ -267,10 +267,20 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
   <section class="etapa duas" id="e-m">
     <div class="cx">
       <h2 id="m-tit">Para onde foi o recipiente</h2>
+      <!-- ENTRAR em recipiente vazio: primeiro pergunta se continua no mesmo lugar -->
+      <div id="m-perg" hidden>
+        <p id="m-perg-txt" style="font-size:17px;line-height:1.4;margin:6px 0 12px"></p>
+        <div class="grade g2">
+          <button type="button" class="op-b grande" data-fica="1">CONTINUA AQUI<small id="m-perg-end"></small></button>
+          <button type="button" class="op-b grande" data-fica="0">MUDOU DE LUGAR<small>escolher o novo endereço</small></button>
+        </div>
+      </div>
+      <div id="m-esc">
       <div class="rot">Rua</div><div class="grade g6" id="m-rua"></div>
       <div class="rot">Andar <span class="mut" style="text-transform:none;letter-spacing:0">(A = chão)</span></div><div class="grade g3" id="m-and"></div>
       <div class="rot">Posição <span class="mut" style="text-transform:none;letter-spacing:0">(da parede para fora)</span></div><div class="grade g7" id="m-pos"></div>
       <div class="cmp" id="cmp-outro" hidden><div class="rot">Outro lugar</div><input id="m-outro" autocomplete="off" maxlength="30" placeholder="Ex.: FUNDIÇÃO"></div>
+      </div>
       <div class="msg" id="m-msg"></div>
     </div>
     <div class="cx" id="m-res"></div>
@@ -338,14 +348,12 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   // Etapas da ação; ENTRAR com bag novo tem o passo do endereço
   function etapas() { return acao === 'entrar' && rec && rec.novo ? ETAPAS.bagnovo : (entrarVazio() ? ETAPAS.vazio : ETAPAS[acao]); }
   function entrarVazio() { return acao === 'entrar' && !!rec && !rec.novo && !rec.lotes.length; }
-  // Marca no MOVER o endereço atual do recipiente (uma vez por recipiente)
-  let mvDe = '';
+  // Recipiente vazio: pergunta se continua no mesmo lugar (vzEsc: '' | 'fica' | 'muda'), uma vez por recipiente
+  let mvDe = '', vzEsc = '';
   function marcarEndAtual() {
     if (mvDe === rec.id) return;
     mvDe = rec.id; mv = { rua: '', andar: '', pos: '' }; $('#m-outro').value = '';
-    const m = /^(R\d)-([A-C])(\d)$/.exec(rec.endereco || '');
-    if (m) mv = { rua: m[1], andar: m[2], pos: m[3] };
-    else if (rec.endereco) { mv.rua = 'OUTRO'; $('#m-outro').value = rec.endereco; }
+    vzEsc = rec.endereco ? '' : 'muda';   // sem endereço no cadastro: vai direto para a escolha
   }
   const ROT_DEST = { FORNO: 'Nº da corrida (se souber)', VENDA: 'Para quem foi vendido / nº da NF', DEVOLUCAO: 'Cliente (se quiser anotar)', OUTRO: 'Para onde foi' };
   let recs = [], sug = { ligas: [], lotes: [], donos: [] }, grupos = [], hoje = [];
@@ -776,6 +784,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
 
   // ---------- MOVER · 2 ----------
   function endNovo() {
+    if (entrarVazio() && vzEsc === 'fica') return rec.endereco;
     if (mv.rua === 'OUTRO') return $('#m-outro').value.trim().toUpperCase();
     return mv.rua && mv.andar && mv.pos ? mv.rua + '-' + mv.andar + mv.pos : '';
   }
@@ -789,13 +798,22 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#cmp-outro').hidden = mv.rua !== 'OUTRO';
     const n = endNovo();
     const vz = entrarVazio();
+    $('#m-perg').hidden = !vz;
+    $('#m-esc').hidden = vz && vzEsc !== 'muda';
+    if (vz) {
+      $('#m-perg-txt').innerHTML = 'O ' + e(rec.id) + ' está em <b>' + e(rec.endereco || '—') + '</b>. Ele continua aí ou mudou de lugar?';
+      $('#m-perg-end').textContent = rec.endereco || '';
+      $('#m-perg').querySelector('[data-fica="1"]').hidden = !rec.endereco;
+      $('#m-perg').querySelectorAll('[data-fica]').forEach(function (b) { b.classList.toggle('on', (b.dataset.fica === '1') === (vzEsc === 'fica') && !!vzEsc); });
+    }
     $('#m-tit').textContent = rec.novo ? 'Onde o bag novo vai ficar' : (vz ? 'Onde o ' + (SC.NOME_REC[rec.tipo] || '').toLowerCase() + ' vai ficar' : 'Para onde foi o recipiente');
     $('#m-res').innerHTML = '<h2>' + e(rec.novo ? 'Bag novo' : rec.id) + '</h2>' + (rec.novo ? '' : '<div class="tot"><div>' + (vz ? 'Estava em' : 'Está em') + '<b>' + e(rec.endereco || '—') + '</b></div></div>') +
       '<div class="rot">' + (vz ? 'Vai ficar em' : 'Vai para') + '</div><div class="end-g">' + (n ? e(n) : '<span class="mut">—</span>') + '</div>' +
-      (vz ? '<p class="sub">' + (n === rec.endereco ? 'Continua no mesmo lugar: é só tocar em Avançar.' : 'Mudou de lugar: o sistema registra a mudança junto com a entrada.') + '</p>' : '');
+      (vz && n ? '<p class="sub">' + (n === rec.endereco ? 'Continua no mesmo lugar.' : 'Mudou de lugar: o sistema registra a mudança junto com a entrada.') + '</p>' : '');
     atualizarAvancar();
   }
   function erroM() {
+    if (entrarVazio() && !vzEsc) return 'Diga se o recipiente continua no mesmo lugar ou mudou.';
     const n = endNovo();
     if (!n) return mv.rua === 'OUTRO' ? 'Escreva o lugar.' : 'Escolha a rua, o andar e a posição.';
     if (n === rec.endereco && !entrarVazio()) return 'O recipiente já está em ' + n + '.';
@@ -810,6 +828,12 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     });
   });
   $('#m-outro').addEventListener('input', desenharM);
+  $('#m-perg').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-fica]'); if (!b) return;
+    vzEsc = b.dataset.fica === '1' ? 'fica' : 'muda';
+    if (vzEsc === 'fica') { mv = { rua: '', andar: '', pos: '' }; $('#m-outro').value = ''; }
+    desenharM();
+  });
 
   // ---------- CONFIRMAR ----------
   const TIT = { entrar: 'Confirmar entrada', tirar: 'Confirmar saída', pesar: 'Confirmar pesagem', mover: 'Confirmar mudança de lugar' };
@@ -897,7 +921,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#bt-mestre').addEventListener('click', function () { if (ultimoRec) SC.imprimirEtiquetas([ultimoRec]); });
   // Limpa o que foi escolhido (trocar de ação mantém o recipiente digitado)
   function limparCampos(tudo) {
-    loteSel = ''; novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false }; bruto = false; destTipo = ''; mv = { rua: '', andar: '', pos: '' }; mvDe = '';
+    loteSel = ''; novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false }; bruto = false; destTipo = ''; mv = { rua: '', andar: '', pos: '' }; mvDe = ''; vzEsc = '';
     ['#peso', '#tpeso', '#dest', '#m-outro'].concat(tudo ? ['#rec'] : []).forEach(function (s) { $(s).value = ''; });
     $('#cmp-dest').hidden = true;
     if (tudo) { rec = null; $('#r-msg').textContent = ''; }
