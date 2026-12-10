@@ -444,7 +444,8 @@ html.trocando-tema, html.trocando-tema *, html.trocando-tema *::before, html.tro
    Terminal do Estoque (usuário que só tem o Estoque · Operador):
    sem menu lateral e sem atalhos para outras páginas.
    ============================================================ */
-html.modo-terminal .app { grid-template-columns: 0 1fr; }
+html.modo-terminal .app { grid-template-columns: 1fr; }   /* sem menu: 1 coluna só (computador e celular) */
+html.modo-terminal .status { grid-column: 1; }
 html.modo-terminal .lateral, html.modo-terminal .hamb, html.modo-terminal .veu, html.modo-terminal .migalha { display: none !important; }
 html.modo-terminal body > main.conteudo { margin-left: 0; }
 
