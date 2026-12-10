@@ -109,6 +109,13 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
 [hidden] { display: none !important; }
 /* ---------- Sucata e Retorno ---------- */
 .modo .op-b { min-width: 140px; }
+/* ações grandes e coloridas (igual ao coletor); a escolhida fica com contorno, as outras apagadas */
+.modo .op-b, .modo .op-b.on { min-height: 76px; border: 0; border-radius: 14px; color: #fff; font-size: 18px; gap: 4px; }
+.modo .op-b small, .modo .op-b.on small { color: #fff; opacity: .85; font-size: 12px; }
+.modo .op-b[data-m="entrar"] { background: #16a34a; } .modo .op-b[data-m="tirar"] { background: #dc2626; }
+.modo .op-b[data-m="pesar"] { background: #2563eb; } .modo .op-b[data-m="mover"] { background: #475569; }
+.modo .op-b:not(.on) { opacity: .45; }
+.modo .op-b.on { outline: 3px solid var(--texto); outline-offset: 2px; }
 .etapa.ativa.duas { grid-template-columns: 1.05fr 1fr; }
 .etapa.ativa.conf { grid-template-columns: 1fr 340px; }
 #fim.ativa { display: grid; place-items: center; min-height: 360px; }
@@ -354,7 +361,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#bt-leitor-topo').hidden = !doColetor; $('#bt-leitor').hidden = !doColetor;
   ['#bt-leitor-topo', '#bt-leitor'].forEach(function (s) { $(s).addEventListener('click', function () { location.href = 'coletor.html?ler=1'; }); });
 
-  carregar().then(function () {
+  carregar(true).then(function () {
     // Veio do coletor com o recipiente e a ação: já abre no passo 2
     let qr = null;
     try { qr = JSON.parse(sessionStorage.getItem('pm_sucata_qr') || 'null'); sessionStorage.removeItem('pm_sucata_qr'); } catch (er) { qr = null; }
@@ -366,9 +373,16 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   });
   irPara('e-r');
 
-  async function carregar() {
+  async function carregar(usarGuardado) {
     try {
-      const r = await Api.chamar('sucBase', {});
+      // Vindo do coletor: usa o que o leitor já buscou (até 2 min) — abre sem esperar
+      let r = null;
+      try {
+        const g = JSON.parse(sessionStorage.getItem('pm_sucbase') || 'null');
+        sessionStorage.removeItem('pm_sucbase');
+        if (usarGuardado && g && Date.now() - g.t < 2 * 60 * 1000) r = g.r;
+      } catch (er) { r = null; }
+      if (!r) r = await Api.chamar('sucBase', {});
       recs = r.recipientes || []; sug = r.sugestoes || sug; grupos = r.grupos || []; hoje = r.hoje || [];
       if (rec) rec = recs.find(function (x) { return x.id === rec.id; }) || null;
     } catch (err) { Ui.erro(err); }
@@ -851,7 +865,10 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
         pesar: nr.id + ': ' + kg(r.antes) + ' → ' + kg(r.depois) + ' kg (diferença ' + (r.variacao > 0 ? '+' : '') + kg(r.variacao) + ' kg).',
         mover: nr.id + ' agora está em ' + nr.endereco + '.'
       }[acao];
-      await carregar();
+      // Já mostra o "pronto": atualiza a lista local com o que o servidor devolveu
+      // e busca o resto por trás (sem fazer o operador esperar outra chamada)
+      recs = recs.filter(function (x) { return x.id !== nr.id; }).concat(r.descartado ? [] : [nr]);
+      carregar();
       $('#bt-mat').hidden = !!r.descartado;
       $('#bt-mestre').hidden = rota !== 'sucNovoBag';   // bag novo ainda não tem a etiqueta mestre
       mostrarFim({ entrar: 'Entrada salva', tirar: 'Saída salva', pesar: 'Pesagem salva', mover: 'Mudança salva' }[acao], e(txt) +

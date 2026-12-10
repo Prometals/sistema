@@ -11,6 +11,12 @@
 .topo-ep { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .modo { display: flex; gap: 8px; }
 .modo .op-b { min-width: 170px; min-height: 52px; font-size: 15px; }
+/* ações grandes e coloridas (igual ao coletor); a escolhida fica com contorno, a outra apagada */
+.modo .op-b, .modo .op-b.on { min-height: 76px; border: 0; border-radius: 14px; color: #fff; font-size: 18px; gap: 4px; }
+.modo .op-b small, .modo .op-b.on small { color: #fff; opacity: .85; font-size: 12px; }
+.modo .op-b[data-m="inv"] { background: #16a34a; } .modo .op-b[data-m="sai"] { background: #dc2626; }
+.modo .op-b:not(.on) { opacity: .45; }
+.modo .op-b.on { outline: 3px solid var(--texto); outline-offset: 2px; }
 
 /* stepper */
 .stepper { display: flex; padding: 10px 4px 14px; }

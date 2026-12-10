@@ -24,10 +24,15 @@
 .dado { background: var(--painel-2); border-radius: 10px; padding: 9px 11px; min-width: 0; }
 .dado span { display: block; font-size: 10.5px; font-weight: 800; color: var(--texto-suave); letter-spacing: .5px; text-transform: uppercase; }
 .dado b { display: block; font-size: 17px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* peso / saldo da etiqueta: o número que o operador precisa ver de longe */
+.dado.grande { grid-column: 1 / -1; padding: 12px 14px; }
+.dado.grande span { font-size: 12px; }
+.dado.grande b { font-size: 44px; line-height: 1.1; color: #34d399; font-variant-numeric: tabular-nums; }
+html.tema-claro .dado.grande b { color: #15803d; }
 table.it { width: 100%; border-collapse: collapse; font-size: 15px; }
 table.it td { padding: 8px 6px; border-bottom: 1px solid var(--linha); }
-table.it td.n { text-align: right; font-weight: 800; white-space: nowrap; }
-table.it td.lg { font-weight: 800; font-size: 17px; }
+table.it td.n { text-align: right; font-weight: 800; white-space: nowrap; font-size: 22px; font-variant-numeric: tabular-nums; }
+table.it td.lg { font-weight: 800; font-size: 19px; }
 .aviso { border: 1px solid #d97706; background: color-mix(in srgb, #d97706 14%, var(--painel)); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; font-weight: 700; }
 .acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .acao { min-height: 76px; border-radius: 14px; border: 0; color: #fff; font: inherit; font-weight: 800; font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; padding: 6px; }
@@ -101,7 +106,9 @@ Sessao.iniciarPagina('coletor').then(function () {
   }
 
   function mostrar(c) {
-    const dados = (c.linhas || []).map(function (l) { return '<div class="dado"><span>' + e(l[0]) + '</span><b>' + e(l[1]) + '</b></div>'; }).join('');
+    // 1º dado (peso do recipiente / saldo de peças) em destaque; na OP fica tudo igual
+    const destaque = !/^ORDEM/.test(c.tipo || '');
+    const dados = (c.linhas || []).map(function (l, i) { return '<div class="dado' + (destaque && i === 0 ? ' grande' : '') + '"><span>' + e(l[0]) + '</span><b>' + e(l[1]) + '</b></div>'; }).join('');
     const tab = (c.tabela || []).length ? '<table class="it"><tbody>' + c.tabela.map(function (t) {
       return '<tr><td class="mut">' + e(t[0]) + '</td><td class="lg">' + e(t[1]) + '</td><td>' + e(t[2]) + '</td><td class="n">' + e(t[3]) + '</td></tr>';
     }).join('') + '</tbody></table>' : '';
@@ -118,6 +125,15 @@ Sessao.iniciarPagina('coletor').then(function () {
       });
     });
     $('#cartao').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Enquanto o operador olha o cartão, já busca por trás os dados da tela de
+    // sucata e guarda por 2 min: ao tocar na ação, a tela abre sem esperar o servidor.
+    if (/^(BER|TAM|BAG)-/.test(c.codigo) && (c.acoes || []).length) preCarregarSucata();
+  }
+
+  function preCarregarSucata() {
+    Api.chamar('sucBase', {}).then(function (r) {
+      try { sessionStorage.setItem('pm_sucbase', JSON.stringify({ t: Date.now(), r: r })); } catch (er) { /* ignora */ }
+    }).catch(function () { /* a tela de sucata busca sozinha */ });
   }
 
   async function camera() {
