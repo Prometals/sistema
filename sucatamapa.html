@@ -66,6 +66,11 @@ table.tab tbody tr[data-id] { cursor: pointer; }
 .jn .cab b { font-size: 16px; }
 .jn h4 { margin: 14px 0 6px; font-size: 12px; letter-spacing: .5px; color: var(--texto-suave); text-transform: uppercase; }
 .jn .hist { max-height: 320px; overflow: auto; }
+/* histórico recolhido: abre na setinha (busca no servidor só ao abrir) */
+.jn .hist-tg { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; padding: 4px 0; background: none; border: 0; color: var(--texto-suave); font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; cursor: pointer; }
+.jn .hist-tg svg { width: 16px; height: 16px; transition: transform .15s; }
+.jn .hist-tg[aria-expanded="true"] svg { transform: rotate(180deg); }
+.jn .hist-tg:hover { color: var(--texto); }
 .form-rec { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .form-rec label { display: grid; gap: 4px; font-size: 11px; font-weight: 800; color: var(--texto-suave); letter-spacing: .4px; }
 .form-rec label.inteiro { grid-column: 1 / -1; }
@@ -74,6 +79,8 @@ table.tab tbody tr[data-id] { cursor: pointer; }
 .per input { height: 34px; }
 .bt-tara { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; margin-left: 4px; border-radius: 7px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; vertical-align: middle; }
 .bt-tara svg { width: 13px; height: 13px; }
+.lt-lin { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-height: 28px; }
+.lt-lin .bt-tara { height: 22px; padding: 0 6px; }
 .bt-tara:hover { border-color: var(--destaque); color: var(--destaque); }
 @media (max-width: 900px) { .placar { grid-template-columns: 1fr 1fr; } .tab-wrap { max-height: none; } }
 </style>
@@ -257,7 +264,10 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
     $('#linhas').innerHTML = l.length ? l.map(function (r) {
       return '<tr data-id="' + e(r.id) + '"><td class="estc">' + e(r.id) + '</td><td>' + e(r.endereco) + '</td><td>' + e(SC.NOME_REC[r.tipo] || r.tipo) +
         (r.classe ? ' <span class="tg ' + (r.classe === 'RETORNO' ? 'ret' : 'suc') + '">' + e(SC.NOME_CLASSE[r.classe]) + '</span>' : '') + '</td>' +
-        '<td>' + (r.lotes.length ? r.lotes.map(function (x) { return e(x.liga) + ' · ' + e(SC.nomeLote(x.lote)) + ' <span class="mut">(' + kg(x.peso) + ')</span>'; }).join('<br>') : '<span class="mut">vazio</span>') + '</td>' +
+        '<td>' + (r.lotes.length ? r.lotes.map(function (x) {
+          return '<div class="lt-lin">' + e(x.liga) + ' · ' + e(SC.nomeLote(x.lote)) + ' <span class="mut">(' + kg(x.peso) + ')</span>' +
+            (ctx.podeEditar ? ' <button type="button" class="bt-tara" data-lote-l="' + e(r.id) + '|' + e(x.id) + '" title="Completar / corrigir o lote">' + Ui.ic('i-lapis') + (x.lote ? '' : 'informar') + '</button>' : '') + '</div>';
+        }).join('') : '<span class="mut">vazio</span>') + '</td>' +
         '<td>' + (SC.ehCliente(r.dono) ? '<span class="tg cli">' + e(r.dono) + '</span>' : (r.lotes.length ? 'Prometals' : '')) + '</td>' +
         '<td class="num">' + (ctx.podeEditar ? '<button type="button" class="bt-tara" data-tara="' + e(r.id) + '" title="Editar a tara">' + (r.tara === null ? 'sem tara' : kg(r.tara)) + Ui.ic('i-lapis') + '</button>'
           : (r.tara === null ? '<span class="mut">—</span>' : kg(r.tara))) + '</td><td class="num"><b>' + kg(r.peso) + '</b></td></tr>';
@@ -284,6 +294,12 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
     desenhar();
   });
   document.querySelector('main').addEventListener('click', function (ev) {
+    const bl = ev.target.closest('[data-lote-l]');   // lápis do lote na Lista
+    if (bl) {
+      const p = bl.dataset.loteL.split('|'), rl = recs.find(function (x) { return x.id === p[0]; });
+      if (rl) corrigirLote(rl, rl.lotes.find(function (x) { return x.id === p[1]; }), true);
+      return;
+    }
     const bt = ev.target.closest('[data-tara]');
     if (bt) { const rt = recs.find(function (x) { return x.id === bt.dataset.tara; }); if (rt) editarRec(rt, 'tara'); return; }
     const c = ev.target.closest('.rc[data-id], tr[data-id]'); if (!c) return;
@@ -318,17 +334,16 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
   $('#bt-novo').addEventListener('click', function () { editarRec(null); });
 
   // ---------- Recipiente (detalhe + histórico) ----------
+  // Abre na hora com o que já está na tela; o histórico só é buscado ao abrir a setinha.
+  // 'abrindo' evita abrir várias janelas quando o clique é repetido.
+  let abrindo = false;
   async function abrirRec(r) {
-    let h;
-    try { h = await Api.chamar('sucHistorico', { id_rec: r.id }); } catch (err) { Ui.erro(err); return; }
-    const movs = h.movimentos || [];
-    const lotes = r.lotes.length ? '<table><thead><tr><th>Tipo</th><th>Liga</th><th>Lote</th><th>Dono</th><th class="num">Peso (kg)</th></tr></thead><tbody>' +
-      r.lotes.map(function (l) {
-        return '<tr><td><span class="tg ' + (l.classe === 'RETORNO' ? 'ret' : 'suc') + '">' + e(SC.NOME_CLASSE[l.classe]) + '</span></td><td><b>' + e(l.liga) + '</b></td><td>' + e(SC.nomeLote(l.lote)) +
-          (ctx.podeEditar ? ' <button type="button" class="bt-tara" data-lote-ed="' + e(l.id) + '" title="Completar / corrigir o lote">' + Ui.ic('i-lapis') + (l.lote ? '' : 'informar') + '</button>' : '') + '</td>' +
-          '<td>' + (SC.ehCliente(l.dono) ? '<span class="tg cli">' + e(l.dono) + '</span>' : 'Prometals') + '</td><td class="num">' + kg(l.peso) + '</td></tr>';
-      }).join('') + '</tbody></table>' : '<div class="vazio">Recipiente vazio.</div>';
-    const hist = movs.length ? '<div class="hist"><table><thead><tr><th>Quando</th><th>O que</th><th>Liga · lote</th><th class="num">kg</th><th class="num">Ficou</th><th>Quem</th><th></th></tr></thead><tbody>' +
+    if (abrindo || document.querySelector('.modal-fundo')) return;
+    abrindo = true;
+    try { await janelaRec(r); } finally { abrindo = false; }
+  }
+  function tabelaHist(movs) {
+    return movs.length ? '<div class="hist"><table><thead><tr><th>Quando</th><th>O que</th><th>Liga · lote</th><th class="num">kg</th><th class="num">Ficou</th><th>Quem</th><th></th></tr></thead><tbody>' +
       movs.map(function (m, i) {
         let o = e(SC.NOME_MOV[m.mov] || m.mov);
         if (m.destinoTipo) o += ' <span class="mut">' + e(SC.NOME_DESTINO[m.destinoTipo] + (m.destino ? ' ' + m.destino : '')) + '</span>';
@@ -341,6 +356,15 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
           // impressora: etiqueta do material deste movimento (carga, entrada, saída, pesagem)
           '<td class="num">' + (m.liga && m.peso !== null ? '<button type="button" class="bt-tara" data-imp-mov="' + i + '" title="Imprimir a etiqueta deste movimento">' + Ui.ic('i-imp') + '</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="vazio">Sem movimentos.</div>';
+  }
+  async function janelaRec(r) {
+    let movs = null;
+    const lotes = r.lotes.length ? '<table><thead><tr><th>Tipo</th><th>Liga</th><th>Lote</th><th>Dono</th><th class="num">Peso (kg)</th></tr></thead><tbody>' +
+      r.lotes.map(function (l) {
+        return '<tr><td><span class="tg ' + (l.classe === 'RETORNO' ? 'ret' : 'suc') + '">' + e(SC.NOME_CLASSE[l.classe]) + '</span></td><td><b>' + e(l.liga) + '</b></td><td>' + e(SC.nomeLote(l.lote)) +
+          (ctx.podeEditar ? ' <button type="button" class="bt-tara" data-lote-ed="' + e(l.id) + '" title="Completar / corrigir o lote">' + Ui.ic('i-lapis') + (l.lote ? '' : 'informar') + '</button>' : '') + '</td>' +
+          '<td>' + (SC.ehCliente(l.dono) ? '<span class="tg cli">' + e(l.dono) + '</span>' : 'Prometals') + '</td><td class="num">' + kg(l.peso) + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<div class="vazio">Recipiente vazio.</div>';
     const botoes = [{ texto: 'Fechar', valor: null }, { texto: 'Etiqueta mestre (tara)', valor: 'etq' }, { texto: 'Etiqueta do material', valor: 'mat' }];
     if (ctx.podeEditar) {
       if (!r.lotes.length) botoes.splice(1, 0, { texto: 'Dar baixa', classe: 'esq', valor: 'baixa' });
@@ -351,14 +375,30 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
       titulo: r.id + ' · ' + (SC.NOME_REC[r.tipo] || r.tipo), largura: 760,
       corpo: '<div class="jn"><p class="cab"><b>' + e(r.endereco || '—') + '</b> &nbsp;·&nbsp; ' + kg(r.peso) + ' kg de material &nbsp;·&nbsp; tara ' + (r.tara === null ? '<span class="mut">não cadastrada</span>' : kg(r.tara) + ' kg') +
         (ctx.podeEditar ? '<button type="button" class="bt-tara" data-j-tara title="Editar a tara">' + Ui.ic('i-lapis') + (r.tara === null ? 'cadastrar tara' : 'editar') + '</button>' : '') +
-        (r.obs ? '<br><span class="mut">' + e(r.obs) + '</span>' : '') + '</p>' + lotes + '<h4>Histórico</h4>' + hist + '</div>',
+        (r.obs ? '<br><span class="mut">' + e(r.obs) + '</span>' : '') + '</p>' + lotes +
+        '<button type="button" class="hist-tg" data-hist-tg aria-expanded="false" title="Mostrar / esconder o histórico">Histórico <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' +
+        '<div class="hist-box" hidden></div></div>',
       botoes: botoes
     });
     // lápis da tara: fecha esta janela e abre a edição já no campo da tara
-    const hs = document.querySelector('.modal-fundo:last-child .hist');
-    if (hs) hs.addEventListener('click', function (ev) {
-      const bi = ev.target.closest('[data-imp-mov]'); if (!bi) return;
+    const caixaHist = document.querySelector('.modal-fundo:last-child .hist-box');
+    const btHist = document.querySelector('.modal-fundo:last-child [data-hist-tg]');
+    if (caixaHist) caixaHist.addEventListener('click', function (ev) {
+      const bi = ev.target.closest('[data-imp-mov]'); if (!bi || !movs) return;
       SC.imprimirMovimento(r, movs[Number(bi.dataset.impMov)]);
+    });
+    if (btHist) btHist.addEventListener('click', async function () {
+      const abrir = caixaHist.hidden;
+      caixaHist.hidden = !abrir; btHist.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+      if (!abrir || movs) return;
+      caixaHist.innerHTML = '<div class="vazio">Carregando o histórico…</div>';
+      try {
+        const h = await Api.chamar('sucHistorico', { id_rec: r.id });
+        movs = h.movimentos || [];
+        caixaHist.innerHTML = tabelaHist(movs);
+      } catch (err) {
+        caixaHist.innerHTML = '<div class="vazio">Não foi possível carregar o histórico. Feche e abra de novo.</div>';
+      }
     });
     const jt = document.querySelector('.modal-fundo:last-child [data-j-tara]');
     if (jt) jt.addEventListener('click', function () { irTara = true; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
@@ -407,7 +447,7 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
   }
 
   // ---------- Completar / corrigir o lote (o peso não muda) ----------
-  async function corrigirLote(r, l) {
+  async function corrigirLote(r, l, daLista) {
     if (!l) return;
     let res = null;
     await Ui.janela({
@@ -426,7 +466,7 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
     Ui.toast(res.juntou ? 'Lote corrigido e juntado com o lote igual.' : 'Lote corrigido.', 'ok');
     await carregar();
     const nr = recs.find(function (x) { return x.id === r.id; });
-    if (nr) abrirRec(nr);   // volta para o recipiente, já com o lote novo
+    if (nr && !daLista) abrirRec(nr);   // veio da janela do recipiente: volta para ela, já com o lote novo
   }
 
   async function baixar(r) {
