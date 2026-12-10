@@ -33,6 +33,8 @@ table.it { width: 100%; border-collapse: collapse; font-size: 15px; }
 table.it td { padding: 8px 6px; border-bottom: 1px solid var(--linha); }
 table.it td.n { text-align: right; font-weight: 800; white-space: nowrap; font-size: 22px; font-variant-numeric: tabular-nums; }
 table.it td.lg { font-weight: 800; font-size: 19px; }
+table.it td.lt { white-space: nowrap; }
+table.it td small.cli { display: block; font-size: 11.5px; font-weight: 700; color: #a855f7; }
 .aviso { border: 1px solid #d97706; background: color-mix(in srgb, #d97706 14%, var(--painel)); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; font-weight: 700; }
 .acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .acao { min-height: 76px; border-radius: 14px; border: 0; color: #fff; font: inherit; font-weight: 800; font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; padding: 6px; }
@@ -84,15 +86,101 @@ table.it td.lg { font-weight: 800; font-size: 19px; }
   try { if (new URLSearchParams(location.search).get('ler')) { sessionStorage.setItem('pm_coletor_ler', '1'); history.replaceState(null, '', location.pathname); } } catch (e) { /* ignora */ }
 })();
 
-Sessao.iniciarPagina('coletor').then(function () {
+Sessao.iniciarPagina('coletor').then(function (ctx) {
   const $ = function (s) { return document.querySelector(s); };
   const e = Ui.esc;
   let ocupado = false;
+
+  // ---------- Sucata no aparelho: cartão na hora (sem esperar o servidor) ----------
+  // O leitor guarda os recipientes de sucata (mesmos dados da tela de sucata,
+  // renovados a cada 1 min e depois de cada lançamento). Ler BER/TAM/BAG monta
+  // o cartão aqui mesmo; quem confere o saldo e grava continua sendo o servidor.
+  // EST, OP, código desconhecido ou recipiente que não está aqui → servidor.
+  const VALE_MS = 2 * 60 * 1000;
+  let base = null, baseEm = 0, buscandoBase = null;
+  const podeSucata = (ctx && ctx.nivelDe ? ctx.nivelDe('sucata') : 'NENHUM') !== 'NENHUM';
+  const editaSucata = (ctx && ctx.nivelDe ? ctx.nivelDe('sucata') : '') === 'EDITAR';
+  function guardarBase(r, t) {
+    base = r; baseEm = t || Date.now();
+    try { sessionStorage.setItem('pm_sucbase', JSON.stringify({ t: baseEm, r: r })); } catch (er) { /* ignora */ }
+  }
+  function buscarBase() {
+    if (!podeSucata || buscandoBase || document.hidden) return buscandoBase;
+    buscandoBase = Api.chamar('sucBase', {}).then(function (r) { guardarBase(r); })
+      .catch(function () { /* fica com o que tem; o cartão vai ao servidor */ })
+      .finally(function () { buscandoBase = null; });
+    return buscandoBase;
+  }
+  try {   // veio da tela de sucata: ela deixou os dados já atualizados
+    const g = JSON.parse(sessionStorage.getItem('pm_sucbase') || 'null');
+    if (g && g.r && Date.now() - g.t < VALE_MS) { base = g.r; baseEm = g.t; }
+  } catch (er) { /* ignora */ }
+  if (!base || Date.now() - baseEm > 20000) buscarBase();
+  setInterval(function () { if (Date.now() - baseEm > 60000) buscarBase(); }, 15000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - baseEm > 60000) buscarBase(); });
+
+  function codigoLimpo(v) {
+    let t = String(v || '').trim();
+    const m = /[?&](etq|rec|op)=([^&#\s]+)/i.exec(t);
+    if (m) { try { t = decodeURIComponent(m[2]); } catch (er) { t = m[2]; } }
+    return t.toUpperCase().replace(/\s+/g, '');
+  }
+  function idRec(v) {
+    const m = /^(BER|TAM|BAG)-?0*(\d+)$/.exec(v);
+    return m ? m[1] + '-' + String(Number(m[2])).padStart(3, '0') : '';
+  }
+  function kg(n) { return (Math.round((Number(n) || 0) * 10) / 10).toFixed(1).replace('.', ','); }
+  // Mesmo cartão do servidor (31_Coletor.gs · cartaoRecipienteColetor)
+  function cartaoLocal(texto) {
+    if (!base || Date.now() - baseEm > VALE_MS) return null;
+    const id = idRec(codigoLimpo(texto));
+    if (!id) return null;
+    const recs = base.recipientes || [];
+    const r = recs.find(function (x) { return x.id === id; });
+    if (!r) return null;   // baixado / novo: o servidor explica
+    const nomeRec = { BERCO: 'Berço', TAMBOR: 'Tambor', BAG: 'Bag' }[r.tipo] || r.tipo;
+    const card = {
+      tipo: 'SUCATA E RETORNO · ' + String(nomeRec).toUpperCase(), codigo: id, titulo: id,
+      sub: r.endereco + (r.tara !== null && r.tara !== undefined ? ' · tara ' + kg(r.tara) + ' kg' : ''),
+      linhas: [['Material', kg(r.peso) + ' kg']],
+      tabela: r.lotes.map(function (l) {
+        return [(l.classe === 'RETORNO' ? 'Retorno' : 'Sucata') + (l.dono && l.dono !== 'PROMETALS' ? ' · ' + l.dono : ''), l.liga, l.lote || 'sem lote', kg(l.peso) + ' kg'];
+      }),
+      aviso: '', acoes: []
+    };
+    if (!r.lotes.length) card.linhas.push(['Situação', 'recipiente vazio']);
+    // FIFO: para cada material, o lote mais antigo que está em OUTRO recipiente
+    const chave = function (l) { return l.classe + '|' + l.liga + '|' + l.dono; };
+    const fora = [], vistos = {};
+    r.lotes.forEach(function (l) {
+      const k = chave(l); if (vistos[k]) return; vistos[k] = true;
+      const meu = r.lotes.filter(function (x) { return chave(x) === k; }).map(function (x) { return x.fifo || ''; }).sort()[0];
+      let melhor = null;
+      recs.forEach(function (o) {
+        if (o.id === r.id) return;
+        o.lotes.forEach(function (x) { if (chave(x) === k && (x.fifo || '') < meu && (!melhor || x.fifo < melhor.fifo)) melhor = { idRec: o.id, liga: x.liga, fifo: x.fifo }; });
+      });
+      if (melhor) fora.push(melhor);
+    });
+    if (fora.length) card.aviso = 'FIFO: tem material mais antigo em ' + fora.map(function (f) { return f.liga + ' ' + f.idRec; }).join(', ') + '.';
+    if (editaSucata) {
+      const url = function (a) { return 'sucata.html?rec=' + encodeURIComponent(id) + '&acao=' + a; };
+      card.acoes.push({ rotulo: '＋ ENTRAR', sub: 'colocou material', url: url('entrar'), cor: 'verde' });
+      if (r.lotes.length) {
+        card.acoes.push({ rotulo: '− TIRAR', sub: 'tirou material', url: url('tirar'), cor: 'vermelho' });
+        card.acoes.push({ rotulo: '⚖ PESAR', sub: 'conferir o peso', url: url('pesar'), cor: 'azul' });
+      }
+      card.acoes.push({ rotulo: '⇄ MOVER', sub: 'mudou de lugar', url: url('mover'), cor: 'cinza' });
+    }
+    return card;
+  }
 
   async function ler(texto) {
     if (ocupado) return;
     const msg = $('#msg');
     if (!String(texto || '').trim()) { msg.className = 'msg erro'; msg.textContent = 'Leia o QR ou digite o código.'; return; }
+    const local = cartaoLocal(texto);
+    if (local) { msg.className = 'msg'; msg.textContent = ''; $('#cod').value = local.codigo; mostrar(local); return; }
     ocupado = true; msg.className = 'msg'; msg.textContent = 'Buscando…';
     try {
       const c = await Api.chamar('coletorLer', { codigo: texto });
@@ -110,7 +198,8 @@ Sessao.iniciarPagina('coletor').then(function () {
     const destaque = !/^ORDEM/.test(c.tipo || '');
     const dados = (c.linhas || []).map(function (l, i) { return '<div class="dado' + (destaque && i === 0 ? ' grande' : '') + '"><span>' + e(l[0]) + '</span><b>' + e(l[1]) + '</b></div>'; }).join('');
     const tab = (c.tabela || []).length ? '<table class="it"><tbody>' + c.tabela.map(function (t) {
-      return '<tr><td class="mut">' + e(t[0]) + '</td><td class="lg">' + e(t[1]) + '</td><td>' + e(t[2]) + '</td><td class="n">' + e(t[3]) + '</td></tr>';
+      const p = String(t[0]).split(' · ');   // "Retorno · NELSON" → cliente embaixo, menor
+      return '<tr><td class="mut">' + e(p[0]) + (p[1] ? '<small class="cli">' + e(p.slice(1).join(' · ')) + '</small>' : '') + '</td><td class="lg">' + e(t[1]) + '</td><td class="lt">' + e(t[2]) + '</td><td class="n">' + e(t[3]) + '</td></tr>';
     }).join('') + '</tbody></table>' : '';
     const acoes = (c.acoes || []).length
       ? '<div class="acoes">' + c.acoes.map(function (a, i) { return '<button type="button" class="acao ' + e(a.cor || 'cinza') + '" data-i="' + i + '">' + e(a.rotulo) + (a.sub ? '<small>' + e(a.sub) + '</small>' : '') + '</button>'; }).join('') + '</div>'
@@ -125,15 +214,8 @@ Sessao.iniciarPagina('coletor').then(function () {
       });
     });
     $('#cartao').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    // Enquanto o operador olha o cartão, já busca por trás os dados da tela de
-    // sucata e guarda por 2 min: ao tocar na ação, a tela abre sem esperar o servidor.
-    if (/^(BER|TAM|BAG)-/.test(c.codigo) && (c.acoes || []).length) preCarregarSucata();
-  }
-
-  function preCarregarSucata() {
-    Api.chamar('sucBase', {}).then(function (r) {
-      try { sessionStorage.setItem('pm_sucbase', JSON.stringify({ t: Date.now(), r: r })); } catch (er) { /* ignora */ }
-    }).catch(function () { /* a tela de sucata busca sozinha */ });
+    // Sem os dados da sucata no aparelho (ou velhos): busca por trás para a tela de sucata abrir na hora
+    if (/^(BER|TAM|BAG)-/.test(c.codigo) && (c.acoes || []).length && Date.now() - baseEm > 30000) buscarBase();
   }
 
   async function camera() {

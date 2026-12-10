@@ -373,16 +373,19 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   });
   irPara('e-r');
 
+  function guardarBase(r) { try { sessionStorage.setItem('pm_sucbase', JSON.stringify({ t: Date.now(), r: r })); } catch (er) { /* ignora */ } }
   async function carregar(usarGuardado) {
     try {
       // Vindo do coletor: usa o que o leitor já buscou (até 2 min) — abre sem esperar
       let r = null;
       try {
         const g = JSON.parse(sessionStorage.getItem('pm_sucbase') || 'null');
-        sessionStorage.removeItem('pm_sucbase');
         if (usarGuardado && g && Date.now() - g.t < 2 * 60 * 1000) r = g.r;
       } catch (er) { r = null; }
-      if (!r) r = await Api.chamar('sucBase', {});
+      if (!r) {
+        r = await Api.chamar('sucBase', {});
+        guardarBase(r);   // o leitor (coletor) usa estes dados ao voltar
+      }
       recs = r.recipientes || []; sug = r.sugestoes || sug; grupos = r.grupos || []; hoje = r.hoje || [];
       if (rec) rec = recs.find(function (x) { return x.id === rec.id; }) || null;
     } catch (err) { Ui.erro(err); }
@@ -869,6 +872,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       // Já mostra o "pronto": atualiza a lista local com o que o servidor devolveu
       // e busca o resto por trás (sem fazer o operador esperar outra chamada)
       recs = recs.filter(function (x) { return x.id !== nr.id; }).concat(r.descartado ? [] : [nr]);
+      guardarBase({ recipientes: recs, sugestoes: sug, grupos: grupos, hoje: hoje });   // leitor já volta com o saldo novo
       carregar();
       $('#bt-mat').hidden = !!r.descartado;
       $('#bt-mestre').hidden = rota !== 'sucNovoBag';   // bag novo ainda não tem a etiqueta mestre

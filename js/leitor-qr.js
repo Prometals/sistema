@@ -19,7 +19,8 @@
 //   · resolução HD e foco contínuo (quando o celular aceita);
 //   · o leitor nativo só é trocado pelo jsQR se falhar várias vezes seguidas;
 //   · vigia: se a imagem travar por 2 s, religa a câmera sozinho;
-//   · lanterna (se o celular tiver) e vibração ao ler.
+//   · ao ler: pisca verde na tela (todo celular), bip e vibração (onde o
+//     celular/navegador deixa — o Chrome só libera depois de um toque na página).
 // ------------------------------------------------------------
 window.LeitorQR = (function () {
   const CSS =
@@ -65,6 +66,36 @@ window.LeitorQR = (function () {
     } catch (e) { /* celular sem controle de foco: segue no automático dele */ }
     return fluxo;
   }
+  // Aviso de "leu": piscar verde (sempre) + bip + vibração (quando o aparelho deixa)
+  let audio = null;
+  function prepararSom() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audio) audio = new AC();
+      if (audio.state === 'suspended') audio.resume().catch(function () { /* sem toque na página: fica sem bip */ });
+    } catch (e) { /* ignora */ }
+  }
+  function bip() {
+    try {
+      if (!audio || audio.state !== 'running') return;
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+      o.type = 'square'; o.frequency.value = 2400;
+      g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.13);
+    } catch (e) { /* ignora */ }
+  }
+  function piscar() {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(22,163,74,.6);pointer-events:none;transition:opacity .5s ease';
+    document.body.appendChild(d);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { d.style.opacity = '0'; }); });
+    setTimeout(function () { d.remove(); }, 600);
+  }
+  function avisarLeu() {
+    piscar(); bip();
+    try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* ignora */ }
+  }
   function temLuz() {
     const tr = fluxo && fluxo.getVideoTracks()[0];
     try { return !!(tr && tr.getCapabilities && tr.getCapabilities().torch); } catch (e) { return false; }
@@ -88,6 +119,7 @@ window.LeitorQR = (function () {
         const st = document.createElement('style'); st.id = 'lqr-css'; st.textContent = CSS; document.head.appendChild(st);
       }
       aberto = true;
+      prepararSom();   // chamado pelo toque no botão: o navegador libera o som
       const fundo = document.createElement('div');
       fundo.className = 'lqr-fundo';
       fundo.innerHTML = '<div class="lqr-caixa"><video playsinline muted autoplay></video><div class="lqr-mira"></div>' +
@@ -109,7 +141,7 @@ window.LeitorQR = (function () {
         fundo.remove();
         // câmera continua ligada por um tempo: a próxima leitura abre na hora
         if (fluxo) desligar = setTimeout(pararFluxo, document.hidden ? 0 : MANTER_MS);
-        if (valor) { ultimo = { txt: valor, t: Date.now() }; try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* ignora */ } }
+        if (valor) { ultimo = { txt: valor, t: Date.now() }; avisarLeu(); }
         resolver(valor);
       }
       function tecla(ev) { if (ev.key === 'Escape') fechar(null); }
