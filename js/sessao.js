@@ -5,6 +5,12 @@
 // navegador (regra aprovada no mockup). No servidor, ela também
 // expira depois de 6 h sem uso.
 //
+// COLETOR (usuário marcado como coletor — celular da empresa com o leitor):
+// a sessão fica no localStorage do aparelho e NÃO expira (nem por 10 min
+// sem uso, nem ao fechar o app); só sai no botão Sair ou se o admin
+// desligar o usuário. Ele entra direto no Coletor, sem menu, e só abre as
+// páginas do coletor (PAGINAS_COLETOR).
+//
 // Toda página (menos o login) começa assim:
 //   Sessao.iniciarPagina('pcp').then(function (ctx) {
 //     // ctx.usuario, ctx.nivel ('VER' | 'EDITAR'), ctx.podeEditar, ctx.paginas
@@ -14,14 +20,30 @@
 const Sessao = (function () {
   const CHAVE = 'pm_sessao';
   const CHAVE_AVISO = 'pm_aviso';
+  const CHAVE_COLETOR = 'pm_sessao_coletor';                  // sessão do coletor (fica no aparelho)
+  const PAGINAS_COLETOR = ['coletor', 'sucata', 'estprod'];   // o que o coletor abre
 
   function ler() {
-    try { return JSON.parse(sessionStorage.getItem(CHAVE) || 'null'); } catch (e) { return null; }
+    try {
+      const s = JSON.parse(sessionStorage.getItem(CHAVE) || 'null');
+      if (s) return s;
+      return JSON.parse(localStorage.getItem(CHAVE_COLETOR) || 'null');   // coletor: aba nova / app reaberto
+    } catch (e) { return null; }
   }
-  function salvar(s) { sessionStorage.setItem(CHAVE, JSON.stringify(s)); }
+  function ehColetor(s) { return !!(s && s.usuario && s.usuario.coletor); }
+  function salvar(s) {
+    sessionStorage.setItem(CHAVE, JSON.stringify(s));
+    try {
+      if (ehColetor(s)) localStorage.setItem(CHAVE_COLETOR, JSON.stringify(s));
+      else localStorage.removeItem(CHAVE_COLETOR);   // outro usuário entrou neste aparelho
+    } catch (e) { /* ignora */ }
+  }
   // As respostas guardadas ficam (são separadas por usuário e apagadas a cada gravação):
   // assim, ao entrar de novo, as páginas já abrem na hora.
-  function limpar() { sessionStorage.removeItem(CHAVE); }
+  function limpar() {
+    sessionStorage.removeItem(CHAVE);
+    try { localStorage.removeItem(CHAVE_COLETOR); } catch (e) { /* ignora */ }
+  }
   function token() { const s = ler(); return s ? s.token : ''; }
   // Tema do usuário (vem do servidor): guarda a cópia do aparelho para
   // as páginas abrirem já na cor certa. Sem tema salvo, fica o do aparelho.
@@ -51,6 +73,10 @@ const Sessao = (function () {
 
   function destino(paginas, volta) {
     if (ehTerminalEstoque(paginas)) return 'estoque.html';
+    if (ehColetor(ler())) {   // coletor: volta para a página do coletor que pediu o login, senão o leitor
+      const mc = /^([a-z]+)\.html$/.exec(volta || '');
+      return mc && PAGINAS_COLETOR.indexOf(mc[1]) !== -1 ? mc[1] + '.html' : 'coletor.html';
+    }
     const abre = function (id) {
       const p = paginas.find(function (x) { return x.id === id; });
       return p && p.nivel !== 'NENHUM' && CONFIG.PAGINAS_PRONTAS.indexOf(id) !== -1;
@@ -216,11 +242,18 @@ const Sessao = (function () {
       return new Promise(function () {});
     }
     if (terminal) document.documentElement.classList.add('modo-terminal');
+    // Coletor: sem menu e só as páginas do coletor (qualquer outra volta para o leitor)
+    const coletor = ehColetor(s);
+    if (coletor && PAGINAS_COLETOR.indexOf(idPagina) === -1) {
+      location.replace('coletor.html');
+      return new Promise(function () {});
+    }
+    if (coletor) document.documentElement.classList.add('modo-terminal');
     // A Visão geral é a página inicial de TODOS: nunca fica bloqueada, seja qual for o cargo
     s.paginas = s.paginas.map(function (p) { return p.id === 'inicio' && p.nivel === 'NENHUM' ? Object.assign({}, p, { nivel: 'VER' }) : p; });
     const pagina = s.paginas.find(function (p) { return p.id === idPagina; }) || { id: idPagina, nome: idPagina, grupo: '', nivel: 'NENHUM' };
     Shell.montar({ pagina: pagina, usuario: s.usuario, paginas: s.paginas });
-    if (idPagina !== 'bi') vigiarInatividade();   // o Dashboard BI roda na TV 24 h: nunca sai sozinho
+    if (idPagina !== 'bi' && !coletor) vigiarInatividade();   // BI (TV 24 h) e coletor (celular da empresa): nunca saem sozinhos
     // Depois que esta página carregar o que precisa, busca por trás os dados das outras
     setTimeout(function () { try { Api.preCarregar(s.paginas); } catch (e) { /* ignora */ } }, 4000);
     if (pagina.nivel === 'NENHUM') {
@@ -265,7 +298,8 @@ const Sessao = (function () {
 
   return {
     ler: ler, token: token, entrar: entrar, destino: destino, sair: sair,
-    expirou: expirou, pegarAviso: pegarAviso, iniciarPagina: iniciarPagina, limpar: limpar, ehTerminalEstoque: ehTerminalEstoque
+    expirou: expirou, pegarAviso: pegarAviso, iniciarPagina: iniciarPagina, limpar: limpar, ehTerminalEstoque: ehTerminalEstoque,
+    ehColetor: function () { return ehColetor(ler()); }
   };
 })();
 

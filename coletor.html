@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coletor · Prometals</title>
+<link rel="stylesheet" href="css/tema.css">
+<link rel="stylesheet" href="css/sistema.css">
+<style>
+/* ---------- Coletor: feito para o celular ---------- */
+.col { max-width: 640px; margin: 0 auto; display: grid; gap: 14px; }
+.ler { height: 96px; border-radius: 16px; border: 0; background: #16a34a; color: #fff; font: inherit; font-weight: 800; font-size: 20px; display: flex; align-items: center; justify-content: center; gap: 12px; cursor: pointer; width: 100%; }
+.ler svg { width: 32px; height: 32px; }
+.dig { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.dig input { height: 54px; font-size: 22px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; font-family: ui-monospace, Consolas, monospace; }
+.dig button { height: 54px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; cursor: pointer; }
+.msg { font-size: 13px; font-weight: 700; min-height: 16px; color: var(--texto-suave); }
+.msg.erro { color: #f87171; } html.tema-claro .msg.erro { color: #b91c1c; }
+.cartao { background: var(--painel); border: 1px solid var(--linha); border-radius: 16px; padding: 16px 18px; display: grid; gap: 12px; }
+.cartao .tp { font-size: 11px; font-weight: 800; letter-spacing: .6px; color: var(--texto-suave); }
+.cartao h2 { margin: 0; font-size: 28px; font-family: ui-monospace, Consolas, monospace; letter-spacing: 1px; }
+.cartao .sub { margin: -6px 0 0; color: var(--texto-suave); font-size: 14px; }
+.dados { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dado { background: var(--painel-2); border-radius: 10px; padding: 9px 11px; min-width: 0; }
+.dado span { display: block; font-size: 10.5px; font-weight: 800; color: var(--texto-suave); letter-spacing: .5px; text-transform: uppercase; }
+.dado b { display: block; font-size: 17px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table.it { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.it td { padding: 8px 6px; border-bottom: 1px solid var(--linha); }
+table.it td.n { text-align: right; font-weight: 800; white-space: nowrap; }
+table.it td.lg { font-weight: 800; font-size: 17px; }
+.aviso { border: 1px solid #d97706; background: color-mix(in srgb, #d97706 14%, var(--painel)); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; font-weight: 700; }
+.acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.acao { min-height: 76px; border-radius: 14px; border: 0; color: #fff; font: inherit; font-weight: 800; font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; padding: 6px; }
+.acao small { font-size: 12px; font-weight: 700; opacity: .85; }
+.acao.verde { background: #16a34a; } .acao.vermelho { background: #dc2626; } .acao.azul { background: #2563eb; } .acao.cinza { background: #475569; }
+.sem-acao { font-size: 13px; color: var(--texto-suave); text-align: center; }
+.outra { height: 52px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; width: 100%; }
+.dica { font-size: 12.5px; color: var(--texto-suave); text-align: center; line-height: 1.5; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- Coletor · Leitor — lê QUALQUER etiqueta do sistema (QR com o código
+     PREFIXO-NÚMERO) e mostra o cartão do departamento com as ações que o
+     usuário pode fazer. A ação abre a tela do departamento NA MESMA ABA
+     (sem login de novo) e, no fim, "VOLTAR AO LEITOR" traz de volta aqui.
+     O "cérebro" (o que cada prefixo é) fica no servidor: 31_Coletor.gs. -->
+<main class="conteudo">
+  <div class="col">
+    <div class="tit-pagina" style="margin:0">
+      <div><h1>Coletor</h1><p>Aponte a câmera para a etiqueta de qualquer setor</p></div>
+    </div>
+
+    <button type="button" class="ler" id="bt-ler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M14 14h3v3"/></svg>LER ETIQUETA</button>
+    <div class="dig">
+      <input id="cod" autocomplete="off" placeholder="ou digite: BER-001, EST-0042, OP-3500">
+      <button type="button" id="bt-buscar">Buscar</button>
+    </div>
+    <div class="msg" id="msg"></div>
+
+    <div class="cartao" id="cartao" hidden></div>
+    <button type="button" class="outra" id="bt-outra" hidden>LER OUTRA ETIQUETA</button>
+
+    <p class="dica" id="dica">Sucata e retorno (BER, TAM, BAG) · Estoque de produtos (EST) · Ordem de produção (OP)</p>
+  </div>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/icones.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/leitor-qr.js"></script>
+<script>
+// "VOLTAR AO LEITOR" das outras telas chega com ?ler=1: abre a câmera direto.
+(function () {
+  try { if (new URLSearchParams(location.search).get('ler')) { sessionStorage.setItem('pm_coletor_ler', '1'); history.replaceState(null, '', location.pathname); } } catch (e) { /* ignora */ }
+})();
+
+Sessao.iniciarPagina('coletor').then(function () {
+  const $ = function (s) { return document.querySelector(s); };
+  const e = Ui.esc;
+  let ocupado = false;
+
+  async function ler(texto) {
+    if (ocupado) return;
+    const msg = $('#msg');
+    if (!String(texto || '').trim()) { msg.className = 'msg erro'; msg.textContent = 'Leia o QR ou digite o código.'; return; }
+    ocupado = true; msg.className = 'msg'; msg.textContent = 'Buscando…';
+    try {
+      const c = await Api.chamar('coletorLer', { codigo: texto });
+      msg.textContent = '';
+      $('#cod').value = c.codigo;
+      mostrar(c);
+    } catch (err) {
+      msg.className = 'msg erro'; msg.textContent = err.message || 'Não foi possível ler.';
+      $('#cartao').hidden = true; $('#bt-outra').hidden = true;
+    } finally { ocupado = false; }
+  }
+
+  function mostrar(c) {
+    const dados = (c.linhas || []).map(function (l) { return '<div class="dado"><span>' + e(l[0]) + '</span><b>' + e(l[1]) + '</b></div>'; }).join('');
+    const tab = (c.tabela || []).length ? '<table class="it"><tbody>' + c.tabela.map(function (t) {
+      return '<tr><td class="mut">' + e(t[0]) + '</td><td class="lg">' + e(t[1]) + '</td><td>' + e(t[2]) + '</td><td class="n">' + e(t[3]) + '</td></tr>';
+    }).join('') + '</tbody></table>' : '';
+    const acoes = (c.acoes || []).length
+      ? '<div class="acoes">' + c.acoes.map(function (a, i) { return '<button type="button" class="acao ' + e(a.cor || 'cinza') + '" data-i="' + i + '">' + e(a.rotulo) + (a.sub ? '<small>' + e(a.sub) + '</small>' : '') + '</button>'; }).join('') + '</div>'
+      : '<p class="sem-acao">Só consulta: nenhuma ação liberada para esta etiqueta.</p>';
+    $('#cartao').innerHTML = '<div class="tp">' + e(c.tipo) + '</div><h2>' + e(c.titulo) + '</h2>' + (c.sub ? '<p class="sub">' + e(c.sub) + '</p>' : '') +
+      (dados ? '<div class="dados">' + dados + '</div>' : '') + tab + (c.aviso ? '<div class="aviso">⚠ ' + e(c.aviso) + '</div>' : '') + acoes;
+    $('#cartao').hidden = false; $('#bt-outra').hidden = false; $('#dica').hidden = true;
+    $('#cartao').querySelectorAll('.acao').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const a = c.acoes[Number(b.dataset.i)];
+        location.href = a.url + (a.url.indexOf('?') === -1 ? '?' : '&') + 'origem=coletor';   // mesma aba: sem login de novo
+      });
+    });
+    $('#cartao').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function camera() {
+    const lido = await LeitorQR.abrir();
+    if (lido !== null) ler(lido);
+  }
+  $('#bt-ler').addEventListener('click', camera);
+  $('#bt-outra').addEventListener('click', function () { $('#cod').value = ''; $('#cartao').hidden = true; this.hidden = true; $('#dica').hidden = false; camera(); });
+  $('#bt-buscar').addEventListener('click', function () { ler($('#cod').value); });
+  $('#cod').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') ler(this.value); });
+
+  let abrir = false;
+  try { abrir = sessionStorage.getItem('pm_coletor_ler') === '1'; sessionStorage.removeItem('pm_coletor_ler'); } catch (er) { /* ignora */ }
+  if (abrir) camera();
+});
+</script>
+</body>
+</html>

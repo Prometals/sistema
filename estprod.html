@@ -138,7 +138,10 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
     <div class="tit-pagina" style="margin:0">
       <div><h1>Estoque de Produtos · Lançamento</h1><p>Entrada (saldo real contado) ou saída (quanto tirou)</p></div>
     </div>
-    <button type="button" class="bt-hoje" id="bt-hoje" title="Meus lançamentos de hoje"><svg class="i"><use href="#i-hist"/></svg>Meus lançamentos de hoje</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="bt-hoje" id="bt-leitor-topo" hidden title="Voltar ao leitor (coletor)"><svg class="i"><use href="#i-volta"/></svg>Leitor</button>
+      <button type="button" class="bt-hoje" id="bt-hoje" title="Meus lançamentos de hoje"><svg class="i"><use href="#i-hist"/></svg>Meus lançamentos de hoje</button>
+    </div>
   </div>
 
   <div class="modo" id="modo">
@@ -239,6 +242,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
       <h2 id="fim-tit">Salvo</h2>
       <p id="fim-txt"></p>
       <button type="button" class="bgrande" id="bt-fim-etq"><svg class="i"><use href="#i-imp"/></svg><span>IMPRIMIR ETIQUETAS</span></button>
+      <button type="button" class="bgrande verde-b" id="bt-leitor" hidden>VOLTAR AO LEITOR</button>
       <button type="button" class="bgrande verde-b" id="bt-novo"><svg class="i"><use href="#i-mais"/></svg>NOVO APONTAMENTO</button>
     </div>
   </section>
@@ -264,6 +268,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
 (function () {
   try {
     const etq = new URLSearchParams(location.search).get('etq');
+    if (new URLSearchParams(location.search).get('origem') === 'coletor') sessionStorage.setItem('pm_origem', 'coletor');
     if (etq) { sessionStorage.setItem('pm_estprod_etq', etq); history.replaceState(null, '', location.pathname); }
   } catch (e) { /* ignora */ }
 })();
@@ -285,6 +290,11 @@ Sessao.iniciarPagina('estprod').then(function (ctx) {
 
   $('#tipos').innerHTML = EP.TIPOS.map(function (t) { return '<button type="button" class="op-b" data-t="' + t[0] + '">' + t[1].toUpperCase() + '<small>' + DICA_TIPO[t[0]] + '</small></button>'; }).join('');
   if (!ctx.podeEditar) { $('#bt-inv').disabled = true; $('#bt-sai').disabled = true; }
+  // Coletor: botão de voltar ao leitor (no topo e no fim do lançamento)
+  let doColetor = false;
+  try { doColetor = sessionStorage.getItem('pm_origem') === 'coletor' || Sessao.ehColetor(); } catch (er) { /* ignora */ }
+  $('#bt-leitor-topo').hidden = !doColetor; $('#bt-leitor').hidden = !doColetor;
+  ['#bt-leitor-topo', '#bt-leitor'].forEach(function (s) { $(s).addEventListener('click', function () { location.href = 'coletor.html?ler=1'; }); });
 
   carregar().then(function () {
     let etq = '';

@@ -133,6 +133,18 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
 .tg.fic { background: color-mix(in srgb, #d97706 18%, transparent); color: #b45309; }
 .aviso-mix { font-size: 12px; color: var(--texto-suave); margin: -4px 0 0; }
 .reg.pesar { background: #2563eb; } .reg.mover { background: #475569; }
+/* FIFO (sai o mais antigo) */
+.fifo-box { display: grid; gap: 8px; border-top: 1px solid var(--linha); padding-top: 12px; }
+.fifo-mats { display: flex; flex-wrap: wrap; gap: 6px; }
+.fifo-mats .op-b { min-height: 40px; padding: 4px 12px; flex-direction: row; gap: 6px; }
+.fila { display: grid; gap: 6px; }
+.fila button { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; text-align: left; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); padding: 9px 12px; border-radius: 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.fila button i { font-style: normal; font-weight: 800; color: var(--texto-suave); text-align: center; }
+.fila button b { font-family: ui-monospace, Consolas, monospace; font-size: 15px; }
+.fila button.prim { border-color: #16a34a; background: color-mix(in srgb, #16a34a 14%, var(--painel-2)); }
+.fila .tag-prim { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: #16a34a; color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: .4px; }
+.aviso-fifo { border: 1px solid #d97706; background: color-mix(in srgb, #d97706 14%, var(--painel)); border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 700; line-height: 1.35; }
+.aviso-fifo b { font-family: ui-monospace, Consolas, monospace; }
 @media (max-width: 900px) {
   .etapa.ativa.duas, .etapa.ativa.conf { grid-template-columns: 1fr; }
   .modo { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
@@ -165,6 +177,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
       <div><h1>Sucata e Retorno · Lançamento</h1><p>Leia o QR do recipiente e escolha o que fez</p></div>
     </div>
     <div class="topo-bts">
+      <button type="button" class="bt-hoje" id="bt-leitor-topo" hidden title="Voltar ao leitor (coletor)"><svg class="i"><use href="#i-volta"/></svg>Leitor</button>
       <button type="button" class="bt-hoje bt-ficha" id="bt-ficha" title="Lançar o que foi anotado na ficha"><svg class="i"><use href="#i-lista"/></svg>Lançar da ficha</button>
       <button type="button" class="bt-hoje" id="bt-hoje" title="Meus lançamentos de hoje"><svg class="i"><use href="#i-hist"/></svg>Meus lançamentos de hoje</button>
     </div>
@@ -191,6 +204,11 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
       <h2>Recipiente</h2><p class="sub">Toque no botão verde e aponte a câmera para o QR da etiqueta (ou digite o código)</p>
       <button type="button" class="add" id="bt-cam"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M14 14h3v3"/></svg>LER QR CODE COM A CÂMERA</button>
       <input id="rec" class="op-grande" autocomplete="off" placeholder="BER-001">
+      <div class="fifo-box" id="fifo-box" hidden>
+        <div class="rot">Ou escolha o material — o sistema mostra o mais antigo primeiro</div>
+        <div class="fifo-mats" id="fifo-mats"></div>
+        <div class="fila" id="fifo-fila"></div>
+      </div>
       <button type="button" class="op-b grande" id="bt-bagnovo">＋ BAG NOVO<small>bag que acabou de chegar · o código sai sozinho</small></button>
       <div class="msg" id="r-msg"></div>
     </div>
@@ -265,6 +283,7 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
       <p id="fim-txt"></p>
       <button type="button" class="bgrande" id="bt-mestre" hidden><svg class="i"><use href="#i-imp"/></svg>IMPRIMIR ETIQUETA MESTRE</button>
       <button type="button" class="bgrande" id="bt-mat"><svg class="i"><use href="#i-imp"/></svg>IMPRIMIR ETIQUETA DO MATERIAL</button>
+      <button type="button" class="bgrande verde-b" id="bt-leitor" hidden>VOLTAR AO LEITOR</button>
       <button type="button" class="bgrande verde-b" id="bt-novo"><svg class="i"><use href="#i-mais"/></svg>NOVO APONTAMENTO</button>
     </div>
   </section>
@@ -285,6 +304,17 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
 <script src="js/leitor-qr.js"></script>
 <script src="js/sucata.js"></script>
 <script>
+// Vindo do coletor: sucata.html?rec=BER-001&acao=tirar&origem=coletor. Guarda antes
+// do login (o login volta para a página sem o "?…").
+(function () {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get('rec')) sessionStorage.setItem('pm_sucata_qr', JSON.stringify({ rec: q.get('rec'), acao: q.get('acao') || '' }));
+    if (q.get('origem') === 'coletor') sessionStorage.setItem('pm_origem', 'coletor');
+    if (location.search) history.replaceState(null, '', location.pathname);
+  } catch (e) { /* ignora */ }
+})();
+
 Sessao.iniciarPagina('sucata').then(function (ctx) {
   const $ = function (s) { return document.querySelector(s); };
   const e = Ui.esc, SC = window.Sucata;
@@ -318,7 +348,22 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#m-and').innerHTML = ['A', 'B', 'C'].map(function (a) { return '<button type="button" class="op-b grande" data-v="' + a + '">' + a + '</button>'; }).join('');
   $('#m-pos').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(function (n) { return '<button type="button" class="op-b grande" data-v="' + n + '">' + n + '</button>'; }).join('');
 
-  carregar();
+  // Coletor: botão de voltar ao leitor (no topo e no fim do lançamento)
+  let doColetor = false;
+  try { doColetor = sessionStorage.getItem('pm_origem') === 'coletor' || Sessao.ehColetor(); } catch (er) { /* ignora */ }
+  $('#bt-leitor-topo').hidden = !doColetor; $('#bt-leitor').hidden = !doColetor;
+  ['#bt-leitor-topo', '#bt-leitor'].forEach(function (s) { $(s).addEventListener('click', function () { location.href = 'coletor.html?ler=1'; }); });
+
+  carregar().then(function () {
+    // Veio do coletor com o recipiente e a ação: já abre no passo 2
+    let qr = null;
+    try { qr = JSON.parse(sessionStorage.getItem('pm_sucata_qr') || 'null'); sessionStorage.removeItem('pm_sucata_qr'); } catch (er) { qr = null; }
+    if (!qr) return;
+    if (ETAPAS[qr.acao] && qr.acao !== acao) trocarAcao(qr.acao);
+    $('#rec').value = SC.idRec(qr.rec) || qr.rec;
+    verRec();
+    if (!erroEtapa()) $('#bt-avancar').click();
+  });
   irPara('e-r');
 
   async function carregar() {
@@ -369,6 +414,8 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#bt-avancar').hidden = pos === lista.length - 1;
     if (id === 'e-r') {
       $('#bt-bagnovo').hidden = acao !== 'entrar';
+      $('#fifo-box').hidden = acao !== 'tirar';
+      if (acao === 'tirar') desenharFifo();
       if (rec && rec.novo) mostrarBagNovo(); else { verRec(); setTimeout(function () { $('#rec').focus(); }, 30); }
     }
     if (id === 'e-o') desenharO();
@@ -438,10 +485,61 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     else {
       const m = erroEtapa();
       msg.className = 'msg ' + (m ? 'erro' : 'ok'); msg.textContent = m || 'Recipiente encontrado.';
-      $('#r-info').innerHTML = infoRec(rec);
+      $('#r-info').innerHTML = (acao === 'tirar' ? avisoFifo(rec) : '') + infoRec(rec);
     }
     atualizarAvancar();
   }
+
+  // ---------- FIFO: sai o mais antigo (só avisa, não bloqueia) ----------
+  // Fila = mesmo tipo + liga + dono; ordem = chave "fifo" do servidor (data da entrada + lote)
+  function chaveMat(l) { return l.classe + '|' + l.liga + '|' + l.dono; }
+  function filaDe(chave) {
+    const f = [];
+    recs.forEach(function (r) { r.lotes.forEach(function (l) { if (chaveMat(l) === chave) f.push({ rec: r, lote: l }); }); });
+    return f.sort(function (a, b) { return a.lote.fifo.localeCompare(b.lote.fifo) || a.rec.id.localeCompare(b.rec.id); });
+  }
+  // Para cada material do recipiente: o lote mais antigo que está em OUTRO recipiente
+  function maisAntigosFora(r) {
+    const res = [], vistos = {};
+    r.lotes.forEach(function (l) {
+      const k = chaveMat(l); if (vistos[k]) return; vistos[k] = true;
+      const meu = r.lotes.filter(function (x) { return chaveMat(x) === k; }).map(function (x) { return x.fifo; }).sort()[0];
+      const outro = filaDe(k).filter(function (x) { return x.rec.id !== r.id && x.lote.fifo < meu; })[0];
+      if (outro) res.push(outro);
+    });
+    return res;
+  }
+  function avisoFifo(r) {
+    const a = maisAntigosFora(r);
+    if (!a.length) return '';
+    return '<div class="aviso-fifo">⚠ FIFO: tem material mais antigo em outro recipiente.<br>' + a.map(function (x) {
+      return e(x.lote.liga) + ': <b>' + e(x.rec.id) + '</b> · ' + e(x.rec.endereco) + ' · lote ' + e(SC.nomeLote(x.lote.lote)) + (x.lote.entrada ? ' · entrou ' + e(x.lote.entrada) : '');
+    }).join('<br>') + '<br><span style="font-weight:600">Pode tirar deste (ex.: por causa da liga), mas o certo é tirar do mais antigo.</span></div>';
+  }
+  let fifoSel = '';
+  function desenharFifo() {
+    const mats = {};
+    recs.forEach(function (r) { r.lotes.forEach(function (l) { mats[chaveMat(l)] = l; }); });
+    const ks = Object.keys(mats).sort(function (a, b) { return a.localeCompare(b, 'pt-BR', { numeric: true }); });
+    $('#fifo-mats').innerHTML = ks.map(function (k) {
+      const l = mats[k];
+      return '<button type="button" class="op-b' + (fifoSel === k ? ' on' : '') + '" data-mat="' + e(k) + '">' + tagClasse(l.classe) + e(l.liga) + (SC.ehCliente(l.dono) ? ' <span class="tg cli">' + e(l.dono) + '</span>' : '') + '</button>';
+    }).join('');
+    $('#fifo-fila').innerHTML = fifoSel ? filaDe(fifoSel).map(function (x, i) {
+      return '<button type="button" class="' + (i === 0 ? 'prim' : '') + '" data-fila="' + e(x.rec.id) + '"><i>' + (i + 1) + 'º</i>' +
+        '<span><b>' + e(x.rec.id) + '</b> · ' + e(x.rec.endereco) + (i === 0 ? '<span class="tag-prim">TIRE PRIMEIRO</span>' : '') +
+        '<br><span class="mut">lote ' + e(SC.nomeLote(x.lote.lote)) + (x.lote.entrada ? ' · entrou ' + e(x.lote.entrada) : '') + '</span></span><span>' + kg(x.lote.peso) + ' kg</span></button>';
+    }).join('') : '';
+  }
+  $('#fifo-mats').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-mat]'); if (!b) return;
+    fifoSel = fifoSel === b.dataset.mat ? '' : b.dataset.mat;
+    desenharFifo();
+  });
+  $('#fifo-fila').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-fila]'); if (!b) return;
+    $('#rec').value = b.dataset.fila; verRec();
+  });
   function infoRec(r) {
     return '<h2>' + e(r.id) + '</h2><div class="dados">' +
       '<div class="dado"><span>Recipiente</span><b>' + e(SC.NOME_REC[r.tipo] || r.tipo) + '</b></div><div class="dado"><span>Endereço</span><b>' + e(r.endereco || '—') + '</b></div>' +
@@ -706,7 +804,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       tot = '<div>Entra<b class="verde">+ ' + kg(l) + ' kg</b></div><div>' + e(a.liga) + ' fica<b>' + kg(atual + l) + ' kg</b></div>';
     } else if (acao === 'tirar') {
       const p = num($('#tpeso').value), d = $('#dest').value.trim();
-      det += '<div class="dado inteiro"><span>Para onde foi</span><b>' + e(SC.NOME_DESTINO[destTipo] + (d ? ' · ' + (destTipo === 'FORNO' ? 'corrida ' : '') + d : '')) + '</b></div></div>';
+      det += '<div class="dado inteiro"><span>Para onde foi</span><b>' + e(SC.NOME_DESTINO[destTipo] + (d ? ' · ' + (destTipo === 'FORNO' ? 'corrida ' : '') + d : '')) + '</b></div></div>' + avisoFifo(rec);
       if (rec.lotes.length > 1) { const pt = Math.abs(p - rec.peso) <= 0.05 ? rec.lotes.map(function (l) { return l.peso; }) : dividir(rec.lotes, p); det += tabLotes(rec.lotes, { tit: 'Sai', val: function (x, i) { return kg(pt[i]); } }); }
       tot = '<div>Tem<b>' + kg(rec.peso) + ' kg</b></div><div>Tira<b class="verm">− ' + kg(p) + ' kg</b></div><div>Fica<b class="verde">' + kg(Math.max(rec.peso - p, 0)) + ' kg</b></div>';
     } else if (acao === 'pesar') {
@@ -748,7 +846,8 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       ultimoRec = r.descartado ? null : nr;   // bag descartado não tem etiqueta do material
       const txt = {
         entrar: rec.novo ? 'Bag novo ' + nr.id + ' em ' + nr.endereco + ' com ' + kg(r.peso) + ' kg.' : 'Entrou ' + kg(r.peso) + ' kg em ' + nr.id + '. Agora tem ' + kg(nr.peso) + ' kg.',
-        tirar: 'Saiu ' + kg(d.peso) + ' kg de ' + nr.id + ' (' + SC.NOME_DESTINO[destTipo] + '). Ficou ' + kg(nr.peso) + ' kg.',
+        tirar: 'Saiu ' + kg(d.peso) + ' kg de ' + nr.id + ' (' + SC.NOME_DESTINO[destTipo] + '). Ficou ' + kg(nr.peso) + ' kg.' +
+          (r.foraFifo && r.foraFifo.length ? ' Registrado fora do FIFO (mais antigo: ' + r.foraFifo.map(function (f) { return f.liga + ' ' + f.idRec; }).join(', ') + ').' : ''),
         pesar: nr.id + ': ' + kg(r.antes) + ' → ' + kg(r.depois) + ' kg (diferença ' + (r.variacao > 0 ? '+' : '') + kg(r.variacao) + ' kg).',
         mover: nr.id + ' agora está em ' + nr.endereco + '.'
       }[acao];
