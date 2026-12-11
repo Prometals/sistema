@@ -255,7 +255,12 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     }).join('');
     Ui.janela({
       titulo: 'Abaixo do estoque mínimo',
-      subtitulo: 'Produzir = mínimo − estoque − OPs de estoque (pedido "-") em andamento · código base, sem letras',
+      subtitulo: (function () {
+        const falta = minimo.itens.filter(function (i) { return i.produzir > 0; });
+        const total = falta.reduce(function (t, i) { return t + i.produzir; }, 0);
+        return (falta.length ? 'Produzir ' + n(total) + (total === 1 ? ' jogo' : ' jogos') + ' · ' + falta.length + (falta.length === 1 ? ' produto' : ' produtos') + ' abaixo do mínimo'
+          : 'Tudo em dia: nenhum produto abaixo do mínimo') + ' · mínimo − estoque − OPs de estoque (pedido "-")';
+      })(),
       largura: 820,
       corpo: '<div class="min-wrap"><table class="tb-min"><thead><tr><th>Código</th><th>Produto · clientes</th><th class="n">Mínimo</th><th class="n">Estoque</th><th class="n">Em OP</th><th class="n">Produzir</th></tr></thead><tbody>' + linhas + '</tbody></table></div>',
       botoes: [{ texto: 'Fechar', classe: 'pri', valor: null }]
