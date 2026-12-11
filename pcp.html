@@ -237,7 +237,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
   // Estoque mínimo: o que produzir (Mínimo − Estoque − OPs de estoque em andamento)
   let minimo = null;   // null = ainda não carregou
   async function carregarMinimo() {
-    try { minimo = await Api.chamar('estMinimoPCP', {}); desenharCards(); }
+    // "resumo…": aparece na hora com a última resposta e atualiza por trás
+    try { minimo = await Api.chamar('resumoEstMinimo', {}, { rapido: function (novo) { minimo = novo; desenharCards(); } }); desenharCards(); }
     catch (e) { /* sem o mínimo, o card mostra "–" */ }
   }
   function faltam() { return minimo ? minimo.itens.filter(function (i) { return i.produzir > 0; }).length : '–'; }
