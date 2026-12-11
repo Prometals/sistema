@@ -246,7 +246,11 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     if (!minimo) { Ui.toast('Carregando o estoque mínimo…'); carregarMinimo(); return; }
     if (!minimo.configurado) { Ui.toast('Nenhum produto com estoque mínimo cadastrado (aba EST_MINIMO).', 'erro'); return; }
     const n = function (v) { return Number(v || 0).toLocaleString('pt-BR'); };
-    const linhas = minimo.itens.map(function (i) {
+    // Pela ordem do código (primeiros números = diâmetro: 17, 20, 26…); os que estão em dia vão para o fim (apagados)
+    const ordem = minimo.itens.slice().sort(function (a, b) {
+      return (a.produzir > 0 ? 0 : 1) - (b.produzir > 0 ? 0 : 1) || String(a.cod).localeCompare(String(b.cod));
+    });
+    const linhas = ordem.map(function (i) {
       return '<tr class="' + (i.produzir > 0 ? '' : 'ok') + '"><td class="cod">' + Ui.esc(i.cod) + '</td>' +
         '<td><div>' + Ui.esc(i.descricao || '—') + '</div><div class="cli">' + Ui.esc(i.clientes) + '</div></td>' +
         '<td class="n">' + n(i.minimo) + '</td><td class="n">' + n(i.estoque) + '</td>' +
