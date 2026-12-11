@@ -113,6 +113,18 @@ table.op .errc { border-color: #ef4444; }
 .t-verde { background: var(--card-verde); color: var(--card-verde-t); }
 html:not(.tema-claro) .t-verde { background: rgba(52,211,153,.14); color: #6ee7b7; }
 .t-cinza { background: var(--painel-2); color: var(--texto-suave); }
+/* janela "Abaixo do estoque mínimo" */
+.tb-min { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tb-min th { text-align: left; font-size: 11px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; color: var(--texto-suave); padding: 8px 10px; border-bottom: 1px solid var(--linha); }
+.tb-min td { padding: 9px 10px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+.tb-min .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tb-min .cod { font-weight: 800; white-space: nowrap; }
+.tb-min .cli { color: var(--texto-suave); font-size: 12px; }
+.tb-min .prod { font-size: 18px; font-weight: 800; color: #f59e0b; }
+.tb-min tr.ok td { opacity: .5; }
+.tb-min tr.ok .prod { color: #22c55e; font-size: 14px; }
+.min-wrap { max-height: 62vh; overflow: auto; }
+@media (max-width: 600px) { .tb-min th:nth-child(2), .tb-min td:nth-child(2) { display: none; } .tb-min { font-size: 12.5px; } .tb-min td, .tb-min th { padding: 8px 4px; } .tb-min th { font-size: 9.5px; letter-spacing: 0; } .tb-min .prod { font-size: 16px; } }
 </style>
 </head>
 <body>
@@ -196,7 +208,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
 
   carregar();
   carregarProdutos();
-  setInterval(function () { if (!document.hidden && !ocupado()) carregar(true); }, 60000);
+  carregarMinimo();
+  setInterval(function () { if (!document.hidden && !ocupado()) { carregar(true); carregarMinimo(); } }, 60000);
 
   // ---------- Dados ----------
   function ocupado() {
@@ -219,6 +232,33 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     } catch (e) {
       if (!silencioso) Ui.erro(e);
     }
+  }
+
+  // Estoque mínimo: o que produzir (Mínimo − Estoque − OPs de estoque em andamento)
+  let minimo = null;   // null = ainda não carregou
+  async function carregarMinimo() {
+    try { minimo = await Api.chamar('estMinimoPCP', {}); desenharCards(); }
+    catch (e) { /* sem o mínimo, o card mostra "–" */ }
+  }
+  function faltam() { return minimo ? minimo.itens.filter(function (i) { return i.produzir > 0; }).length : '–'; }
+  function abrirMinimo() {
+    if (!minimo) { Ui.toast('Carregando o estoque mínimo…'); carregarMinimo(); return; }
+    if (!minimo.configurado) { Ui.toast('Nenhum produto com estoque mínimo cadastrado (aba EST_MINIMO).', 'erro'); return; }
+    const n = function (v) { return Number(v || 0).toLocaleString('pt-BR'); };
+    const linhas = minimo.itens.map(function (i) {
+      return '<tr class="' + (i.produzir > 0 ? '' : 'ok') + '"><td class="cod">' + Ui.esc(i.cod) + '</td>' +
+        '<td><div>' + Ui.esc(i.descricao || '—') + '</div><div class="cli">' + Ui.esc(i.clientes) + '</div></td>' +
+        '<td class="n">' + n(i.minimo) + '</td><td class="n">' + n(i.estoque) + '</td>' +
+        '<td class="n" title="' + Ui.esc(i.ops.length ? 'OP ' + i.ops.map(semZeros).join(', ') : '') + '">' + n(i.emOP) + '</td>' +
+        '<td class="n prod">' + (i.produzir > 0 ? n(i.produzir) : 'ok') + '</td></tr>';
+    }).join('');
+    Ui.janela({
+      titulo: 'Abaixo do estoque mínimo',
+      subtitulo: 'Produzir = mínimo − estoque − OPs de estoque (pedido "-") em andamento · código base, sem letras',
+      largura: 820,
+      corpo: '<div class="min-wrap"><table class="tb-min"><thead><tr><th>Código</th><th>Produto · clientes</th><th class="n">Mínimo</th><th class="n">Estoque</th><th class="n">Em OP</th><th class="n">Produzir</th></tr></thead><tbody>' + linhas + '</tbody></table></div>',
+      botoes: [{ texto: 'Fechar', classe: 'pri', valor: null }]
+    });
   }
 
   async function carregarProdutos() {
@@ -254,13 +294,14 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     desenharCartoes();
   }
 
-  // EM PRODUÇÃO = tem nº de OP · PRAZO VENCIDO = passou o prazo do cliente ·
+  // ABAIXO DO MÍNIMO = produtos a produzir para o estoque mínimo (abre janela) · PRAZO VENCIDO = passou o prazo do cliente ·
   // FORA DO CRONO. = departamento atrás do cronograma.
   function conta(cat) { return dados.filter(function (x) { return x.cat === cat; }).length; }
   function desenharCards() {
     const k = [
       { f: 'TODAS', c: '#3b82f6', ic: 'i-tabela', n: dados.length, t: 'Carteira total', m: 'Carteira' },
-      { f: 'EM PRODUÇÃO', c: '#22c55e', ic: 'i-fogo', n: dados.filter(function (x) { return !!x.op; }).length, t: 'Em produção', m: 'Produção' },
+      // abre a janela do estoque mínimo (não é filtro da tabela)
+      { f: 'MINIMO', c: '#f59e0b', ic: 'i-pacote', n: faltam(), t: 'Abaixo do mínimo', m: 'Mínimo' },
       { f: 'ENGENHARIA', c: Cronograma.COR.ENG, ic: 'i-clip', n: dados.filter(function (x) { return x.ehEng; }).length, t: 'Engenharia', m: 'Engenharia' },
       { f: 'VENCIDO', c: Cronograma.COR.VENCIDO, ic: 'i-alerta', n: conta('VENCIDO'), t: 'Prazo vencido', m: 'Vencidas' },
       { f: 'FORA_CRONO', c: Cronograma.COR.FORA_CRONO, ic: 'i-cal', n: conta('FORA_CRONO'), t: 'Fora do crono.', m: 'Fora crono.' }
@@ -543,6 +584,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
   // ---------- Botões ----------
   document.addEventListener('click', function (ev) {
     const f = ev.target.closest('[data-filtro]');
+    if (f && f.dataset.filtro === 'MINIMO') { abrirMinimo(); return; }
     if (f) { filtro = f.dataset.filtro === filtro && filtro !== 'TODAS' ? 'TODAS' : f.dataset.filtro; desenhar(); return; }
     const et = ev.target.closest('[data-etiqueta]');
     if (et) { abrirEtiqueta(dados.find(function (d) { return d.id_item === et.dataset.etiqueta; })); return; }
