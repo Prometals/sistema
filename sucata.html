@@ -117,7 +117,10 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
 .modo .op-b small, .modo .op-b.on small { color: #fff; opacity: .85; font-size: 12px; }
 .modo .op-b[data-m="entrar"] { background: #16a34a; } .modo .op-b[data-m="tirar"] { background: #dc2626; }
 .modo .op-b[data-m="pesar"] { background: #2563eb; } .modo .op-b[data-m="mover"] { background: #475569; }
-.modo .op-b:not(.on) { opacity: .45; }
+.modo.ac { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modo.ac .op-b { min-height: 104px; font-size: 24px; min-width: 0; }
+.modo.ac .op-b small { font-size: 13px; }
+.modo.ac .op-b.vazio { opacity: .35; }
 .modo .op-b.on { outline: 3px solid var(--texto); outline-offset: 2px; }
 .etapa.ativa.duas { grid-template-columns: 1.05fr 1fr; }
 .etapa.ativa.conf { grid-template-columns: 1fr 340px; }
@@ -180,7 +183,42 @@ html.tema-claro .msg-g { color: #b91c1c; }
 .ff-card b { font-size: 20px; } .ff-card span { font-size: 14px; color: var(--texto-suave); }
 .ff-card.aqui { border-color: var(--borda); background: var(--painel-2); }
 #m-res:empty { display: none; }
+/* menos texto: só a pergunta e os botões */
+.ajuda { display: none; }
+.faixa { display: block; font-size: 15px; font-weight: 800; color: var(--texto); background: var(--painel); border: 1px solid var(--linha); border-radius: 10px; padding: 9px 12px; margin: 0 0 8px; line-height: 1.35; }
+.fica { font-size: 18px; font-weight: 800; color: var(--texto-suave); min-height: 0; }
+.fica b { color: var(--texto); }
+.fica:empty { display: none; }
+.topo-bts .bt-hoje { width: 40px; padding: 0; justify-content: center; }
+/* ---------- visual de leitor profissional: cabeçalho com o campo, só controles na tela ---------- */
+.perg, .rot-peso { display: none !important; }
+.faixa { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 12px 14px; margin: 0 0 6px; }
+.faixa b { font-size: 17px; font-weight: 800; color: var(--texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.faixa span { font-size: 13px; font-weight: 800; color: var(--destaque); letter-spacing: .5px; text-align: right; white-space: nowrap; }
+.progresso { padding: 0 2px 12px; }
+.progresso .bp { height: 4px; }
+.etapa .cx { background: none; border: 0; padding: 0; box-shadow: none; }
+.etapa .cx.falta { border: 0; box-shadow: none; }
+.cx.ff { border: 0; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--linha); }
+.kv span { font-size: 13px; font-weight: 800; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .5px; }
+.kv b { font-size: 22px; font-weight: 800; text-align: right; }
+.kv.verde b { color: #34d399; } .kv.verm b { color: #f87171; }
+html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { color: #b91c1c; }
+#c-frase { display: grid; }
+.ff-card b { font-size: 19px; }
+/* Voltar / Avançar sempre no pé da tela, grandes */
+.rod { position: sticky; bottom: 0; z-index: 5; background: var(--bg); padding: 10px 0 12px; margin-top: 10px; }
+.rod .bn { height: 54px; font-size: 16px; padding: 0 22px; }
+.rod .bn.pri { min-width: 160px; }
 @media (max-width: 900px) {
+  /* celular: sem título nem botões do topo; o resumo e a pergunta já dizem tudo */
+  .topo-ep, .ficha-bar { display: none !important; }
+  #p-res, #t-res, #c-tot { display: none; }
+  #r-info:has(.vazio-op) { display: none; }
+  .ligas { grid-template-columns: repeat(4, 1fr); }
+  .ligas .op-b { min-height: 50px; font-size: 16px; }
+  .progresso span:first-child { font-size: 13px; }
   .etapa.ativa.duas, .etapa.ativa.conf { grid-template-columns: 1fr; }
   .modo { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
   .modo .op-b { min-width: 0; }
@@ -212,9 +250,9 @@ html.tema-claro .msg-g { color: #b91c1c; }
       <div><h1>Sucata e Retorno · Lançamento</h1><p>Leia o QR do recipiente e escolha o que fez</p></div>
     </div>
     <div class="topo-bts">
-      <button type="button" class="bt-hoje" id="bt-leitor-topo" hidden title="Voltar ao leitor (coletor)"><svg class="i"><use href="#i-volta"/></svg>Leitor</button>
-      <button type="button" class="bt-hoje bt-ficha" id="bt-ficha" title="Lançar o que foi anotado na ficha"><svg class="i"><use href="#i-lista"/></svg>Lançar da ficha</button>
-      <button type="button" class="bt-hoje" id="bt-hoje" title="Meus lançamentos de hoje"><svg class="i"><use href="#i-hist"/></svg>Meus lançamentos de hoje</button>
+      <button type="button" class="bt-hoje" id="bt-leitor-topo" hidden title="Voltar ao leitor (coletor)"><svg class="i"><use href="#i-volta"/></svg></button>
+      <button type="button" class="bt-hoje bt-ficha" id="bt-ficha" title="Lançar o que foi anotado na ficha"><svg class="i"><use href="#i-lista"/></svg></button>
+      <button type="button" class="bt-hoje" id="bt-hoje" title="Meus lançamentos de hoje"><svg class="i"><use href="#i-hist"/></svg></button>
     </div>
   </div>
 
@@ -224,13 +262,7 @@ html.tema-claro .msg-g { color: #b91c1c; }
     <span class="mut" style="font-weight:600">Lance as linhas na ordem da ficha.</span>
   </div>
 
-  <div class="modo" id="modo">
-    <button type="button" class="op-b on" data-m="entrar">＋ ENTRAR<small>colocou material</small></button>
-    <button type="button" class="op-b" data-m="tirar">− TIRAR<small>tirou material</small></button>
-    <button type="button" class="op-b" data-m="pesar">⚖ PESAR<small>conferir o peso</small></button>
-    <button type="button" class="op-b" data-m="mover">⇄ MOVER<small>mudou de lugar</small></button>
-  </div>
-
+  
   <!-- o que já foi escolhido (tocar volta para a pergunta) · progresso -->
   <div class="faixa" id="faixa" hidden></div>
   <div class="progresso" id="stepper"></div>
@@ -246,10 +278,41 @@ html.tema-claro .msg-g { color: #b91c1c; }
         <div class="fifo-mats" id="fifo-mats"></div>
         <div class="fila" id="fifo-fila"></div>
       </div>
-      <button type="button" class="op-b grande" id="bt-bagnovo">＋ BAG NOVO<small>bag que acabou de chegar · o código sai sozinho</small></button>
+      <button type="button" class="op-b enorme" id="bt-bagnovo">＋ NOVO RECIPIENTE</button>
       <div class="msg" id="r-msg"></div>
     </div>
     <div class="cx recbox" id="r-info"><div class="vazio-op">O recipiente aparece aqui.</div></div>
+  </section>
+
+  <!-- O QUE FEZ (ENTRAR / TIRAR / PESAR / MOVER) -->
+  <section class="etapa" id="e-ac">
+    <div class="cx"><h2 class="perg" id="ac-tit">O que você fez?</h2>
+      <div class="modo ac" id="modo">
+        <button type="button" class="op-b" data-m="entrar">＋ ENTRAR<small>colocou material</small></button>
+        <button type="button" class="op-b" data-m="tirar">− TIRAR<small>tirou material</small></button>
+        <button type="button" class="op-b" data-m="pesar">⚖ PESAR<small>conferir o peso</small></button>
+        <button type="button" class="op-b" data-m="mover">⇄ MOVER<small>mudou de lugar</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- NOVO RECIPIENTE · qual tipo -->
+  <section class="etapa" id="e-nt">
+    <div class="cx"><h2 class="perg">Qual recipiente chegou?</h2>
+      <div class="grade g3" id="nt-op">
+        <button type="button" class="op-b enorme" data-nt="BERCO">BERÇO</button>
+        <button type="button" class="op-b enorme" data-nt="TAMBOR">TAMBOR</button>
+        <button type="button" class="op-b enorme" data-nt="BAG">BAG</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- NOVO RECIPIENTE · tara do berço -->
+  <section class="etapa" id="e-ta">
+    <div class="cx"><h2 class="perg">Qual a tara do berço? (kg)</h2>
+      <input id="n-tara" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0">
+      <button type="button" class="op-b enorme" id="bt-semtara">NÃO SEI</button>
+    </div>
   </section>
 
   <!-- ONDE FICA (bag novo · recipiente vazio · MOVER) -->
@@ -259,8 +322,8 @@ html.tema-claro .msg-g { color: #b91c1c; }
       <div id="m-perg" hidden>
         <p class="ajuda grande-txt" id="m-perg-txt"></p>
         <div class="grade g2">
-          <button type="button" class="op-b grande" data-fica="1">CONTINUA AQUI<small id="m-perg-end"></small></button>
-          <button type="button" class="op-b grande" data-fica="0">MUDOU DE LUGAR<small>escolher o novo endereço</small></button>
+          <button type="button" class="op-b enorme" data-fica="1">SIM, CONTINUA<small id="m-perg-end"></small></button>
+          <button type="button" class="op-b enorme" data-fica="0">NÃO, MUDOU</button>
         </div>
       </div>
       <div id="m-esc">
@@ -292,7 +355,7 @@ html.tema-claro .msg-g { color: #b91c1c; }
   <section class="etapa" id="e-lg">
     <div class="cx"><h2 class="perg">Qual é a liga?</h2><p class="ajuda" id="lg-ajuda"></p>
       <div class="grade ligas" id="lg-op"></div>
-      <div class="cmp"><div class="rot">Não está na lista? Digite a liga e toque em Avançar</div><input id="o-liga" class="op-grande" autocomplete="off" maxlength="20" placeholder="LIGA"></div>
+      <div class="cmp"><input id="o-liga" class="op-grande" autocomplete="off" maxlength="20" placeholder="OUTRA LIGA"></div>
     </div>
   </section>
 
@@ -300,11 +363,11 @@ html.tema-claro .msg-g { color: #b91c1c; }
   <section class="etapa" id="e-dn">
     <div class="cx"><h2 class="perg">De quem é o material?</h2>
       <div class="grade g2" id="dn-op">
-        <button type="button" class="op-b enorme" data-dn="0">PROMETALS<small>material nosso</small></button>
-        <button type="button" class="op-b enorme" data-dn="1">CLIENTE<small>material de cliente</small></button>
+        <button type="button" class="op-b enorme" data-dn="0">PROMETALS</button>
+        <button type="button" class="op-b enorme" data-dn="1">CLIENTE</button>
       </div>
-      <div class="cmp" id="cmp-cli" hidden><div class="rot">Nome do cliente — depois toque em Avançar</div>
-        <input id="o-cli" class="op-grande" autocomplete="off" maxlength="40" list="o-clis" placeholder="CLIENTE"><datalist id="o-clis"></datalist></div>
+      <div class="cmp" id="cmp-cli" hidden>
+        <input id="o-cli" class="op-grande" autocomplete="off" maxlength="40" list="o-clis" placeholder="NOME DO CLIENTE"><datalist id="o-clis"></datalist></div>
     </div>
   </section>
 
@@ -312,7 +375,7 @@ html.tema-claro .msg-g { color: #b91c1c; }
   <section class="etapa" id="e-lt">
     <div class="cx"><h2 class="perg">Qual é o lote?</h2><p class="ajuda" id="lt-ajuda"></p>
       <input id="o-lote" class="op-grande" autocomplete="off" maxlength="30" placeholder="49-242">
-      <button type="button" class="op-b enorme" id="bt-semlote">NÃO TEM LOTE<small>dá para completar depois no Mapa</small></button>
+      <button type="button" class="op-b enorme" id="bt-semlote">SEM LOTE</button>
     </div>
   </section>
 
@@ -324,8 +387,9 @@ html.tema-claro .msg-g { color: #b91c1c; }
         <button type="button" class="op-b grande on" data-b="0">SÓ O MATERIAL<small>peso líquido</small></button>
         <button type="button" class="op-b grande" data-b="1">COM O RECIPIENTE<small>o sistema tira a tara</small></button>
       </div>
-      <div class="cmp"><div class="rot" id="p-rot">Peso (kg)</div>
+      <div class="cmp"><div class="rot rot-peso" id="p-rot">Peso (kg)</div>
         <input id="peso" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
+      <div class="fica" id="p-fica"></div>
       <div class="msg" id="p-msg"></div>
     </div>
     <div class="cx" id="p-res"></div>
@@ -333,16 +397,17 @@ html.tema-claro .msg-g { color: #b91c1c; }
 
   <!-- TIRAR · aviso do FIFO -->
   <section class="etapa" id="e-ff">
-    <div class="cx ff"><h2 class="perg">⚠ Tem material MAIS ANTIGO em outro lugar</h2><p class="ajuda grande-txt" id="ff-ajuda"></p><div class="grade" id="ff-op"></div></div>
+    <div class="cx ff"><h2 class="perg">⚠ Tem material mais antigo</h2><p class="ajuda grande-txt" id="ff-ajuda"></p><div class="grade" id="ff-op"></div></div>
   </section>
 
   <!-- TIRAR · quanto -->
   <section class="etapa duas" id="e-t">
     <div class="cx">
       <h2 class="perg">Quantos kg você tirou?</h2><p class="ajuda" id="t-sub"></p>
-      <div class="cmp"><div class="rot">Peso que tirou (kg)</div>
+      <div class="cmp"><div class="rot rot-peso">Peso que tirou (kg)</div>
         <input id="tpeso" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
-      <button type="button" class="op-b enorme" id="bt-tudo">TIREI TUDO<small>esvaziou o recipiente</small></button>
+      <div class="fica" id="t-fica"></div>
+      <button type="button" class="op-b enorme" id="bt-tudo">TIREI TUDO</button>
       <div class="msg" id="t-msg"></div>
     </div>
     <div class="cx" id="t-res"></div>
@@ -354,7 +419,7 @@ html.tema-claro .msg-g { color: #b91c1c; }
       <div class="grade g2" id="dest-b">
         <button type="button" class="op-b enorme" data-d="FORNO">FORNO</button>
         <button type="button" class="op-b enorme" data-d="VENDA">VENDA</button>
-        <button type="button" class="op-b enorme" data-d="DEVOLUCAO">DEVOLUÇÃO<small>ao cliente</small></button>
+        <button type="button" class="op-b enorme" data-d="DEVOLUCAO">DEVOLUÇÃO</button>
         <button type="button" class="op-b enorme" data-d="OUTRO">OUTRO LUGAR</button>
       </div>
     </div>
@@ -426,13 +491,17 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   // tipo nem o dono, que já são fixos). Tocar numa escolha já avança.
   // O Avançar nunca fica travado calado: se faltar algo, diz o quê (msg-g).
   // ------------------------------------------------------------
-  const NOME_PASSO = { 'e-r': 'Recipiente', 'e-m': 'Lugar', 'e-s': 'Material', 'e-cl': 'Tipo', 'e-lg': 'Liga', 'e-dn': 'Dono', 'e-lt': 'Lote',
-    'e-p': 'Peso', 'e-ff': 'FIFO', 'e-t': 'Peso', 'e-ds': 'Destino', 'e-dd': 'Detalhe', 'e-c': 'Confirmar' };
+  // nome do campo mostrado no cabeçalho (é a "pergunta": sem texto em cima dos botões)
+  const NOME_PASSO = { 'e-r': 'LER ETIQUETA', 'e-ac': 'AÇÃO', 'e-nt': 'TIPO', 'e-ta': 'TARA (kg)', 'e-m': 'LUGAR', 'e-s': 'SOMAR EM', 'e-cl': 'MATERIAL',
+    'e-lg': 'LIGA', 'e-dn': 'DONO', 'e-lt': 'LOTE', 'e-p': 'PESO (kg)', 'e-ff': '⚠ FIFO', 'e-t': 'PESO QUE SAIU (kg)', 'e-ds': 'DESTINO', 'e-dd': 'DESTINO', 'e-c': 'CONFIRMAR' };
   const ACOES = ['entrar', 'tirar', 'pesar', 'mover'];
-  const TARA_BAG = 1;   // mesma do servidor (SUC_TARA_BAG)
+  const TARA_NOVO = { BAG: 1, TAMBOR: 10, BERCO: null };   // mesmas do servidor (SUC_TARA_BAG / SUC_TARA_TAMBOR); berço pergunta
+  function nomeNovo() { return rec.tipo ? (SC.NOME_REC[rec.tipo] || '') + ' novo' : 'Recipiente novo'; }
   function etapas() {
     const L = ['e-r'];
+    if (!(rec && rec.novo)) L.push('e-ac');   // recipiente novo: é sempre ENTRAR
     if (acao === 'entrar') {
+      if (rec && rec.novo) { L.push('e-nt'); if (rec.tipo === 'BERCO') L.push('e-ta'); }
       if (rec && (rec.novo || entrarVazio())) L.push('e-m');
       const temLotes = !!(rec && rec.lotes.length);
       if (temLotes) L.push('e-s');
@@ -460,10 +529,10 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     vzEsc = rec.endereco ? '' : 'muda';   // sem endereço no cadastro: vai direto para a escolha
   }
   const DET_DEST = {
-    FORNO: { tit: 'Qual é o número da corrida?', ajuda: 'Se não souber, toque em NÃO SEI A CORRIDA.', pular: 'NÃO SEI A CORRIDA', num: true },
-    VENDA: { tit: 'Para quem foi vendido?', ajuda: 'Escreva o comprador ou o número da nota fiscal e toque em Avançar.', pular: '' },
-    DEVOLUCAO: { tit: 'Para qual cliente voltou?', ajuda: 'Se não quiser anotar, toque em PULAR.', pular: 'PULAR' },
-    OUTRO: { tit: 'Para onde foi?', ajuda: 'Escreva o lugar e toque em Avançar.', pular: '' }
+    FORNO: { tit: 'Qual é o número da corrida?', ajuda: '', pular: 'NÃO SEI', num: true, ph: 'Nº DA CORRIDA' },
+    VENDA: { tit: 'Para quem foi vendido?', ajuda: '', pular: '', ph: 'COMPRADOR OU NF' },
+    DEVOLUCAO: { tit: 'Para qual cliente voltou?', ajuda: '', pular: 'PULAR', ph: 'CLIENTE' },
+    OUTRO: { tit: 'Para onde foi?', ajuda: '', pular: '', ph: 'LUGAR' }
   };
   let recs = [], sug = { ligas: [], lotes: [], donos: [] }, grupos = [], hoje = [];
   let acao = 'entrar', etapa = 'e-r', rec = null;
@@ -494,10 +563,10 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     let qr = null;
     try { qr = JSON.parse(sessionStorage.getItem('pm_sucata_qr') || 'null'); sessionStorage.removeItem('pm_sucata_qr'); } catch (er) { qr = null; }
     if (!qr) return;
-    if (ACOES.indexOf(qr.acao) !== -1 && qr.acao !== acao) trocarAcao(qr.acao);
     $('#rec').value = SC.idRec(qr.rec) || qr.rec;
     verRec();
-    avancar();
+    if (!avancar()) return;
+    if (ACOES.indexOf(qr.acao) !== -1) { acao = qr.acao; acaoEsc = true; avancar(); }   // a ação já veio escolhida no leitor
   });
   irPara('e-r');
 
@@ -538,14 +607,20 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   }
 
   // ---------- navegação ----------
-  function trocarAcao(a) {
-    acao = a;
-    limparCampos(false);
-    if (rec && rec.novo) { rec = null; $('#rec').value = ''; }   // bag novo só vale no ENTRAR
-    $('#modo').querySelectorAll('[data-m]').forEach(function (b) { b.classList.toggle('on', b.dataset.m === a); });
-    irPara('e-r');
+  // 2ª pergunta: o que fez. Trocar de ação limpa as respostas (o recipiente fica).
+  let acaoEsc = false;
+  function desenharAc() {
+    $('#ac-tit').textContent = 'O que você fez no ' + rec.id + '?';
+    $('#modo').querySelectorAll('[data-m]').forEach(function (b) {
+      b.classList.toggle('on', acaoEsc && b.dataset.m === acao);
+      b.classList.toggle('vazio', !rec.lotes.length && (b.dataset.m === 'tirar' || b.dataset.m === 'pesar'));
+    });
   }
-  $('#modo').addEventListener('click', function (ev) { const b = ev.target.closest('[data-m]'); if (b && b.dataset.m !== acao) trocarAcao(b.dataset.m); });
+  $('#modo').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-m]'); if (!b) return;
+    if (b.dataset.m !== acao) { acao = b.dataset.m; limparCampos(false); }
+    acaoEsc = true; desenharAc(); escolheuAvanca();
+  });
 
   function irPara(id) {
     etapa = id;
@@ -554,17 +629,18 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     document.querySelectorAll('.cx.falta').forEach(function (c) { c.classList.remove('falta'); });
     const lista = etapas(), pos = lista.indexOf(id);
     $('#stepper').hidden = id === 'fim'; $('#rod').hidden = id === 'fim';
-    // a escolha da ação (ENTRAR/TIRAR/…) só aparece na 1ª pergunta; depois fica na faixa (libera a tela no celular)
-    $('#modo').hidden = id !== 'e-r';
-    $('#stepper').innerHTML = pos === -1 ? '' : '<span>Passo ' + (pos + 1) + ' de ' + lista.length + ' · ' + NOME_PASSO[id] + '</span><span class="bp"><i style="width:' + Math.round((pos + 1) / lista.length * 100) + '%"></i></span>';
-    $('#bt-voltar').disabled = pos <= 0;
+    $('#stepper').innerHTML = pos === -1 ? '' : '<span class="bp"><i style="width:' + Math.round((pos + 1) / lista.length * 100) + '%"></i></span>';
+    // 1ª pergunta vindo do coletor: o Voltar leva de volta ao leitor
+    $('#bt-voltar').disabled = pos <= 0 && !doColetor;
+    $('#bt-voltar').textContent = pos <= 0 && doColetor ? '← Leitor' : '← Voltar';
     $('#bt-avancar').hidden = id === 'e-c' || id === 'fim';
     desenharFaixa();
     if (id === 'e-r') {
-      $('#bt-bagnovo').hidden = acao !== 'entrar';
-      if (acao === 'tirar') desenharFifo();
       if (rec && rec.novo) mostrarBagNovo(); else { verRec(); setTimeout(function () { $('#rec').focus(); }, 30); }
     }
+    if (id === 'e-ac') desenharAc();
+    if (id === 'e-nt') marcar('#nt-op', 'nt', rec.tipo);
+    if (id === 'e-ta') { $('#n-tara').value = rec.tara === null ? '' : kg(rec.tara); setTimeout(function () { $('#n-tara').focus(); }, 30); }
     if (id === 'e-m') { if (entrarVazio()) marcarEndAtual(); desenharM(); }
     if (id === 'e-s') desenharS();
     if (id === 'e-cl') marcar('#cl-op', 'cl', novo.classe);
@@ -585,8 +661,20 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   function erroEtapa() {
     if (etapa === 'e-r') {
       if (!rec) return $('#rec').value.trim() ? 'Não achei o recipiente ' + (SC.idRec($('#rec').value) || $('#rec').value.trim()) + '. Confira o código da etiqueta.' : 'Leia o QR da etiqueta do recipiente (botão verde) ou digite o código.';
-      if ((acao === 'tirar' || acao === 'pesar') && !rec.lotes.length) return 'O ' + rec.id + ' está VAZIO no sistema, não dá para ' + (acao === 'tirar' ? 'tirar' : 'pesar') + '. Se colocaram material nele, use ENTRAR.';
       return '';
+    }
+    if (etapa === 'e-ac') {
+      if (!acaoEsc) return 'Toque no que você fez: ENTRAR, TIRAR, PESAR ou MOVER.';
+      if ((acao === 'tirar' || acao === 'pesar') && !rec.lotes.length) return 'O ' + rec.id + ' está VAZIO no sistema, não dá para ' + (acao === 'tirar' ? 'tirar' : 'pesar') + '. Se colocaram material nele, toque em ENTRAR.';
+      return '';
+    }
+    if (etapa === 'e-nt') return rec.tipo ? '' : 'Toque em BERÇO, TAMBOR ou BAG.';
+    if (etapa === 'e-ta') {
+      if (rec.taraEsc) return '';
+      const t = num($('#n-tara').value);
+      if (t === null) return 'Digite a tara do berço, ou toque em NÃO SEI.';
+      if (!(t > 0)) return 'A tara tem que ser maior que zero.';
+      rec.tara = t; return '';
     }
     if (etapa === 'e-m') return erroM();
     if (etapa === 'e-s') return loteSel ? '' : 'Toque no material onde vai somar, ou em OUTRO MATERIAL.';
@@ -640,35 +728,22 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#bt-voltar').addEventListener('click', function () {
     const lista = etapas(), pos = lista.indexOf(etapa);
     if (pos > 0) irPara(lista[pos - 1]);
+    else if (doColetor) location.href = 'coletor.html?ler=1';
   });
   // qualquer coisa digitada/escolhida apaga o aviso
   document.querySelector('main').addEventListener('input', esconderMsg);
 
-  // ---------- faixa: o que já foi respondido (tocar = voltar à pergunta) ----------
+  // ---------- cabeçalho: recipiente + ação | campo atual (como um leitor profissional) ----------
   function desenharFaixa() {
-    if (etapa === 'fim' || !rec) { $('#faixa').hidden = true; return; }
-    const lista = etapas(), pos = lista.indexOf(etapa), it = [];
-    const add = function (passo, rot, val) { if (val && lista.indexOf(passo) !== -1 && lista.indexOf(passo) < pos) it.push('<button type="button" data-ir="' + passo + '"><small>' + rot + '</small>' + e(val) + '</button>'); };
-    it.push('<button type="button" data-ir="e-r"><small>Ação</small>' + { entrar: '＋ ENTRAR', tirar: '− TIRAR', pesar: '⚖ PESAR', mover: '⇄ MOVER' }[acao] + '</button>');
-    add('e-r', 'Recipiente', rec.novo ? 'Bag novo' : rec.id);
-    add('e-m', acao === 'mover' ? 'Vai para' : 'Fica em', endNovo());
-    if (acao === 'entrar') {
-      const a = alvoO();
-      if (loteSel && loteSel !== 'NOVO') add('e-s', 'Soma em', a ? a.liga + ' · ' + SC.nomeLote(a.lote) : '');
-      add('e-cl', 'Tipo', SC.NOME_CLASSE[novo.classe] || '');
-      if (lista.indexOf('e-cl') === -1 && rec.lotes.length && lista.indexOf('e-lg') !== -1 && lista.indexOf('e-lg') < pos) it.push('<button type="button" data-ir="e-s"><small>Tipo</small>' + e(SC.NOME_CLASSE[rec.classe]) + '</button>');
-      add('e-lg', 'Liga', novo.liga);
-      add('e-dn', 'Dono', novo.donoEsc ? SC.nomeDono(novo.cliente ? novo.dono : SC.DONO_CASA) : '');
-      add('e-lt', 'Lote', novo.lote === null ? '' : SC.nomeLote(novo.lote));
-      add('e-p', 'Entra', liquido() > 0 ? kg(liquido()) + ' kg' : '');
-    } else if (acao === 'tirar') {
-      add('e-t', 'Tira', num($('#tpeso').value) > 0 ? kg(num($('#tpeso').value)) + ' kg' : '');
-      add('e-ds', 'Para', SC.NOME_DESTINO[destTipo] || '');
-    } else if (acao === 'pesar') add('e-p', 'Pesou', liquido() !== null ? kg(liquido()) + ' kg' : '');
-    $('#faixa').innerHTML = it.join('');
-    $('#faixa').hidden = etapa === 'e-r';
+    if (etapa === 'fim') { $('#faixa').hidden = true; return; }
+    const ac = { entrar: '＋ ENTRAR', tirar: '− TIRAR', pesar: '⚖ PESAR', mover: '⇄ MOVER' }[acao];
+    const quem = !rec ? 'SUCATA E RETORNO' : (rec.novo ? nomeNovo().toUpperCase() : rec.id) + ((rec.novo || (acaoEsc && etapa !== 'e-ac')) ? ' · ' + ac : '');
+    let campo = NOME_PASSO[etapa] || '';
+    if (etapa === 'e-dd') campo = { FORNO: 'CORRIDA', VENDA: 'VENDIDO PARA', DEVOLUCAO: 'CLIENTE', OUTRO: 'PARA ONDE' }[destTipo] || campo;
+    if (etapa === 'e-m' && entrarVazio() && vzEsc !== 'muda') campo = 'CONTINUA EM ' + (rec.endereco || '—') + '?';
+    $('#faixa').innerHTML = '<b>' + e(quem) + '</b><span>' + e(campo) + '</span>';
+    $('#faixa').hidden = false;
   }
-  $('#faixa').addEventListener('click', function (ev) { const b = ev.target.closest('[data-ir]'); if (b) irPara(b.dataset.ir); });
 
   // ---------- Lançar da ficha ----------
   $('#bt-ficha').addEventListener('click', function () {
@@ -685,24 +760,32 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   }
 
   // ---------- RECIPIENTE ----------
-  // ＋ BAG NOVO: o código sai sozinho na hora de confirmar (próximo BAG livre), tara 1 kg
+  // ＋ NOVO RECIPIENTE: pergunta o tipo (e a tara, se for berço); o código sai sozinho ao salvar
   function mostrarBagNovo() {
-    $('#r-msg').className = 'msg ok'; $('#r-msg').textContent = 'Bag novo: o sistema vai perguntar onde ele fica e o que entra nele.';
-    $('#r-info').innerHTML = '<h2>BAG NOVO</h2><div class="dados"><div class="dado"><span>Código</span><b>sai sozinho</b></div>' +
-      '<div class="dado"><span>Tara</span><b>' + kg(TARA_BAG) + ' kg</b></div></div><p class="sub" style="margin:0">Para cancelar, digite ou leia o código de outro recipiente.</p>';
+    $('#r-msg').className = 'msg ok'; $('#r-msg').textContent = '';
+    $('#r-info').innerHTML = '<h2>' + e(nomeNovo().toUpperCase()) + '</h2><div class="dados"><div class="dado"><span>Código</span><b>sai sozinho</b></div></div>';
   }
   $('#bt-bagnovo').addEventListener('click', function () {
     limparCampos(true);
-    rec = { id: 'BAG NOVO', novo: true, tipo: 'BAG', tara: TARA_BAG, endereco: '', lotes: [], peso: 0, classe: '', dono: '' };
+    rec = { id: 'NOVO', novo: true, tipo: '', tara: null, taraEsc: false, endereco: '', lotes: [], peso: 0, classe: '', dono: '' };
+    acao = 'entrar'; acaoEsc = true;
     mostrarBagNovo();
     avancar();
   });
+  $('#nt-op').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-nt]'); if (!b) return;
+    rec.tipo = b.dataset.nt; rec.tara = TARA_NOVO[rec.tipo]; rec.taraEsc = false; $('#n-tara').value = '';
+    marcar('#nt-op', 'nt', rec.tipo); escolheuAvanca();
+  });
+  $('#n-tara').addEventListener('input', function () { rec.taraEsc = false; rec.tara = num(this.value); });
+  $('#n-tara').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') avancar(); });
+  $('#bt-semtara').addEventListener('click', function () { rec.tara = null; rec.taraEsc = true; $('#n-tara').value = ''; escolheuAvanca(); });
   function verRec() {
     const id = SC.idRec($('#rec').value), msg = $('#r-msg');
     if (rec && rec.novo && !$('#rec').value.trim()) return;
     rec = id ? recs.find(function (r) { return r.id === id; }) || null : null;
     // Quadro do FIFO (escolher pelo material): só no TIRAR e só enquanto não tem recipiente
-    $('#fifo-box').hidden = acao !== 'tirar' || !!rec;
+    $('#fifo-box').hidden = true;   // a 1ª tela é só ler o recipiente (o aviso do FIFO vem depois)
     if (!id) { $('#r-info').innerHTML = '<div class="vazio-op">O recipiente aparece aqui.</div>'; msg.textContent = ''; }
     else if (!rec) { msg.className = 'msg erro'; msg.textContent = 'Recipiente ' + id + ' não encontrado. Confira o código.'; $('#r-info').innerHTML = '<div class="vazio-op">Recipiente ' + e(id) + ' não encontrado.</div>'; }
     else {
@@ -762,11 +845,10 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     const a = maisAntigosFora(rec);
     $('#ff-ajuda').innerHTML = 'O certo é tirar primeiro o que entrou antes. Você leu o <b>' + e(rec.id) + '</b>, mas tem material igual mais antigo:';
     $('#ff-op').innerHTML = a.map(function (x) {
-      return '<button type="button" class="ff-card" data-ff="' + e(x.rec.id) + '"><b>VOU TIRAR DO ' + e(x.rec.id) + ' (mais antigo)</b>' +
-        '<span>' + e(SC.NOME_CLASSE[x.lote.classe]) + ' ' + e(x.lote.liga) + ' · fica em ' + e(x.rec.endereco || '—') + ' · lote ' + e(SC.nomeLote(x.lote.lote)) +
-        (x.lote.entrada ? ' · entrou ' + e(x.lote.entrada) : '') + ' · ' + kg(x.lote.peso) + ' kg</span></button>';
+      return '<button type="button" class="ff-card" data-ff="' + e(x.rec.id) + '"><b>' + e(x.rec.id) + ' · MAIS ANTIGO</b>' +
+        '<span>' + e(x.lote.liga) + ' · ' + e(x.rec.endereco || '—') + (x.lote.entrada ? ' · ' + e(x.lote.entrada) : '') + '</span></button>';
     }).join('') +
-      '<button type="button" class="ff-card aqui" data-ff=""><b>VOU TIRAR DAQUI MESMO (' + e(rec.id) + ')</b><span>Ex.: precisa desta liga agora. Fica registrado como fora do FIFO.</span></button>';
+      '<button type="button" class="ff-card aqui" data-ff=""><b>' + e(rec.id) + ' · DAQUI MESMO</b><span>fora do FIFO</span></button>';
   }
   $('#ff-op').addEventListener('click', function (ev) {
     const b = ev.target.closest('[data-ff]'); if (!b) return;
@@ -901,8 +983,10 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#p-modo').querySelectorAll('[data-b]').forEach(function (b) { b.classList.toggle('on', (b.dataset.b === '1') === bruto); });
     const nomeR = (SC.NOME_REC[rec.tipo] || '').toLowerCase();
     $('#p-tit').textContent = acao === 'pesar' ? 'Quanto pesa o ' + nomeR + ' agora?' : 'Quantos kg entraram?';
+    $('#p-modo').querySelector('[data-b="1"]').innerHTML = 'COM O ' + (nomeR || 'recipiente').toUpperCase() + '<small>tara ' + (temTara ? kg(rec.tara) : '') + ' kg</small>';
+    $('#p-modo').querySelector('[data-b="0"]').innerHTML = 'SÓ O MATERIAL';
     $('#p-sub').textContent = acao === 'pesar' ? 'Pese e digite o peso. O sistema corrige o saldo.' : 'Pese o material que você colocou e digite o peso.' + (temTara ? ' Pesou junto com o ' + nomeR + '? Toque em COM O RECIPIENTE.' : '');
-    $('#p-rot').textContent = bruto ? 'Peso com o recipiente (kg) — tara ' + kg(rec.tara) + ' kg' : (acao === 'pesar' ? 'Peso só do material (kg)' : 'Peso que entrou (kg)');
+    $('#p-rot').textContent = bruto ? 'Peso com o ' + nomeR + ' (kg)' : 'Peso (kg)';
     atualizarP();
   }
   function erroP() {
@@ -916,6 +1000,13 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   function atualizarP() {
     const l = liquido();
     $('#p-msg').textContent = '';
+    if (acao === 'entrar') {
+      const a0 = alvoO(), at0 = a0 && a0.existe ? rec.lotes.find(function (x) { return x.id === loteSel; }).peso : 0;
+      $('#p-fica').innerHTML = l > 0 ? (bruto ? 'Só o material: <b>' + kg(l) + ' kg</b> · ' : '') + 'Vai ficar: <b>' + kg(at0 + l) + ' kg</b>' : '';
+    } else {
+      const d0 = l === null ? null : Math.round((l - rec.peso) * 10) / 10;
+      $('#p-fica').innerHTML = d0 === null ? 'No sistema: <b>' + kg(rec.peso) + ' kg</b>' : 'Diferença: <b>' + (d0 > 0 ? '+ ' : d0 < 0 ? '− ' : '') + kg(Math.abs(d0)) + ' kg</b>';
+    }
     if (acao === 'entrar') {
       const a = alvoO(), atual = a && a.existe ? rec.lotes.find(function (x) { return x.id === loteSel; }).peso : 0;
       $('#p-res').innerHTML = '<div class="tot"><div>' + e(a.liga) + ' · ' + e(SC.nomeLote(a.lote)) + ' agora<b>' + kg(atual) + ' kg</b></div>' +
@@ -947,6 +1038,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   function atualizarT() {
     const p = num($('#tpeso').value);
     $('#t-msg').textContent = '';
+    $('#t-fica').innerHTML = p > 0 ? 'Vai ficar: <b>' + kg(Math.max(rec.peso - p, 0)) + ' kg</b>' : 'Tem: <b>' + kg(rec.peso) + ' kg</b>';
     const tudo = p !== null && Math.abs(p - rec.peso) <= 0.05;
     const partes = p > 0 ? (tudo ? rec.lotes.map(function (l) { return l.peso; }) : dividir(rec.lotes, Math.min(p, rec.peso))) : null;
     $('#t-res').innerHTML = '<div class="tot"><div>Tem agora<b>' + kg(rec.peso) + ' kg</b></div><div>Tira<b class="verm">' + (p > 0 ? '− ' + kg(p) + ' kg' : '—') + '</b></div>' +
@@ -969,7 +1061,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     const c = DET_DEST[destTipo];
     $('#dd-tit').textContent = c.tit; $('#dd-ajuda').textContent = c.ajuda;
     $('#dest').inputMode = c.num ? 'numeric' : 'text';
-    $('#dest').placeholder = c.num ? 'Nº DA CORRIDA' : '';
+    $('#dest').placeholder = c.ph;
     $('#bt-dd-pular').hidden = !c.pular; $('#bt-dd-pular').textContent = c.pular;
     setTimeout(function () { $('#dest').focus(); }, 30);
   }
@@ -1000,11 +1092,13 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       $('#m-perg').querySelectorAll('[data-fica]').forEach(function (b) { b.classList.toggle('on', (b.dataset.fica === '1') === (vzEsc === 'fica') && !!vzEsc); });
     }
     const nomeR = (SC.NOME_REC[rec.tipo] || '').toLowerCase();
-    $('#m-tit').textContent = rec.novo ? 'Onde o bag novo vai ficar?' : (vz ? 'Onde o ' + nomeR + ' vai ficar?' : 'Para onde foi o ' + rec.id + '? (está em ' + (rec.endereco || '—') + ')');
+    $('#m-tit').textContent = rec.novo ? 'Onde o ' + nomeNovo().toLowerCase() + ' vai ficar?' :
+      (vz ? (vzEsc === 'muda' ? 'Onde o ' + rec.id + ' vai ficar?' : 'O ' + rec.id + ' continua em ' + (rec.endereco || '—') + '?') : 'Para onde foi o ' + rec.id + '? (está em ' + (rec.endereco || '—') + ')');
+    $('#m-perg-txt').hidden = true;
     $('#m-res').innerHTML = !$('#m-esc').hidden && (mv.rua || n) ? (n ? 'Vai para <b>' + e(n) + '</b>' : '<span class="mut">' + (mv.rua === 'OUTRO' ? 'escreva o lugar' : !mv.andar ? 'agora o andar' : 'agora a posição') + '</span>') : '';
   }
   function erroM() {
-    if (entrarVazio() && !vzEsc) return 'Toque em CONTINUA AQUI ou em MUDOU DE LUGAR.';
+    if (entrarVazio() && !vzEsc) return 'Toque em SIM, CONTINUA ou em NÃO, MUDOU.';
     const n = endNovo();
     if (!n) {
       if (mv.rua === 'OUTRO') return 'Escreva o nome do lugar.';
@@ -1039,20 +1133,22 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   const BT = { entrar: ['SALVAR ENTRADA', ''], tirar: ['SALVAR SAÍDA', 'saida'], pesar: ['SALVAR PESAGEM', 'pesar'], mover: ['SALVAR MUDANÇA', 'mover'] };
   function desenharC() {
     $('#bt-reg').textContent = BT[acao][0]; $('#bt-reg').className = 'reg ' + BT[acao][1];
-    const df = dataFicha(), nome = rec.novo ? 'BAG NOVO' : rec.id;
+    const df = dataFicha(), nome = rec.novo ? nomeNovo().toUpperCase() : rec.id;
     const quando = ficha ? '<div class="dado inteiro"><span>Da ficha · aconteceu em</span><b>' + (df ? e(df.slice(8, 10) + '/' + df.slice(5, 7) + '/' + df.slice(0, 4) + ' ' + df.slice(11)) : '<span class="verm">informe a data e a hora no alto</span>') + '</b></div>' : '';
     let frase = '', det = quando ? '<div class="dados">' + quando + '</div>' : '', tot = '';
     if (acao === 'entrar') {
       const a = alvoO(), l = liquido(), atual = a.existe ? rec.lotes.find(function (x) { return x.id === loteSel; }).peso : 0;
       frase = 'Você vai <b>COLOCAR ' + kg(l) + ' kg</b> de <b>' + e((SC.NOME_CLASSE[a.classe] || '').toUpperCase() + ' ' + a.liga) + '</b> (' + (a.lote ? 'lote ' + e(a.lote) : 'sem lote') + ', ' + e(SC.nomeDono(a.dono)) + ') no <b>' + e(nome) + '</b>.';
-      if (rec.novo) frase += ' O bag novo fica em <b>' + e(endNovo()) + '</b>.';
+      if (rec.novo) frase += ' O ' + e(nomeNovo().toLowerCase()) + ' fica em <b>' + e(endNovo()) + '</b>' + (rec.tipo === 'BERCO' ? ', ' + (rec.tara === null ? 'sem tara' : 'tara ' + kg(rec.tara) + ' kg') : '') + '. O código sai sozinho.';
       else if (entrarVazio() && endNovo() !== rec.endereco) frase += ' O ' + e(rec.id) + ' muda de <b>' + e(rec.endereco || '—') + '</b> para <b>' + e(endNovo()) + '</b>.';
+      if (atual > 0) frase += '<br>Vai ficar: <b>' + kg(atual + l) + ' kg</b>.';
       tot = '<div>Entra<b class="verde">+ ' + kg(l) + ' kg</b></div><div>' + e(a.liga) + ' vai ficar com<b>' + kg(atual + l) + ' kg</b></div>';
     } else if (acao === 'tirar') {
       const p = num($('#tpeso').value), d = $('#dest').value.trim();
       const mats = rec.lotes.map(function (l) { return (SC.NOME_CLASSE[l.classe] || '').toUpperCase() + ' ' + l.liga; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(' + ');
       frase = 'Você vai <b>TIRAR ' + kg(p) + ' kg</b> de <b>' + e(mats) + '</b> do <b>' + e(rec.id) + '</b> para <b>' + e((SC.NOME_DESTINO[destTipo] || '').toUpperCase()) + '</b>' +
         (d ? ' (' + (destTipo === 'FORNO' ? 'corrida ' : '') + e(d) + ')' : '') + '.';
+      frase += '<br>Vai ficar: <b>' + kg(Math.max(rec.peso - p, 0)) + ' kg</b>.';
       if (fifoEsc.rec === rec.id && fifoEsc.escolha === 'aqui') frase += '<br><span class="verm" style="font-size:16px">Fora do FIFO: tem material mais antigo em outro recipiente.</span>';
       if (rec.lotes.length > 1) { const pt = Math.abs(p - rec.peso) <= 0.05 ? rec.lotes.map(function (l) { return l.peso; }) : dividir(rec.lotes, p); det += tabLotes(rec.lotes, { tit: 'Sai', val: function (x, i) { return kg(pt[i]); } }); }
       tot = '<div>Tem<b>' + kg(rec.peso) + ' kg</b></div><div>Tira<b class="verm">− ' + kg(p) + ' kg</b></div><div>Vai ficar<b class="verde">' + kg(Math.max(rec.peso - p, 0)) + ' kg</b></div>';
@@ -1066,7 +1162,30 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       frase = 'O <b>' + e(rec.id) + '</b> vai de <b>' + e(rec.endereco || '—') + '</b> para <b>' + e(endNovo()) + '</b>.';
       tot = '<div>Estava em<b>' + e(rec.endereco || '—') + '</b></div><div>Vai para<b>' + e(endNovo()) + '</b></div>';
     }
-    $('#c-frase').innerHTML = frase; $('#c-det').innerHTML = det; $('#c-tot').innerHTML = tot;
+    // confirmar: só os dados, grandes (sem frase)
+    const kv = [];
+    const lin = function (k, v, cl) { if (v) kv.push('<div class="kv' + (cl ? ' ' + cl : '') + '"><span>' + k + '</span><b>' + v + '</b></div>'); };
+    lin('Recipiente', e(nome));
+    if (acao === 'entrar') {
+      const a2 = alvoO(), l2 = liquido(), at2 = a2.existe ? rec.lotes.find(function (x) { return x.id === loteSel; }).peso : 0;
+      if (rec.novo || (entrarVazio() && endNovo() !== rec.endereco)) lin('Lugar', e(endNovo()));
+      if (rec.novo && rec.tipo === 'BERCO') lin('Tara', rec.tara === null ? 'sem tara' : kg(rec.tara) + ' kg');
+      lin('Material', e(SC.NOME_CLASSE[a2.classe] + ' ' + a2.liga + (SC.ehCliente(a2.dono) ? ' · ' + a2.dono : '')));
+      lin('Lote', e(a2.lote ? a2.lote : 'sem lote'));
+      lin('Entra', '+ ' + kg(l2) + ' kg', 'verde');
+      if (at2 > 0) lin('Fica', kg(at2 + l2) + ' kg');
+    } else if (acao === 'tirar') {
+      const p2 = num($('#tpeso').value), d2 = $('#dest').value.trim();
+      lin('Sai', '− ' + kg(p2) + ' kg', 'verm');
+      lin('Destino', e(SC.NOME_DESTINO[destTipo] + (d2 ? ' · ' + d2 : '')));
+      lin('Fica', kg(Math.max(rec.peso - p2, 0)) + ' kg');
+      if (fifoEsc.rec === rec.id && fifoEsc.escolha === 'aqui') lin('FIFO', 'fora do FIFO', 'verm');
+    } else if (acao === 'pesar') {
+      const l3 = liquido(), d3 = Math.round((l3 - rec.peso) * 10) / 10;
+      lin('Pesou', kg(l3) + ' kg'); lin('No sistema', kg(rec.peso) + ' kg');
+      lin('Diferença', (d3 > 0 ? '+ ' : d3 < 0 ? '− ' : '') + kg(Math.abs(d3)) + ' kg', d3 < 0 ? 'verm' : 'verde');
+    } else { lin('De', e(rec.endereco || '—')); lin('Para', e(endNovo())); }
+    $('#c-frase').innerHTML = kv.join(''); $('#c-det').innerHTML = det; $('#c-tot').innerHTML = tot;
   }
   $('#bt-reg').addEventListener('click', async function () {
     const df = dataFicha();
@@ -1075,9 +1194,9 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     const d = { idReq: Api.idReq(), id_rec: rec.id, data_fato: df };
     let rota = '';
     if (acao === 'entrar' && rec.novo) {
-      rota = 'sucNovoBag';
+      rota = 'sucNovoRecipiente';
       const a = alvoO();
-      delete d.id_rec;
+      delete d.id_rec; d.tipo = rec.tipo; d.tara = rec.tara === null ? '' : rec.tara;
       d.endereco = endNovo(); d.classe = a.classe; d.liga = a.liga; d.lote = a.lote; d.dono = a.dono;
       d.peso = num($('#peso').value); d.bruto = bruto;
     } else if (acao === 'entrar') {
@@ -1097,7 +1216,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       const nr = r.recipiente;
       ultimoRec = r.descartado ? null : nr;   // bag descartado não tem etiqueta do material
       const txt = {
-        entrar: rec.novo ? 'Bag novo ' + nr.id + ' em ' + nr.endereco + ' com ' + kg(r.peso) + ' kg.' : 'Entrou ' + kg(r.peso) + ' kg em ' + nr.id + '. Agora tem ' + kg(nr.peso) + ' kg' +
+        entrar: rec.novo ? nomeNovo() + ' ' + nr.id + ' em ' + nr.endereco + ' com ' + kg(r.peso) + ' kg. Imprima a etiqueta mestre.' : 'Entrou ' + kg(r.peso) + ' kg em ' + nr.id + '. Agora tem ' + kg(nr.peso) + ' kg' +
           (nr.endereco !== rec.endereco ? ', em ' + nr.endereco + ' (estava em ' + (rec.endereco || '—') + ')' : '') + '.',
         tirar: 'Saiu ' + kg(d.peso) + ' kg de ' + nr.id + ' (' + SC.NOME_DESTINO[destTipo] + '). Ficou ' + kg(nr.peso) + ' kg.' +
           (r.foraFifo && r.foraFifo.length ? ' Registrado fora do FIFO (mais antigo: ' + r.foraFifo.map(function (f) { return f.liga + ' ' + f.idRec; }).join(', ') + ').' : ''),
@@ -1110,7 +1229,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       guardarBase({ recipientes: recs, sugestoes: sug, grupos: grupos, hoje: hoje });   // leitor já volta com o saldo novo
       carregar();
       $('#bt-mat').hidden = !!r.descartado;
-      $('#bt-mestre').hidden = rota !== 'sucNovoBag';   // bag novo ainda não tem a etiqueta mestre
+      $('#bt-mestre').hidden = rota !== 'sucNovoRecipiente';   // recipiente novo ainda não tem a etiqueta mestre
       mostrarFim({ entrar: 'Entrada salva', tirar: 'Saída salva', pesar: 'Pesagem salva', mover: 'Mudança salva' }[acao], e(txt) +
         (r.descartado ? '<br><b>' + e(nr.id) + ' esvaziado e descartado.</b>' : '') + (ficha ? '<br><span class="tg fic">da ficha</span>' : ''));
     } catch (err) {
@@ -1130,7 +1249,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     loteSel = ''; novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false, donoEsc: false }; bruto = false;
     destTipo = ''; fifoEsc = { rec: '', escolha: '' }; mv = { rua: '', andar: '', pos: '' }; mvDe = ''; vzEsc = '';
     ['#peso', '#tpeso', '#dest', '#m-outro', '#o-liga', '#o-cli', '#o-lote'].concat(tudo ? ['#rec'] : []).forEach(function (s) { $(s).value = ''; });
-    if (tudo) { rec = null; $('#r-msg').textContent = ''; }
+    if (tudo) { rec = null; acaoEsc = false; $('#r-msg').textContent = ''; }
   }
   $('#bt-novo').addEventListener('click', function () {
     limparCampos(true);
