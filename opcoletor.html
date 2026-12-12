@@ -18,11 +18,11 @@
 .faixa span { font-size: 14.5px; font-weight: 800; color: var(--destaque); letter-spacing: .5px; text-align: right; white-space: nowrap; }
 .bp { height: 5px; border-radius: 99px; background: var(--painel-2); overflow: hidden; margin-top: 10px; }
 .bp i { display: block; height: 100%; background: var(--destaque); border-radius: 99px; transition: width .2s; }
-.info { display: grid; gap: 6px; padding: 18px 2px 4px; }
-.info .cli { font-size: 19px; font-weight: 800; line-height: 1.25; }
-.info .prod { font-size: 16px; color: var(--texto-suave); line-height: 1.3; }
-.info .onde { font-size: 17px; color: var(--texto-suave); margin-top: 4px; }
-.info .onde b { color: var(--texto); font-size: 19px; }
+.info { display: grid; grid-template-columns: minmax(0, 1fr); padding: 6px 0 0; min-width: 0; }
+.info .kv { min-width: 0; }
+/* informações da OP no mesmo estilo da tela de confirmar: rótulo | valor, separados por linha */
+.info .kv span { flex: none; }
+.info .kv b { flex: 1; font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; text-align: right; }
 .etapa { display: none; gap: 14px; margin-top: 16px; }
 .etapa.ativa { display: grid; }
 .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -56,8 +56,8 @@ html.tema-claro .msg-g { color: #b91c1c; }
   .col { gap: 10px; }
   .faixa { padding: 10px 14px; }
   .bp { margin-top: 6px; }
-  .info { padding: 6px 2px 0; gap: 2px; }
-  .info .cli { font-size: 17px; } .info .prod { font-size: 15px; } .info .onde { font-size: 15px; margin-top: 2px; } .info .onde b { font-size: 17px; }
+  .info .kv { padding: clamp(6px, 1.1dvh, 14px) 2px; }
+  .info .kv b { font-size: 18px; }
   .etapa { margin-top: 8px; gap: 10px; }
   .g2 { gap: 10px; }
   .op-b { min-height: clamp(52px, 8.4dvh, 92px); font-size: 18px; }
@@ -152,12 +152,13 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
     return;
   }
   $('#carregando').hidden = true; $('#tela').hidden = false;
-  $('#f-info').innerHTML = (op.cliente ? '<div class="cli">' + e(op.cliente) + '</div>' : '') +
-    '<div class="prod">' + e(op.codigo) + (op.descricao ? ' · ' + e(op.descricao) : '') + '</div>' +
-    (op.atual ? '<div class="onde">Está em: <b>' + e(op.atual) + '</b></div>' : '');
+  const kvInfo = function (r, v) { return v ? '<div class="kv"><span>' + e(r) + '</span><b title="' + e(v) + '">' + e(v) + '</b></div>' : ''; };
+  // cliente: inteiro se couber, senão o 1º e o 2º nome (mesma regra da etiqueta mestre)
+  const cli = String(op.cliente || '').trim().length <= 20 ? op.cliente : String(op.cliente).trim().split(/\s+/).slice(0, 2).join(' ');
+  $('#f-info').innerHTML = kvInfo('Cliente', cli) + kvInfo('Item', op.codigo) + kvInfo('Está em', op.atual);
 
   function cabecalho(campo, pct) {
-    $('#f-op').textContent = 'OP ' + op.op + (proc ? ' · ' + proc.processo : ' · ' + op.codigo);
+    $('#f-op').textContent = 'OP ' + op.op + (proc ? ' · ' + proc.processo : '');   // o item já está nas linhas abaixo
     $('#f-campo').textContent = campo;
     $('#f-bp').style.width = pct + '%';
   }
