@@ -78,13 +78,19 @@ const ColetorOP = (function () {
   function fila() { return ler('opfila') || []; }
   function salvarFila(f) { gravar('opfila', f); }
   // item: { idReq, id_item, processo, qtd, texto }
+  //   ou { idReq, acao, dados, texto, ids: [id_item…], processo, bips: ['PROC|ETIQUETA'…] } (contar moldes)
   function enfileirar(item) {
     const f = fila();
     f.push(Object.assign({ t: Date.now(), estado: 'fila' }, item));
     salvarFila(f);
     // a base já mostra a OP no processo novo (o servidor confirma na próxima renovação)
     const g = ler('opbase');
-    if (g && g.r) { g.r.ops.forEach(function (o) { if (o.id_item === item.id_item) o.atual = item.processo; }); gravar('opbase', g); }
+    if (g && g.r) {
+      const ids = item.ids || [item.id_item];
+      g.r.ops.forEach(function (o) { if (ids.indexOf(o.id_item) !== -1) o.atual = item.processo; });
+      if (item.bips) g.r.moldeBips = (g.r.moldeBips || []).concat(item.bips);
+      gravar('opbase', g);
+    }
   }
   let enviando = null;
   function processar() {
@@ -95,7 +101,9 @@ const ColetorOP = (function () {
         const it = f.filter(function (x) { return x.estado === 'fila'; })[0];
         if (!it) break;
         try {
-          const r = await Api.chamar('opColetorApontar', { idReq: it.idReq, id_item: it.id_item, processo: it.processo, qtd: it.qtd });
+          const r = it.acao
+            ? await Api.chamar(it.acao, Object.assign({}, it.dados, { idReq: it.idReq }))
+            : await Api.chamar('opColetorApontar', { idReq: it.idReq, id_item: it.id_item, processo: it.processo, qtd: it.qtd });
           atualizarItem(it.idReq, { estado: 'ok', id: r.id || '', okEm: Date.now() });
         } catch (e) {
           if (e.codigo === 'SEM_CONEXAO' || e.codigo === 'ERRO_INTERNO' || e.codigo === 'SESSAO_EXPIRADA') break;   // tenta de novo depois
@@ -125,6 +133,27 @@ const ColetorOP = (function () {
     atualizar().catch(function () {});
     avisar();
   }
+  // ---------- contar moldes (etiqueta do molde: M-3112-LD-5 / M-3112-5) ----------
+  function lerMolde(txt) {
+    let t = String(txt || '').trim();
+    const q = /[?&](etq|c)=([^&#\s]+)/i.exec(t);
+    if (q) { try { t = decodeURIComponent(q[2]); } catch (e) { t = q[2]; } }
+    const m = /^M-?0*(\d+)-(?:(LD|LE)-)?(\d+)$/.exec(t.toUpperCase().replace(/\s+/g, ''));
+    return m ? { op: m[1], lado: m[2] || '', n: Number(m[3]), codigo: 'M-' + m[1] + '-' + (m[2] ? m[2] + '-' : '') + Number(m[3]) } : null;
+  }
+  function opDoMolde(c) {
+    const b = base();
+    if (!b || !c) return null;
+    const a = b.ops.filter(function (o) { return o.op === c.op; });
+    return a[a.length - 1] || null;
+  }
+  // já bipada neste processo? (servidor + o que está na fila deste aparelho)
+  function moldeBipado(processo, codigo) {
+    const b = base();
+    const k = processo + '|' + codigo;
+    return !!(b && (b.moldeBips || []).indexOf(k) !== -1);
+  }
+
   function pendentes() { return fila().filter(function (x) { return x.estado === 'fila'; }); }
   function erros() { return fila().filter(function (x) { return x.estado === 'erro'; }); }
   function descartarErro(idReq) { salvarFila(fila().filter(function (x) { return x.idReq !== idReq; })); avisar(); }
@@ -204,7 +233,7 @@ const ColetorOP = (function () {
     });
   }
 
-  return { telaCelular: telaCelular, cabecalho: cabecalho, base: base, atualizar: atualizar, atualizarSeVelha: atualizarSeVelha, acharCodigo: acharCodigo, dadosAbrir: dadosAbrir,
+  return { lerMolde: lerMolde, opDoMolde: opDoMolde, moldeBipado: moldeBipado, telaCelular: telaCelular, cabecalho: cabecalho, base: base, atualizar: atualizar, atualizarSeVelha: atualizarSeVelha, acharCodigo: acharCodigo, dadosAbrir: dadosAbrir,
            enfileirar: enfileirar, processar: processar, desfazer: desfazer, pendentes: pendentes, erros: erros,
            descartarErro: descartarErro, aoMudar: aoMudar, ocupado: function () { return !!enviando; } };
 })();

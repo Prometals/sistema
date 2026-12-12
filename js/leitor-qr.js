@@ -31,6 +31,8 @@ window.LeitorQR = (function () {
     '.lqr-luz{position:absolute;right:10px;top:10px;width:52px;height:52px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;display:grid;place-items:center;cursor:pointer;z-index:2}' +
     '.lqr-luz svg{width:26px;height:26px}.lqr-luz.on{background:#facc15;color:#111}' +
     '.lqr-txt{color:#fff;font:700 15px system-ui,sans-serif;text-align:center}' +
+    '.lqr-cont{color:#fff;font:800 56px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:center}.lqr-cont small{display:block;font:800 13px system-ui,sans-serif;letter-spacing:1px;opacity:.75;margin-top:4px}' +
+    '.lqr-txt.verde{color:#4ade80}.lqr-txt.amarelo{color:#facc15}.lqr-txt.vermelho{color:#f87171}' +
     '.lqr-bt{height:52px;min-width:200px;border-radius:12px;border:0;background:#fff;color:#111;font:800 15px system-ui,sans-serif;cursor:pointer}';
   const MANTER_MS = 30000;    // câmera continua ligada depois de ler (próxima etiqueta abre na hora)
   const TRAVOU_MS = 2000;     // imagem parada por mais que isso = religa a câmera
@@ -85,16 +87,18 @@ window.LeitorQR = (function () {
       o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.13);
     } catch (e) { /* ignora */ }
   }
-  function piscar() {
+  const CORES = { verde: 'rgba(22,163,74,.6)', amarelo: 'rgba(234,179,8,.65)', vermelho: 'rgba(220,38,38,.65)' };
+  function piscar(cor) {
     const d = document.createElement('div');
-    d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(22,163,74,.6);pointer-events:none;transition:opacity .5s ease';
+    d.style.cssText = 'position:fixed;inset:0;z-index:10000;background:' + (CORES[cor] || CORES.verde) + ';pointer-events:none;transition:opacity .5s ease';
     document.body.appendChild(d);
     requestAnimationFrame(function () { requestAnimationFrame(function () { d.style.opacity = '0'; }); });
     setTimeout(function () { d.remove(); }, 600);
   }
-  function avisarLeu() {
-    piscar(); bip();
-    try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) { /* ignora */ }
+  function avisarLeu(cor) {
+    piscar(cor); bip();
+    if (cor && cor !== 'verde') setTimeout(bip, 160);   // aviso: bip duplo
+    try { if (navigator.vibrate) navigator.vibrate(cor && cor !== 'verde' ? [80, 60, 80] : 80); } catch (e) { /* ignora */ }
   }
   function temLuz() {
     const tr = fluxo && fluxo.getVideoTracks()[0];
@@ -109,7 +113,12 @@ window.LeitorQR = (function () {
   document.addEventListener('visibilitychange', function () { if (document.hidden && !aberto) pararFluxo(); });
   window.addEventListener('pagehide', pararFluxo);
 
-  function abrir() {
+  // opc.continuo(texto) → { cor, texto, contador, fechar }: modo bipar um atrás do
+  // outro (contar moldes). A janela fica aberta; cada leitura chama continuo().
+  // fechar: true fecha devolvendo o texto (ex.: etiqueta repetida → a página pergunta).
+  // opc.botao: texto do botão de baixo (padrão CANCELAR); opc.contador: número inicial.
+  function abrir(opc) {
+    opc = opc || {};
     return new Promise(function (resolver) {
       if (aberto) { resolver(null); return; }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -124,7 +133,8 @@ window.LeitorQR = (function () {
       fundo.className = 'lqr-fundo';
       fundo.innerHTML = '<div class="lqr-caixa"><video playsinline muted autoplay></video><div class="lqr-mira"></div>' +
         '<button type="button" class="lqr-luz" title="Lanterna" hidden>' + ICONE_LUZ + '</button></div>' +
-        '<div class="lqr-txt">Aponte a câmera para o QR da etiqueta</div><button type="button" class="lqr-bt">CANCELAR</button>';
+        (opc.continuo ? '<div class="lqr-cont">' + (opc.contador || 0) + '<small>' + (opc.rotulo || 'LIDOS') + '</small></div>' : '') +
+        '<div class="lqr-txt">' + (opc.texto || 'Aponte a câmera para o QR da etiqueta') + '</div><button type="button" class="lqr-bt">' + (opc.botao || 'CANCELAR') + '</button>';
       document.body.appendChild(fundo);
       const video = fundo.querySelector('video'), btLuz = fundo.querySelector('.lqr-luz'), txt = fundo.querySelector('.lqr-txt');
       const canvas = document.createElement('canvas');
@@ -141,7 +151,7 @@ window.LeitorQR = (function () {
         fundo.remove();
         // câmera continua ligada por um tempo: a próxima leitura abre na hora
         if (fluxo) desligar = setTimeout(pararFluxo, document.hidden ? 0 : MANTER_MS);
-        if (valor) { ultimo = { txt: valor, t: Date.now() }; avisarLeu(); }
+        if (valor && !opc.continuo) { ultimo = { txt: valor, t: Date.now() }; avisarLeu(); }
         resolver(valor);
       }
       function tecla(ev) { if (ev.key === 'Escape') fechar(null); }
@@ -152,7 +162,17 @@ window.LeitorQR = (function () {
       // A mesma etiqueta lida logo em seguida (ainda na frente da câmera) é ignorada por 1,5 s
       function aceitar(v) {
         if (!v) return false;
-        if (v === ultimo.txt && Date.now() - ultimo.t < 1500) return false;
+        if (v === ultimo.txt && Date.now() - ultimo.t < (opc.continuo ? 2500 : 1500)) return false;
+        if (opc.continuo) {
+          ultimo = { txt: v, t: Date.now() };
+          let r = null;
+          try { r = opc.continuo(v) || {}; } catch (e) { r = { cor: 'vermelho', texto: 'Erro ao ler.' }; }
+          avisarLeu(r.cor || 'verde');
+          if (r.texto) { txt.textContent = r.texto; txt.className = 'lqr-txt ' + (r.cor || 'verde'); }
+          if (r.contador !== undefined) { const c = fundo.querySelector('.lqr-cont'); if (c) c.firstChild.nodeValue = r.contador; }
+          if (r.fechar) { fechar(v); return true; }
+          return false;
+        }
         fechar(v); return true;
       }
 

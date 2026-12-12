@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contar moldes · Prometals</title>
+<link rel="stylesheet" href="css/tema.css">
+<link rel="stylesheet" href="css/sistema.css">
+<style>
+/* Mesmo padrão do apontamento da OP (opcoletor.html): faixa, linhas rótulo | valor, botões grandes */
+.col { max-width: 640px; margin: 0 auto; display: grid; gap: 18px; }
+.col > *, #tela > * { min-width: 0; }
+.faixa { display: flex; flex-wrap: wrap; row-gap: 6px; align-items: center; justify-content: space-between; gap: 10px; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 16px; }
+.faixa b { font-size: 20px; font-weight: 800; min-width: 0; }
+.faixa span { flex-shrink: 0; margin-left: auto; font-size: 14.5px; font-weight: 800; color: var(--destaque); letter-spacing: .5px; text-align: right; white-space: nowrap; }
+.bp { height: 5px; border-radius: 99px; background: var(--painel-2); overflow: hidden; margin-top: 10px; }
+.bp i { display: block; height: 100%; background: var(--destaque); border-radius: 99px; transition: width .2s; }
+.etapa { display: none; gap: 14px; margin-top: 16px; }
+.etapa.ativa { display: grid; }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.g2 .op-b:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.op-b { min-height: 92px; border-radius: 14px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 19px; line-height: 1.2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; text-align: center; padding: 8px; }
+.op-b.on { background: color-mix(in srgb, var(--destaque) 22%, var(--painel-2)); border: 2px solid var(--destaque); color: var(--destaque); }
+.dica-p { text-align: center; color: var(--texto-suave); font-weight: 700; font-size: 15px; margin: 4px 0 0; }
+/* contador grande */
+.cont { text-align: center; padding: 10px 0 4px; }
+.cont b { display: block; font-size: 88px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--texto); }
+.cont span { display: block; margin-top: 6px; font-size: 14px; font-weight: 800; letter-spacing: 1px; color: var(--texto-suave); }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 2px; border-bottom: 1px solid var(--linha); min-width: 0; }
+.kv span { flex: none; font-size: 14px; font-weight: 800; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .5px; }
+.kv b { font-size: 24px; font-weight: 800; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kv.verde b { color: #34d399; } html.tema-claro .kv.verde b { color: #15803d; }
+.kv.verm b { color: #f87171; } html.tema-claro .kv.verm b { color: #b91c1c; }
+.lista { display: grid; }
+.lista .vazio { text-align: center; color: var(--texto-suave); font-weight: 700; padding: 14px 0; border-bottom: 1px solid var(--linha); }
+.ultimo { min-height: 24px; text-align: center; font-weight: 800; font-size: 16px; color: var(--texto-suave); }
+.ultimo.ok { color: #34d399; } .ultimo.erro { color: #f87171; }
+html.tema-claro .ultimo.ok { color: #15803d; } html.tema-claro .ultimo.erro { color: #b91c1c; }
+.grande { height: 76px; border-radius: 14px; border: 0; font: inherit; font-weight: 800; font-size: 21px; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.grande.azul { background: var(--destaque); color: #fff; }
+.grande.verde { background: #16a34a; color: #fff; }
+.grande.cinza { background: var(--painel-2); border: 1px solid var(--borda); color: var(--texto); font-size: 19px; }
+.grande.amar { background: #ca8a04; color: #fff; }
+.grande:disabled { opacity: .55; cursor: wait; }
+.grande svg { width: 28px; height: 28px; }
+.dig { display: flex; gap: 10px; }
+.dig input { flex: 1; min-width: 0; height: 58px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 20px; font-weight: 800; text-align: center; text-transform: uppercase; }
+.dig button { height: 58px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; cursor: pointer; }
+.lk-dig { background: none; border: 0; color: var(--texto-suave); font: inherit; font-weight: 700; font-size: 14px; text-decoration: underline; cursor: pointer; padding: 4px; justify-self: center; }
+/* etiqueta repetida */
+.rep { border: 2px solid #ca8a04; border-radius: 14px; padding: 18px 16px; text-align: center; display: grid; gap: 6px; background: rgba(202,138,4,.10); }
+.rep .ic { font-size: 34px; line-height: 1; color: #eab308; }
+.rep b { font-size: 22px; } .rep code { font-size: 20px; font-weight: 800; letter-spacing: .5px; }
+.rep p { margin: 0; color: var(--texto-suave); font-size: 14.5px; font-weight: 700; line-height: 1.35; }
+.aviso { border: 1px solid var(--destaque); border-radius: 12px; padding: 22px 16px; text-align: center; display: grid; gap: 8px; }
+.aviso .ic { font-size: 40px; color: var(--destaque); line-height: 1; }
+.aviso b { font-size: 19px; } .aviso p { margin: 0; color: var(--texto-suave); font-size: 14px; }
+.msg-g { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: rgba(220,38,38,.14); border: 2px solid #dc2626; color: #fca5a5; font-size: 17px; font-weight: 800; line-height: 1.35; }
+html.tema-claro .msg-g { color: #b91c1c; }
+.rod { display: flex; justify-content: space-between; gap: 10px; margin-top: 22px; }
+.bn { height: 58px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; color: var(--texto); }
+.bn.pri { background: #16a34a; border-color: #16a34a; color: #fff; min-width: 170px; }
+#e-conf .grande { margin-top: 10px; }
+.carregando { text-align: center; color: var(--texto-suave); padding: 40px 0; font-weight: 700; }
+/* ---------- celular: tudo cabe na tela, sem rolar; sobra de altura vai para os espaços ---------- */
+@media (max-width: 900px) {
+  main.conteudo { padding-top: 10px; padding-bottom: 6px; }
+  .col { gap: 10px; }
+  .faixa { padding: 10px 14px; }
+  .bp { margin-top: 6px; }
+  .etapa { margin-top: clamp(8px, 2dvh, 22px); gap: clamp(10px, 2.2dvh, 22px); }
+  .g2 { gap: 10px; }
+  .op-b { min-height: clamp(64px, 12dvh, 110px); font-size: 19px; }
+  .cont { padding: clamp(0px, 1.5dvh, 14px) 0 0; }
+  .cont b { font-size: clamp(64px, 12dvh, 104px); }
+  .kv { padding: clamp(8px, 1.6dvh, 16px) 2px; }
+  .kv b { font-size: 21px; }
+  .grande { height: clamp(58px, 9.5dvh, 80px); }
+  .rod { margin-top: clamp(8px, 1.6dvh, 18px); }
+  .bn { height: 52px; }
+  /* a tela ocupa a altura toda: a sobra é dividida entre os blocos (nada amontoado em cima) */
+  main.conteudo { display: flex; flex-direction: column; }
+  .col { flex: 1; width: 100%; display: flex; flex-direction: column; }
+  #tela:not([hidden]) { flex: 1; display: flex; flex-direction: column; }
+  .etapa.ativa { flex: 1; align-content: space-evenly; }
+  #e-proc .op-b { min-height: clamp(76px, 17dvh, 150px); font-size: 21px; }
+  #e-rep.ativa, #e-conf.ativa { align-content: center; }
+  .rod { margin-top: auto; padding-top: 8px; }
+  html.teclado .cont b { font-size: 48px !important; }
+  html.teclado .etapa.ativa { align-content: start; }
+}
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<!-- Coletor · Contar moldes (bipar a etiqueta de cada molde). Chega do leitor
+     (coletor.html) com ?c=M-3112-LD-5 (a 1ª etiqueta lida).
+     1) Qual processo? MOLDAGEM / PINTURA / FUSÃO
+     2) Bipar: a câmera fica aberta e conta um atrás do outro. Etiqueta que já
+        foi contada neste processo → JÁ CONTADO: IGNORAR ou REFEITO (o molde
+        quebrou e foi feito de novo: 1 vai para o refugo).
+     3) Confirmar → grava por trás (fila do aparelho) e volta ao leitor.
+     Regras e gravação: 35_Moldes.gs (rota moldeBip). -->
+<main class="conteudo">
+  <div class="col">
+    <div class="carregando" id="carregando">Abrindo…</div>
+
+    <div id="tela" hidden>
+      <div class="faixa"><b id="f-tit">CONTAR MOLDES</b><span id="f-campo">PROCESSO</span></div>
+      <div class="bp"><i id="f-bp" style="width:33%"></i></div>
+
+      <!-- 1) processo -->
+      <section class="etapa ativa" id="e-proc">
+        <p class="dica-p">Em qual processo você está contando os moldes?</p>
+        <div class="g2" id="procs"></div>
+      </section>
+
+      <!-- sem permissão -->
+      <section class="etapa" id="e-sem">
+        <div class="aviso"><div class="ic">⚠</div><b>Contar moldes é da FUNDIÇÃO</b><p>Peça ao PCP para liberar FUNDIÇÃO no seu usuário.</p></div>
+      </section>
+
+      <!-- 2) bipar -->
+      <section class="etapa" id="e-bip">
+        <div class="cont"><b id="n-tot">0</b><span>MOLDES CONTADOS</span></div>
+        <div class="lista" id="lista"></div>
+        <div class="ultimo" id="ultimo"></div>
+        <button type="button" class="grande azul" id="bt-ler"></button>
+        <div class="dig" id="dig"><input id="cod" placeholder="M-3112-LD-5" autocomplete="off" enterkeyhint="go"><button type="button" id="bt-dig">OK</button></div>
+      </section>
+
+      <!-- etiqueta repetida -->
+      <section class="etapa" id="e-rep">
+        <div class="rep"><div class="ic">⚠</div><b>JÁ CONTADO</b><code id="rep-cod"></code><p id="rep-txt"></p></div>
+        <button type="button" class="grande cinza" id="bt-ignorar">IGNORAR</button>
+        <button type="button" class="grande amar" id="bt-refeito">REFEITO<small style="font-size:14px;opacity:.9">· 1 vai para o refugo</small></button>
+      </section>
+
+      <!-- 3) confirmar -->
+      <section class="etapa" id="e-conf">
+        <div id="kvs"></div>
+        <button type="button" class="grande verde" id="bt-salvar">SALVAR</button>
+      </section>
+
+      <div class="msg-g" id="msg-g" role="alert" hidden></div>
+      <div class="rod"><button type="button" class="bn" id="bt-voltar">← Voltar</button><button type="button" class="bn pri" id="bt-avancar">FINALIZAR →</button></div>
+    </div>
+  </div>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/icones.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/leitor-qr.js"></script>
+<script src="js/coletor-op.js"></script>
+<script>
+Sessao.iniciarPagina('coletor').then(async function (ctx) {
+  const $ = function (s) { return document.querySelector(s); };
+  const e = Ui.esc;
+  const par = new URLSearchParams(location.search);
+  const LEITOR = 'coletor.html';
+  const u = ctx.usuario || {};
+  ColetorOP.cabecalho(ctx);
+  ColetorOP.telaCelular();
+
+  // contagem em andamento fica no aparelho (sobrevive a recarregar a página)
+  const CH = 'pm_moldes|' + (u.login || '');
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(CH) || 'null'); } catch (er) { s = null; }
+  if (!s || Date.now() - s.t > 12 * 60 * 60 * 1000) s = { t: Date.now(), idReq: Api.idReq(), processo: '', itens: [] };
+  function guardar() { try { localStorage.setItem(CH, JSON.stringify(s)); } catch (er) { /* sem espaço */ } }
+  function limpar() { try { localStorage.removeItem(CH); } catch (er) { /* ignora */ } }
+
+  function erro(t) { const m = $('#msg-g'); m.textContent = t; m.hidden = !t; }
+  let etapa = '';
+  function ir(id) {
+    etapa = id;
+    document.querySelectorAll('.etapa').forEach(function (x) { x.classList.toggle('ativa', x.id === id); });
+    erro('');
+    const titulo = s.processo ? s.processo : 'CONTAR MOLDES';
+    const m = { 'e-proc': ['PROCESSO', 33], 'e-sem': ['PROCESSO', 33], 'e-bip': ['BIPAR', 66], 'e-rep': ['BIPAR', 66], 'e-conf': ['CONFIRMAR', 100] }[id];
+    $('#f-tit').textContent = id === 'e-proc' ? 'CONTAR MOLDES' : titulo;
+    $('#f-campo').textContent = m[0];
+    $('#f-bp').style.width = m[1] + '%';
+    $('#bt-avancar').hidden = id !== 'e-bip';
+    $('#bt-voltar').hidden = id === 'e-rep';
+    if (id === 'e-bip') desenharBip();
+    if (id === 'e-conf') desenharConf();
+  }
+
+  // base do aparelho (OPs em andamento + processos que bipam); sem base: busca agora
+  let b = ColetorOP.base();
+  if (!b || !b.moldeProcessos) try { b = await ColetorOP.atualizar(); } catch (er) {
+    if (!b) { $('#carregando').textContent = er.message || 'Sem conexão para abrir a contagem.'; return; }
+  }
+  ColetorOP.atualizarSeVelha();
+  $('#carregando').hidden = true; $('#tela').hidden = false;
+  const procs = b.moldeProcessos || [];
+
+  // ---------- contagem ----------
+  const nomeOp = function (o) { return o ? 'OP ' + o.op : ''; };
+  function naSessao(cod) { return s.itens.filter(function (x) { return x.codigo === cod; }); }
+  function conta() {   // por OP: { op: { conta, refeito } }
+    const r = {};
+    s.itens.forEach(function (x) { const k = r[x.op] || (r[x.op] = { conta: 0, refeito: 0 }); if (x.refeito) k.refeito++; else k.conta++; });
+    return r;
+  }
+  function total() { return s.itens.filter(function (x) { return !x.refeito; }).length; }
+  function refeitos() { return s.itens.filter(function (x) { return x.refeito; }).length; }
+
+  // lê um código: 'ok' | 'rep' (já contado: a página pergunta) | mensagem de erro
+  let repetido = null;
+  function registrar(txt) {
+    const c = ColetorOP.lerMolde(txt);
+    if (!c) return 'Não é etiqueta de molde.';
+    const o = ColetorOP.opDoMolde(c);
+    if (!o) return 'OP ' + c.op + ' não está em produção.';
+    if (naSessao(c.codigo).length || ColetorOP.moldeBipado(s.processo, c.codigo)) { repetido = { c: c, o: o }; return 'rep'; }
+    s.itens.push({ codigo: c.codigo, op: c.op, id_item: o.id_item, refeito: false });
+    guardar();
+    return 'ok';
+  }
+  function marcarUltimo(cls, t) { const el = $('#ultimo'); el.className = 'ultimo ' + (cls || ''); el.textContent = t || ''; }
+
+  function desenharBip() {
+    $('#n-tot').textContent = total();
+    const c = conta(), ops = Object.keys(c);
+    const kv = function (r, v, cls) { return '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + e(r) + '</span><b>' + e(v) + '</b></div>'; };
+    // até 3 OPs na tela (o resto junta numa linha): cabe sem rolar
+    const mostra = ops.slice(-3), resto = ops.slice(0, -3);
+    $('#lista').innerHTML = !ops.length ? '<div class="vazio">Leia a etiqueta de cada molde</div>' :
+      (resto.length ? kv(resto.length + ' outras OPs', resto.reduce(function (a, k) { return a + c[k].conta; }, 0)) : '') +
+      mostra.map(function (k) { return kv('OP ' + k, c[k].conta + (c[k].refeito ? ' + ' + c[k].refeito + ' refeito' : '')); }).join('');
+    $('#bt-ler').innerHTML = Ui.ic('i-qr') + (s.itens.length ? 'CONTINUAR LENDO' : 'LER ETIQUETAS');
+  }
+
+  // ---------- câmera: um atrás do outro ----------
+  async function camera() {
+    erro('');
+    const lido = await LeitorQR.abrir({
+      botao: 'PRONTO', rotulo: 'MOLDES CONTADOS', contador: total(),
+      texto: s.processo + ' · aponte para a etiqueta do molde',
+      continuo: function (txt) {
+        const r = registrar(txt);
+        if (r === 'ok') { const x = s.itens[s.itens.length - 1]; marcarUltimo('ok', '✓ ' + x.codigo); return { cor: 'verde', texto: '✓ ' + x.codigo + ' · OP ' + x.op, contador: total() }; }
+        if (r === 'rep') return { cor: 'amarelo', fechar: true };
+        marcarUltimo('erro', r);
+        return { cor: 'vermelho', texto: r };
+      }
+    });
+    if (lido && repetido) { mostrarRepetido(true); return; }
+    ir('e-bip');
+  }
+  let voltarCamera = false;
+  function mostrarRepetido(daCamera) {
+    voltarCamera = daCamera;
+    $('#rep-cod').textContent = repetido.c.codigo;
+    $('#rep-txt').textContent = 'Este molde já foi contado em ' + s.processo + '. Se ele quebrou e foi feito de novo, toque em REFEITO.';
+    ir('e-rep');
+  }
+  function depoisRepetido() { repetido = null; ir('e-bip'); if (voltarCamera) camera(); }
+  $('#bt-ignorar').addEventListener('click', function () { marcarUltimo('', 'Ignorado: ' + repetido.c.codigo); depoisRepetido(); });
+  $('#bt-refeito').addEventListener('click', function () {
+    s.itens.push({ codigo: repetido.c.codigo, op: repetido.c.op, id_item: repetido.o.id_item, refeito: true });
+    guardar();
+    marcarUltimo('ok', '↻ Refeito: ' + repetido.c.codigo + ' (refugo)');
+    depoisRepetido();
+  });
+  $('#bt-ler').addEventListener('click', camera);
+  function digitado() {
+    const v = $('#cod').value.trim();
+    if (!v) return;
+    $('#cod').value = '';
+    const r = registrar(v);
+    if (r === 'ok') { marcarUltimo('ok', '✓ ' + s.itens[s.itens.length - 1].codigo); desenharBip(); }
+    else if (r === 'rep') mostrarRepetido(false);
+    else marcarUltimo('erro', r);
+  }
+  $('#bt-dig').addEventListener('click', digitado);
+  $('#cod').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') digitado(); });
+  if (Sessao.ehCelular()) {   // no celular o campo de digitar fica escondido (a câmera é o normal)
+    $('#dig').hidden = true;
+    $('#dig').insertAdjacentHTML('afterend', '<button type="button" class="lk-dig" id="lk-dig">QR não lê? Digitar código</button>');
+    $('#lk-dig').addEventListener('click', function () { $('#dig').hidden = false; this.hidden = true; $('#cod').focus(); });
+  }
+
+  // ---------- confirmar ----------
+  function desenharConf() {
+    const kv = function (r, v, cls) { return '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + e(r) + '</span><b>' + e(v) + '</b></div>'; };
+    const c = conta(), ops = Object.keys(c);
+    $('#kvs').innerHTML = kv('Processo', s.processo) +
+      ops.slice(0, 4).map(function (k) { return kv('OP ' + k, c[k].conta, 'verde'); }).join('') +
+      (ops.length > 4 ? kv('+ ' + (ops.length - 4) + ' OPs', ops.slice(4).reduce(function (a, k) { return a + c[k].conta; }, 0), 'verde') : '') +
+      (refeitos() ? kv('Refeito (refugo)', refeitos(), 'verm') : '') +
+      kv('Apontado por', String(u.nome || u.login || '').split(' ')[0]);
+  }
+  $('#bt-avancar').addEventListener('click', function () {
+    if (!s.itens.length) { erro('Nenhum molde lido ainda.'); return; }
+    ir('e-conf');
+  });
+  $('#bt-salvar').addEventListener('click', function () {
+    this.disabled = true;
+    const ids = [], bips = [];
+    s.itens.forEach(function (x) { if (ids.indexOf(x.id_item) === -1) ids.push(x.id_item); bips.push(s.processo + '|' + x.codigo); });
+    const txt = s.processo + ' · ' + total() + ' molde' + (total() === 1 ? '' : 's') + (refeitos() ? ' · ' + refeitos() + ' refeito' : '');
+    ColetorOP.enfileirar({
+      idReq: s.idReq, acao: 'moldeBip', texto: txt, processo: s.processo, ids: total() ? ids : [], bips: bips,
+      dados: { processo: s.processo, itens: s.itens.map(function (x) { return { codigo: x.codigo, refeito: x.refeito }; }) }
+    });
+    limpar();
+    try { sessionStorage.setItem('pm_op_salvo', JSON.stringify({ t: Date.now(), texto: txt })); } catch (er) { /* ignora */ }
+    location.replace(LEITOR);
+  });
+
+  $('#bt-voltar').addEventListener('click', function () {
+    if (etapa === 'e-conf') { ir('e-bip'); return; }
+    if (etapa === 'e-bip') {
+      if (s.itens.length && !confirm('Descartar os ' + s.itens.length + ' moldes lidos?')) return;
+      s.itens = []; s.idReq = Api.idReq(); guardar();
+      ir('e-proc'); return;
+    }
+    limpar();
+    location.replace(LEITOR);
+  });
+
+  // ---------- 1) processo ----------
+  if (!procs.length) { ir('e-sem'); return; }
+  $('#procs').innerHTML = procs.map(function (p, i) { return '<button type="button" class="op-b" data-i="' + i + '">' + e(p) + '</button>'; }).join('');
+  $('#procs').addEventListener('click', function (ev) {
+    const bt = ev.target.closest('[data-i]');
+    if (!bt) return;
+    const p = procs[Number(bt.dataset.i)];
+    if (s.processo !== p) { s.itens = []; s.idReq = Api.idReq(); }
+    s.processo = p; guardar();
+    // a 1ª etiqueta (lida no leitor) já entra na contagem
+    const c1 = par.get('c');
+    if (c1 && !s.itens.length) {
+      const r = registrar(c1);
+      if (r === 'ok') marcarUltimo('ok', '✓ ' + c1);
+      else if (r === 'rep') { mostrarRepetido(false); return; }
+      else marcarUltimo('erro', r);
+    }
+    ir('e-bip');
+  });
+  // voltou com uma contagem em andamento (recarregou a página): continua de onde parou
+  if (s.processo && s.itens.length && procs.indexOf(s.processo) !== -1) ir('e-bip');
+  else ir('e-proc');
+});
+</script>
+</body>
+</html>
