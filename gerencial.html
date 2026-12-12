@@ -155,7 +155,7 @@ Sessao.iniciarPagina('gerencial').then(function (ctx) {
   const $ = function (s) { return document.querySelector(s); };
 
   // Lista mestre de processos — a mesma do painel antigo (TRACK_PROCESSOS)
-  const PROCESSOS = ['VALIDAÇÃO TÉCNICA', 'ENGENHARIA', 'PLANEJAMENTO', 'FILA DE PRODUÇÃO', 'MODELAÇÃO',
+  const PROCESSOS = ['VALIDAÇÃO TÉCNICA', 'ENGENHARIA', 'PLANEJAMENTO', 'MODELAÇÃO',
     'MOLDAGEM', 'PINTURA', 'FUSÃO', 'REBARBAÇÃO', 'TRATAMENTO TÉRMICO', 'JATEAMENTO',
     'USINAGEM', 'BALANCEAMENTO EXTERNO', 'INSPEÇÃO FINAL', 'EXPEDIÇÃO'];
   const ROTULO = { TODOS: 'Carteira total', PLANO: 'Plano do mês', SEM_PREVISAO: 'Sem previsão', VENCIDO: 'Prazo vencido', FORA_CRONO: 'Fora do crono.', ENGENHARIA: 'Engenharia' };

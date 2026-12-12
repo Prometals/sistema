@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escolha · Prometals</title>
+<link rel="stylesheet" href="css/tema.css">
+<link rel="stylesheet" href="css/sistema.css">
+<style>
+body { min-height: 100vh; background: var(--bg); color: var(--texto); }
+.esc { max-width: 460px; margin: 0 auto; padding: 18vh 16px 24px; display: grid; gap: 14px; }
+.ola { text-align: center; color: var(--texto-suave); font-size: 15px; margin-bottom: 12px; }
+.ola b { color: var(--texto); }
+.op { height: 120px; border-radius: 16px; font: inherit; font-weight: 800; font-size: 22px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.op small { font-size: 12.5px; font-weight: 700; opacity: .8; }
+.op svg { width: 28px; height: 28px; }
+.op .lin { display: flex; align-items: center; gap: 10px; }
+.menu { background: var(--painel-2); border: 1px solid var(--borda); color: var(--texto); }
+.col { background: #16a34a; border: 0; color: #fff; }
+.op:disabled { opacity: .6; cursor: wait; }
+.erro { color: #f87171; font-size: 14px; font-weight: 700; text-align: center; min-height: 18px; }
+html.tema-claro .erro { color: #b91c1c; }
+.sair { margin-top: 10px; background: none; border: 0; color: var(--texto-suave); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<!-- Depois do login, quem tem o Coletor e outras páginas escolhe para onde ir.
+     COLETOR: o aparelho abre direto no leitor até a meia-noite (js/sessao.js).
+     Quem só tem o Coletor chega aqui com ?auto=1 e vai direto. -->
+<main class="esc">
+  <div class="ola" id="ola"></div>
+  <button type="button" class="op menu" id="bt-menu"><span class="lin"><svg class="i"><use href="#i-menu"/></svg>MENU PRINCIPAL</span><small>páginas do sistema</small></button>
+  <button type="button" class="op col" id="bt-col"><span class="lin"><svg class="i"><use href="#i-tag"/></svg>COLETOR</span><small>ler etiqueta e apontar</small></button>
+  <div class="erro" id="erro"></div>
+  <button type="button" class="sair" id="bt-sair">Sair</button>
+</main>
+<script src="js/config.js"></script>
+<script src="js/icones.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/shell.js"></script>
+<script>
+(function () {
+  const $ = function (id) { return document.getElementById(id); };
+  const s = Sessao.ler();
+  if (!s || !s.token) { location.replace('index.html'); return; }
+  try { Shell.aplicarTema(); } catch (e) { /* ignora */ }
+  if (Sessao.ehColetor()) { location.replace('coletor.html'); return; }
+  const u = s.usuario || {};
+  const setor = { FUNDICAO: 'FUNDIÇÃO', USINAGEM: 'USINAGEM' }[String(u.setor || '').toUpperCase()] || '';
+  $('ola').innerHTML = 'Olá, <b>' + Ui.esc(String(u.nome || '').split(' ')[0]) + '</b>' + (setor ? ' · ' + setor : '');
+
+  async function coletor() {
+    $('bt-col').disabled = true; $('bt-menu').disabled = true; $('erro').textContent = '';
+    try {
+      await Sessao.ativarColetorDia();
+      location.replace('coletor.html');
+    } catch (e) {
+      $('erro').textContent = e.message || 'Não foi possível abrir o coletor.';
+      $('bt-col').disabled = false; $('bt-menu').disabled = false;
+    }
+  }
+  $('bt-col').addEventListener('click', coletor);
+  $('bt-menu').addEventListener('click', function () { location.replace(Sessao.destinoMenu(s.paginas || [], '')); });
+  $('bt-sair').addEventListener('click', function () { Sessao.sair(); });
+  if (new URLSearchParams(location.search).get('auto')) { $('bt-menu').hidden = true; coletor(); }
+})();
+</script>
+</body>
+</html>
