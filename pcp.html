@@ -146,6 +146,7 @@ html:not(.tema-claro) .t-verde { background: rgba(52,211,153,.14); color: #6ee7b
     <div class="f"><svg class="i"><use href="#i-busca"/></svg><input id="busca" placeholder="Buscar por OP, cliente, código, pedido ou descrição…" autocomplete="off"></div>
     <span id="modo" hidden><span></span></span>
     <button class="btn2" id="bt-imp"><svg class="i"><use href="#i-imp"/></svg>Imprimir <span class="n">0</span></button>
+    <button class="btn2" id="bt-mestres" title="Etiquetas mestre (em massa)"><svg class="i"><use href="#i-qr"/></svg></button>
     <button class="btn2" id="bt-editar" data-editar><svg class="i"><use href="#i-lapis"/></svg><span>Editar</span></button>
     <button class="btn2" id="bt-nw" data-editar title="Importar planilha do NW"><svg class="i"><use href="#i-xls"/></svg>Importar NW</button>
     <input type="file" id="arq-nw" accept=".xlsx,.xls,.csv" hidden>
@@ -153,7 +154,7 @@ html:not(.tema-claro) .t-verde { background: rgba(52,211,153,.14); color: #6ee7b
     <button class="btn2" id="bt-cancelar" data-editar disabled title="Descartar alterações"><svg class="i"><use href="#i-x"/></svg>Descartar</button>
     <button class="btn2 salvar" id="bt-salvar" data-editar disabled><svg class="i"><use href="#i-check"/></svg><span class="rot">Salvar</span> <span class="n">0</span></button>
   </div>
-  <div class="busca-mob so-mob"><div class="f"><svg class="i"><use href="#i-busca"/></svg><input id="busca-mob" placeholder="OP, cliente, código…" autocomplete="off"></div><button class="bt" id="bt-imp-mob" title="Imprimir"><svg class="i"><use href="#i-imp"/></svg></button></div>
+  <div class="busca-mob so-mob"><div class="f"><svg class="i"><use href="#i-busca"/></svg><input id="busca-mob" placeholder="OP, cliente, código…" autocomplete="off"></div><button class="bt" id="bt-imp-mob" title="Imprimir"><svg class="i"><use href="#i-imp"/></svg></button><button class="bt" id="bt-mestres-mob" title="Etiquetas mestre (em massa)"><svg class="i"><use href="#i-qr"/></svg></button></div>
 
   <div class="tb so-desk" data-encher>
     <table class="op">
@@ -523,6 +524,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     w.document.close();
   }
   $('#bt-imp').addEventListener('click', imprimirCarteira);
+  $('#bt-mestres').addEventListener('click', function () { abrirMestres(); });
+  $('#bt-mestres-mob').addEventListener('click', function () { abrirMestres(); });
   $('#bt-imp-mob').addEventListener('click', imprimirCarteira);
 
   // ---------- Digitação (escreve direto no estado; a tabela pode redesenhar sem perder nada) ----------
@@ -1046,7 +1049,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     };
     return '<div style="width:100mm;height:50mm;border:1.5px solid #000;box-sizing:border-box;font-family:Calibri,sans-serif;color:#000;background:#fff;display:grid;grid-template-rows:9mm 1fr 5mm;overflow:hidden">' +
       '<div style="display:grid;grid-template-columns:1.4fr 1fr .8fr 1.1fr;border-bottom:1.5px solid #000">' +
-        cab('CLIENTE', x.cliente || '—') + cab('PEDIDO', String(semZeros(x.pedido) || '—').padStart(10, '0')) + cab('LIGA', x.liga || '—') + cab('ENTREGA', x.prazo || '—', true) + '</div>' +
+        cab('CLIENTE', clienteCurto(x.cliente)) + cab('PEDIDO', String(semZeros(x.pedido) || '—').padStart(10, '0')) + cab('LIGA', x.liga || '—') + cab('ENTREGA', x.prazo || '—', true) + '</div>' +
       '<div style="display:grid;grid-template-columns:1fr 35mm">' +
         '<div style="display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;text-align:center;border-right:1.5px solid #000;padding:1mm 2mm;overflow:hidden">' +
           '<div><div style="font-size:8.5px">ORDEM DE PRODUÇÃO</div><div style="font-size:40px;font-weight:900;line-height:.9;letter-spacing:-1px">' + e(semZeros(x.op)) + '</div></div>' +
@@ -1056,14 +1059,78 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       '<div style="border-top:1.5px solid #000;display:flex;justify-content:space-between;align-items:center;padding:0 2mm;font-size:7.5px;font-weight:700">' +
         '<span>EMISSÃO ' + e(emissao) + '</span><span>PROMETALS</span></div></div>';
   }
+  // Nome do cliente que cabe na etiqueta: inteiro se couber, senão só o primeiro nome
+  function clienteCurto(c) {
+    const t = String(c || '').trim();
+    if (!t) return '—';
+    if (t.length <= 16) return t;
+    const p = t.split(/\s+/)[0];
+    return p.length <= 16 ? p : p.slice(0, 16);
+  }
   function imprimirMestre(x) {
     if (!x || !x.op) return;
+    imprimirMestres([x]);
+  }
+  // Várias etiquetas mestre numa impressão só (uma por página)
+  function imprimirMestres(lista) {
+    if (!lista.length) return;
     const w = window.open('', '_blank');
     if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return; }
-    w.document.write('<!DOCTYPE html><html><head><title>Etiqueta mestre OP ' + Ui.esc(semZeros(x.op)) + '</title>' +
+    const emissao = emissaoAgora();
+    const corpo = lista.map(function (x, i) {
+      return '<div style="page-break-after:' + (i < lista.length - 1 ? 'always' : 'avoid') + '">' + htmlMestre(x, emissao) + '</div>';
+    }).join('');
+    w.document.write('<!DOCTYPE html><html><head><title>Etiquetas mestre (' + lista.length + ')</title>' +
       '<style>@page{size:100mm 50mm;margin:0}html,body{margin:0;padding:0;width:100mm}*{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}</style>' +
-      '</head><body>' + htmlMestre(x, emissaoAgora()) + '<script>window.onload=function(){window.print();};<\/script></body></html>');
+      '</head><body>' + corpo + '<script>window.onload=function(){window.print();};<\/script></body></html>');
     w.document.close();
+  }
+  // Em massa: TODAS em produção · POR SETOR (processo atual) · SELECIONADAS
+  function abrirMestres() {
+    const comOP = dados.filter(function (x) { return x.op; });
+    if (!comOP.length) { Ui.toast('Nenhuma OP com número na carteira.', 'aviso'); return; }
+    const setores = {};
+    comOP.forEach(function (x) { const p = x.processo || 'PLANEJAMENTO'; setores[p] = (setores[p] || 0) + 1; });
+    const ordem = PROCESSOS.filter(function (p) { return setores[p]; }).concat(Object.keys(setores).filter(function (p) { return PROCESSOS.indexOf(p) === -1; }));
+    const sel = comOP.filter(function (x) { return selecionadas.has(x.id_item); });
+    const bt = function (v, t, n) { return '<button type="button" class="mst-op" data-v="' + Ui.esc(v) + '"><span>' + Ui.esc(t) + '</span><b>' + n + '</b></button>'; };
+    const corpo = '<style>.mst-op{display:flex;justify-content:space-between;align-items:center;gap:10px;height:46px;padding:0 14px;border-radius:10px;border:1px solid var(--borda);background:var(--painel-2);color:var(--texto);font:inherit;font-weight:700;font-size:14px;cursor:pointer;width:100%}' +
+      '.mst-op:focus,.mst-op:focus-visible{outline:none}.mst-op.on{border:2px solid var(--destaque);color:var(--destaque)}.mst-set{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--borda);background:var(--painel-2);cursor:pointer;font-weight:700;font-size:13px}' +
+      '.mst-set input{width:18px;height:18px;margin:0}.mst-set span{flex:1}</style>' +
+      '<div class="msg-erro"></div>' +
+      '<div style="display:grid;gap:8px" data-modo>' + bt('TODAS', 'Todas em produção', comOP.length) +
+        (sel.length ? bt('SEL', 'Selecionadas na tabela', sel.length) : '') + bt('SETOR', 'Por setor (processo atual)', '▾') + '</div>' +
+      '<div data-setores hidden style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:12px">' +
+        ordem.map(function (p) { return '<label class="mst-set"><input type="checkbox" data-setor="' + Ui.esc(p) + '"><span>' + Ui.esc(p) + '</span><b>' + setores[p] + '</b></label>'; }).join('') + '</div>' +
+      '<p data-resumo style="margin:12px 0 0;font-size:13px;color:var(--texto-suave)">Uma etiqueta por página · impressora de 100 × 50 mm.</p>';
+    let modo = 'TODAS';
+    Ui.janela({
+      titulo: 'Etiquetas mestre', subtitulo: 'uma por OP · o coletor lê o QR', largura: 620, corpo: corpo,
+      botoes: [{ texto: 'Voltar', valor: null }, { texto: 'Imprimir', classe: 'pri', valor: 'ok' }],
+      antesDeFechar: function (v, caixa) {
+        if (v !== 'ok') return true;
+        let lista = comOP;
+        if (modo === 'SEL') lista = sel;
+        if (modo === 'SETOR') {
+          const marc = Array.from(caixa.querySelectorAll('[data-setor]:checked')).map(function (c) { return c.dataset.setor; });
+          if (!marc.length) { Ui.msgErro(caixa.querySelector('.msg-erro'), 'Marque pelo menos um setor.'); return false; }
+          lista = comOP.filter(function (x) { return marc.indexOf(x.processo || 'PLANEJAMENTO') !== -1; });
+        }
+        imprimirMestres(lista.slice().sort(function (a, b) { return Number(semZeros(a.op)) - Number(semZeros(b.op)); }));
+        return true;
+      }
+    });
+    const caixa = document.querySelector('.modal-caixa');
+    const marcar = function () {
+      caixa.querySelectorAll('[data-modo] [data-v]').forEach(function (b) { b.classList.toggle('on', b.dataset.v === modo); });
+      caixa.querySelector('[data-setores]').hidden = modo !== 'SETOR';
+      let n = modo === 'TODAS' ? comOP.length : modo === 'SEL' ? sel.length
+        : Array.from(caixa.querySelectorAll('[data-setor]:checked')).reduce(function (s, c) { return s + setores[c.dataset.setor]; }, 0);
+      caixa.querySelector('[data-resumo]').innerHTML = '<b>' + n + ' etiqueta' + (n === 1 ? '' : 's') + '</b> · uma por página · impressora de 100 × 50 mm.';
+    };
+    caixa.querySelectorAll('[data-modo] [data-v]').forEach(function (b) { b.addEventListener('click', function () { modo = b.dataset.v; marcar(); }); });
+    caixa.querySelectorAll('[data-setor]').forEach(function (c) { c.addEventListener('change', marcar); });
+    marcar();
   }
 
   // ---------- Onde estão as peças (só leitura; conta pelos apontamentos do coletor) ----------
