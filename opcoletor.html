@@ -54,6 +54,23 @@ html.tema-claro .msg-g { color: #b91c1c; }
 #e-conf.exp .grande { background: #dc2626; }
 .bn { height: 58px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; color: var(--texto); }
 .carregando { text-align: center; color: var(--texto-suave); padding: 40px 0; font-weight: 700; }
+/* ---------- celular: tudo cabe na tela, sem rolar ---------- */
+@media (max-width: 900px) {
+  main.conteudo { padding-top: 10px; padding-bottom: 6px; }
+  .col { gap: 10px; }
+  .faixa { padding: 10px 14px; }
+  .bp { margin-top: 6px; }
+  .info { padding: 6px 2px 0; gap: 2px; }
+  .info .cli { font-size: 17px; } .info .prod { font-size: 15px; } .info .onde { font-size: 15px; margin-top: 2px; } .info .onde b { font-size: 17px; }
+  .etapa { margin-top: 8px; gap: 10px; }
+  .g2 { gap: 10px; }
+  .op-b { min-height: clamp(52px, 8.4dvh, 92px); font-size: 18px; }
+  .qtd { height: clamp(64px, 10dvh, 88px); }
+  .grande { height: clamp(58px, 9dvh, 76px); }
+  .kv { padding: clamp(8px, 1.5dvh, 16px) 2px; }
+  .rod { margin-top: 8px; }
+  .bn { height: 52px; }
+}
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -181,6 +198,7 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
       setTimeout(function () { if (!naoContei) $('#qtd').focus(); }, 50);
     }
     if (id === 'e-conf') { cabecalho('CONFIRMAR', 100); desenharConf(); }
+    $('#f-info').hidden = id === 'e-conf';   // na confirmação a OP já está nas linhas: cabe sem rolar
   }
   function marcarProc() {
     $('#procs').querySelectorAll('.op-b').forEach(function (b) { b.classList.toggle('on', !!proc && op.processos[Number(b.dataset.i)].processo === proc.processo); });
