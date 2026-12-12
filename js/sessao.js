@@ -89,14 +89,22 @@ const Sessao = (function () {
     return lib.length === 1 ? 'so' : 'mais';
   }
 
+  // Celular ou tablet (o navegador informa). Notebook com tela de toque continua sendo PC.
+  function ehCelular() {
+    const ua = navigator.userAgent || '';
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);   // iPad novo se diz "Macintosh"
+  }
+
   function destino(paginas, volta) {
     if (ehTerminalEstoque(paginas)) return 'estoque.html';
     if (ehColetor(ler())) {   // coletor: volta para a página do coletor que pediu o login, senão o leitor
       const mc = /^([a-z]+)\.html$/.exec(volta || '');
       return mc && (PAGINAS_COLETOR.indexOf(mc[1]) !== -1 || mc[1] === 'opcoletor') ? mc[1] + '.html' : 'coletor.html';
     }
-    // Login de cada um com o Coletor: escolhe MENU PRINCIPAL ou COLETOR (só o coletor: entra direto nele)
+    // Login de cada um com o Coletor: escolhe MENU PRINCIPAL ou COLETOR (só o coletor: entra direto nele).
+    // Só no celular/tablet: no PC não se lê QR, vai direto para o menu (ou para o coletor, se só tiver ele).
     const ac = acessoColetor(paginas);
+    if (!ehCelular()) return ac === 'so' ? 'coletor.html' : destinoMenu(paginas, volta);
     if (ac === 'so') return 'escolha.html?auto=1';
     if (ac === 'mais' && !volta) return 'escolha.html';
     return destinoMenu(paginas, volta);
