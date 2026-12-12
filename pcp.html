@@ -1139,9 +1139,13 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
   async function abrirOnde(x) {
     if (!x) return;
     const nomeUn = function (u, n) { return u === 'MOLDE' ? 'molde' + (n === 1 ? '' : 's') : 'pç'; };
+    // a janela abre na hora; os números chegam em seguida
+    Ui.janela({ titulo: 'OP ' + semZeros(x.op) + ' · onde estão as peças', subtitulo: x.codigo + ' · ' + x.cliente, largura: 860,
+      corpo: '<div data-onde-corpo><div class="carregando">Carregando…</div></div>', botoes: [{ texto: 'Fechar', classe: 'pri', valor: null }] });
+    const alvo = document.querySelector('.modal-caixa [data-onde-corpo]');
     let r;
     try { r = await Api.chamar('opOndeEstao', { id_item: x.id_item }); }
-    catch (e) { Ui.toast(e.message, 'erro'); return; }
+    catch (e) { if (alvo) alvo.innerHTML = '<div class="msg-erro" style="display:block">' + Ui.esc(e.message) + '</div>'; return; }
     const e = Ui.esc;
     const sub = (r.tipo === 'JOGO'
       ? r.qtd + ' jogo' + (r.qtd === 1 ? '' : 's') + ' · ' + r.moldes + ' moldes (1 segmento por molde)' +
@@ -1160,8 +1164,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       (linhas ? '<table class="tab"><thead><tr><th>Processo</th><th>Unid.</th><th class="num">Passaram</th><th class="num">Estão aqui</th><th>Último apontamento</th></tr></thead><tbody>' + linhas + '</tbody></table>'
         : '<p style="margin:0">Nenhum apontamento de produção ainda.</p>') +
       '<p style="margin:10px 0 0;font-size:12px;color:var(--texto-suave)">≈ = apontado sem contar: o sistema estima pelo que veio antes e corrige quando alguém conta depois. Nada trava: o que passa do esperado aparece em vermelho para conferir.</p>';
-    Ui.janela({ titulo: 'OP ' + semZeros(x.op) + ' · onde estão as peças', subtitulo: x.codigo + ' · ' + x.cliente + ' · ' + sub, largura: 860, corpo: corpo,
-      botoes: [{ texto: 'Fechar', classe: 'pri', valor: null }] });
+    if (alvo && document.body.contains(alvo)) alvo.innerHTML = '<p style="margin:0 0 12px;font-size:13px;color:var(--texto-suave)">' + e(sub) + '</p>' + corpo;
   }
 
   // Lista das etiquetas: { n, de, lado }.

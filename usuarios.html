@@ -257,40 +257,26 @@ Sessao.iniciarPagina('usuarios').then(function (ctx) {
   });
   // ---------- Ponto de teste: foto das abas de produção/sucata antes de testar ----------
   async function abrirPonto() {
-    let st;
-    try { st = await Api.chamar('pontoTesteVer', {}); } catch (e) { Ui.erro(e); return; }
     const e = Ui.esc;
     const NOME_ABA = { OP: 'OPs', MOV_STATUS_OP: 'Status das OPs', MOV_APONTAMENTO: 'Apontamentos', MOV_EXPEDICAO: 'Expedições', MOV_FATURAMENTO: 'Faturamento',
       MOV_PRODUCAO: 'Registro de produção', CORRIDA: 'Corridas', CORRIDA_ITEM: 'Itens das corridas', SUC_RECIPIENTE: 'Recipientes de sucata', SUC_LOTE: 'Lotes de sucata',
       SUC_MOV: 'Movimentos de sucata', EST_PROD: 'Estoque de produtos', EST_PROD_MOV: 'Movimentos do estoque', MOV_AUDITORIA: 'Auditoria' };
-    let corpo = '<div class="msg-erro"></div>';
-    if (!st.marcado) {
-      corpo += '<p style="margin:0 0 8px">Nenhum ponto marcado.</p><p style="margin:0;color:var(--texto-suave);font-size:13px">MARCAR PONTO guarda uma cópia das OPs, apontamentos, expedições, corridas, sucata e estoque de produtos. Depois dos testes, VOLTAR AO PONTO devolve tudo como estava.</p>';
-    } else {
-      corpo += '<p style="margin:0 0 10px">Ponto marcado em <b>' + e(st.quando) + '</b> por <b>' + e(st.por) + '</b>.</p>';
-      corpo += st.mudou.length
-        ? '<p style="margin:0 0 6px;font-size:13px">O que mudou desde o ponto (vai ser desfeito ao voltar):</p><table class="tab"><thead><tr><th>Onde</th><th class="num">Linhas novas</th><th>Quem lançou</th></tr></thead><tbody>' +
-          st.mudou.map(function (m) {
-            const quem = Object.keys(m.porUsuario).map(function (u) { return e(u) + ' (' + m.porUsuario[u] + ')'; }).join(', ');
-            return '<tr><td>' + e(NOME_ABA[m.aba] || m.aba) + '</td><td class="num">' + (m.agora - m.antes > 0 ? '+' : '') + (m.agora - m.antes) + '</td><td>' + (quem || '—') + '</td></tr>';
-          }).join('') + '</tbody></table>'
-        : '<p style="margin:0;color:var(--texto-suave)">Nada entrou desde o ponto.</p>';
-      corpo += '<p style="margin:10px 0 0;font-size:12.5px;color:var(--texto-suave)">Confira se não tem lançamento real de outra pessoa: ao voltar, ele também é desfeito.</p>';
-    }
-    const botoes = [{ texto: 'Fechar', valor: null }, { texto: st.marcado ? 'Marcar de novo' : 'Marcar ponto', classe: st.marcado ? '' : 'pri', valor: 'marcar' }];
-    if (st.marcado) botoes.push({ texto: 'Voltar ao ponto', classe: 'perigo', valor: 'voltar' });
+    let st = null;
+    // a janela abre na hora; a situação chega em seguida
     Ui.janela({
-      titulo: 'Ponto de teste', subtitulo: 'foto da base antes de testar · só ADMIN', largura: 640, corpo: corpo, botoes: botoes,
+      titulo: 'Ponto de teste', subtitulo: 'foto da base antes de testar · só ADMIN', largura: 640,
+      corpo: '<div class="msg-erro"></div><div data-ponto><div class="carregando">Carregando…</div></div>',
+      botoes: [{ texto: 'Fechar', valor: null }, { texto: 'Marcar ponto', valor: 'marcar' }, { texto: 'Voltar ao ponto', classe: 'perigo', valor: 'voltar' }],
       antesDeFechar: async function (v, caixa) {
         if (!v) return true;
         const erro = caixa.querySelector('.msg-erro');
+        if (!st) { Ui.msgErro(erro, 'Aguarde carregar a situação do ponto.'); return false; }
+        if (v === 'voltar' && !st.marcado) { Ui.msgErro(erro, 'Nenhum ponto marcado ainda. Toque em Marcar ponto antes de testar.'); return false; }
+        if (v === 'voltar') return true;   // confirma numa segunda janela
         try {
-          if (v === 'marcar') {
-            const r = await Api.chamar('pontoTesteMarcar', {});
-            Ui.toast('Ponto marcado em ' + r.quando + '. Pode testar.');
-            return true;
-          }
-          return true;   // voltar: confirma numa segunda janela
+          const r = await Api.chamar('pontoTesteMarcar', {});
+          Ui.toast('Ponto marcado em ' + r.quando + '. Pode testar.');
+          return true;
         } catch (er) { Ui.msgErro(erro, er.message); return false; }
       }
     }).then(async function (v) {
@@ -303,6 +289,24 @@ Sessao.iniciarPagina('usuarios').then(function (ctx) {
         Ui.toast('Pronto: a base voltou para ' + r.quando + '.');
       } catch (er) { Ui.erro(er); }
     });
+    const alvo = document.querySelector('.modal-caixa [data-ponto]');
+    try { st = await Api.chamar('pontoTesteVer', {}); }
+    catch (er) { if (alvo) alvo.innerHTML = '<div class="vazio">' + e(er.message) + '</div>'; return; }
+    let corpo = '';
+    if (!st.marcado) {
+      corpo = '<p style="margin:0 0 8px">Nenhum ponto marcado.</p><p style="margin:0;color:var(--texto-suave);font-size:13px">MARCAR PONTO guarda uma cópia das OPs, apontamentos, expedições, corridas, sucata e estoque de produtos. Depois dos testes, VOLTAR AO PONTO devolve tudo como estava.</p>';
+    } else {
+      corpo = '<p style="margin:0 0 10px">Ponto marcado em <b>' + e(st.quando) + '</b> por <b>' + e(st.por) + '</b>. Marcar de novo troca o ponto pela situação de agora.</p>';
+      corpo += st.mudou.length
+        ? '<p style="margin:0 0 6px;font-size:13px">O que mudou desde o ponto (vai ser desfeito ao voltar):</p><table class="tab"><thead><tr><th>Onde</th><th class="num">Linhas novas</th><th>Quem lançou</th></tr></thead><tbody>' +
+          st.mudou.map(function (m) {
+            const quem = Object.keys(m.porUsuario).map(function (u) { return e(u) + ' (' + m.porUsuario[u] + ')'; }).join(', ');
+            return '<tr><td>' + e(NOME_ABA[m.aba] || m.aba) + '</td><td class="num">' + (m.agora - m.antes > 0 ? '+' : '') + (m.agora - m.antes) + '</td><td>' + (quem || '—') + '</td></tr>';
+          }).join('') + '</tbody></table>'
+        : '<p style="margin:0;color:var(--texto-suave)">Nada entrou desde o ponto.</p>';
+      corpo += '<p style="margin:10px 0 0;font-size:12.5px;color:var(--texto-suave)">Confira se não tem lançamento real de outra pessoa: ao voltar, ele também é desfeito.</p>';
+    }
+    if (alvo && document.body.contains(alvo)) alvo.innerHTML = corpo;
   }
 
   document.addEventListener('change', function (ev) {
