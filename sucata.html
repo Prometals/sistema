@@ -267,6 +267,25 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   .kv span { font-size: 14px; } .kv b { font-size: 24px; }
   .rod { margin-top: 18px; }
 }
+/* ---------- celular: tudo cabe na tela, sem rolar (a próxima ação sempre à vista) ---------- */
+@media (max-width: 900px) {
+  .conteudo { padding-top: 10px !important; padding-bottom: 6px !important; }
+  .faixa { padding: 10px 14px; margin-bottom: 6px; }
+  .faixa b { font-size: 18px; }
+  .progresso { padding-bottom: 12px; }
+  .etapa .cx, .etapa.ativa { gap: 14px; }
+  .grade { gap: 10px; }
+  .op-b.grande { min-height: clamp(56px, 9dvh, 92px); }
+  .op-b.enorme { min-height: clamp(62px, 10dvh, 96px); }
+  #m-rua { grid-template-columns: repeat(6, 1fr); }
+  #m-rua .op-b { font-size: 16px; padding: 4px 2px; }
+  #m-and .op-b, #m-pos .op-b { min-height: clamp(52px, 8dvh, 80px); }
+  .kv { padding: clamp(8px, 1.6dvh, 16px) 2px; }
+  .kv b { font-size: 21px; }
+  .rod { margin-top: 6px; padding: 8px 0 8px; }
+  .rod .bn { height: 52px; }
+  .reg { height: 56px; }
+}
 /* cabeçalho: nome do recipiente + tara embaixo */
 .fx-nome { display: grid; gap: 4px; min-width: 0; }
 .fx-nome em { font-style: normal; font-size: 17px; font-weight: 800; color: var(--texto-suave); }
