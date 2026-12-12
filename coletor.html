@@ -43,6 +43,15 @@ table.it td small.cli { display: block; font-size: 11.5px; font-weight: 700; col
 .sem-acao { font-size: 13px; color: var(--texto-suave); text-align: center; }
 .outra { height: 52px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; width: 100%; }
 .dica { font-size: 12.5px; color: var(--texto-suave); text-align: center; line-height: 1.5; }
+.quem { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--texto-suave); font-weight: 700; }
+.quem .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quem b { color: var(--texto); font-size: 15px; }
+.quem button { height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; }
+/* "Salvo · DESFAZER" depois de apontar uma OP */
+.salvo { position: fixed; left: 16px; right: 16px; bottom: 18px; max-width: 608px; margin: 0 auto; z-index: 50; background: #14532d; border: 1px solid #16a34a; color: #fff; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; box-shadow: var(--sombra); }
+.salvo span { flex: 1; min-width: 0; }
+.salvo button { height: 42px; padding: 0 14px; border-radius: 10px; border: 0; background: #fff; color: #14532d; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
+.salvo.desfeito { background: var(--painel-2); border-color: var(--borda); color: var(--texto); }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -55,12 +64,13 @@ table.it td small.cli { display: block; font-size: 11.5px; font-weight: 700; col
      O "cérebro" (o que cada prefixo é) fica no servidor: 31_Coletor.gs. -->
 <main class="conteudo">
   <div class="col">
+    <div class="quem" id="quem" hidden><span class="nm" id="quem-nm"></span><button type="button" id="bt-menu" hidden>☰ MENU</button><button type="button" id="bt-trocar">⇄ TROCAR</button></div>
     <div class="tit-pagina" style="margin:0">
       <div><h1>Coletor</h1><p>Aponte a câmera para a etiqueta de qualquer setor</p></div>
     </div>
 
     <div class="dig">
-      <input id="cod" autocapitalize="characters" autocomplete="off" placeholder="Digite o código: BER-001">
+      <input id="cod" autocapitalize="characters" autocomplete="off" placeholder="Digite o código: BER-001 · OP">
       <button type="button" id="bt-buscar">Buscar</button>
     </div>
     <div class="msg" id="msg"></div>
@@ -72,6 +82,7 @@ table.it td small.cli { display: block; font-size: 11.5px; font-weight: 700; col
     <p class="dica" id="dica">Sucata e retorno (BER, TAM, BAG) · Estoque de produtos (EST) · Ordem de produção (OP)</p>
   </div>
 </main>
+<div class="salvo" id="salvo" hidden><span id="salvo-txt"></span><button type="button" id="bt-desfazer">DESFAZER</button></div>
 
 <script src="js/config.js"></script>
 <script src="js/icones.js"></script>
@@ -90,6 +101,38 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
   const $ = function (s) { return document.querySelector(s); };
   const e = Ui.esc;
   let ocupado = false;
+
+  // ---------- Quem está logado (o apontamento sai no nome dele) ----------
+  (function () {
+    const u = (ctx && ctx.usuario) || {};
+    const setor = { FUNDICAO: 'FUNDIÇÃO', USINAGEM: 'USINAGEM' }[String(u.setor || '').toUpperCase()] || '';
+    $('#quem-nm').innerHTML = '<b>' + e(String(u.nome || u.login || '').split(' ')[0]) + '</b>' + (setor ? ' · ' + setor : '');
+    $('#quem').hidden = false;
+    $('#bt-menu').hidden = !(Sessao.modoDia() && Sessao.acessoColetor(ctx.paginas) === 'mais');
+    $('#bt-trocar').addEventListener('click', function () { Sessao.sair(); });
+    $('#bt-menu').addEventListener('click', function () { Sessao.sairColetorDia(); location.href = Sessao.destinoMenu(ctx.paginas, ''); });
+  })();
+
+  // ---------- "Salvo · DESFAZER" (veio do apontamento da OP) ----------
+  (function () {
+    let salvo = null;
+    try { salvo = JSON.parse(sessionStorage.getItem('pm_op_salvo') || 'null'); sessionStorage.removeItem('pm_op_salvo'); } catch (er) { salvo = null; }
+    if (!salvo || Date.now() - salvo.t > 60000) return;
+    const caixa = $('#salvo');
+    $('#salvo-txt').textContent = '✓ ' + salvo.texto;
+    $('#bt-desfazer').hidden = !salvo.id;
+    caixa.hidden = false;
+    const fechar = setTimeout(function () { caixa.hidden = true; }, salvo.id ? 6000 : 3500);
+    $('#bt-desfazer').addEventListener('click', async function () {
+      clearTimeout(fechar);
+      this.disabled = true;
+      try {
+        await Api.chamar('opColetorDesfazer', { idReq: Api.idReq(), id: salvo.id });
+        caixa.classList.add('desfeito'); $('#salvo-txt').textContent = '↺ Desfeito: ' + salvo.texto; this.hidden = true;
+      } catch (er) { $('#salvo-txt').textContent = er.message || 'Não foi possível desfazer.'; }
+      setTimeout(function () { caixa.hidden = true; }, 3500);
+    });
+  })();
 
   // ---------- Sucata no aparelho: cartão na hora (sem esperar o servidor) ----------
   // O leitor guarda os recipientes de sucata (mesmos dados da tela de sucata,
@@ -185,6 +228,7 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
     try {
       const c = await Api.chamar('coletorLer', { codigo: texto });
       msg.textContent = '';
+      if (c.ir) { location.href = c.ir + (c.ir.indexOf('?') === -1 ? '?' : '&') + 'origem=coletor'; return; }   // OP: direto no apontamento
       $('#cod').value = c.codigo;
       mostrar(c);
     } catch (err) {

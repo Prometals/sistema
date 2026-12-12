@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apontar OP · Prometals</title>
+<link rel="stylesheet" href="css/tema.css">
+<link rel="stylesheet" href="css/sistema.css">
+<style>
+/* Mesmo visual do leitor da sucata: cabeçalho com o campo, só controles na tela */
+.col { max-width: 640px; margin: 0 auto; display: grid; gap: 12px; }
+.quem { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--texto-suave); font-weight: 700; }
+.quem .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quem b { color: var(--texto); font-size: 15px; }
+.quem button { height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; }
+.faixa { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 12px 14px; }
+.faixa b { font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.faixa span { font-size: 13px; font-weight: 800; color: var(--destaque); letter-spacing: .5px; text-align: right; white-space: nowrap; }
+.bp { height: 4px; border-radius: 99px; background: var(--painel-2); overflow: hidden; margin-top: -4px; }
+.bp i { display: block; height: 100%; background: var(--destaque); border-radius: 99px; transition: width .2s; }
+.sub { font-size: 13px; color: var(--texto-suave); margin: 0 2px; }
+.etapa { display: none; gap: 10px; }
+.etapa.ativa { display: grid; }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.op-b { min-height: 76px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 17px; line-height: 1.15; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; text-align: center; padding: 6px; }
+.op-b small { font-size: 11px; font-weight: 800; letter-spacing: .4px; }
+.op-b.on { background: color-mix(in srgb, var(--destaque) 22%, var(--painel-2)); border: 2px solid var(--destaque); color: var(--destaque); }
+.qtd { height: 72px; border-radius: 12px; border: 2px solid var(--destaque); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 38px; font-weight: 800; text-align: right; padding: 0 16px; width: 100%; font-variant-numeric: tabular-nums; }
+.qtd:focus { outline: none; }
+.grande { height: 64px; border-radius: 12px; border: 0; font: inherit; font-weight: 800; font-size: 19px; cursor: pointer; width: 100%; }
+.grande.verde { background: #16a34a; color: #fff; }
+.grande.cinza { background: var(--painel-2); border: 1px solid var(--borda); color: var(--texto); font-size: 17px; }
+.grande:disabled { opacity: .55; cursor: wait; }
+.aviso { border: 1px solid var(--destaque); border-radius: 12px; padding: 22px 16px; text-align: center; display: grid; gap: 8px; }
+.aviso .ic { font-size: 40px; color: var(--destaque); line-height: 1; }
+.aviso b { font-size: 19px; } .aviso p { margin: 0; color: var(--texto-suave); font-size: 14px; }
+.msg-g { padding: 14px 16px; border-radius: 12px; background: rgba(220,38,38,.14); border: 2px solid #dc2626; color: #fca5a5; font-size: 17px; font-weight: 800; line-height: 1.35; }
+html.tema-claro .msg-g { color: #b91c1c; }
+.rod { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.bn { height: 54px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; color: var(--texto); }
+.carregando { text-align: center; color: var(--texto-suave); padding: 40px 0; font-weight: 700; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<!-- Coletor · Apontar OP (fase 2). Chega do leitor (coletor.html) com ?id=ID_ITEM.
+     1) O que você fez? (processos do departamento do usuário; o próximo vem destacado)
+     2) QUANTAS PEÇAS? / QUANTOS MOLDES? (ou NÃO CONTEI — o sistema apura sozinho)
+     Salvou → volta ao leitor com "Salvo · DESFAZER". Regras: 33_ColetorOP.gs. -->
+<main class="conteudo">
+  <div class="col">
+    <div class="quem"><span class="nm" id="quem-nm"></span><button type="button" id="bt-trocar">⇄ TROCAR</button></div>
+    <div class="carregando" id="carregando">Abrindo a OP…</div>
+
+    <div id="tela" hidden>
+      <div class="faixa"><b id="f-op"></b><span id="f-campo">PROCESSO</span></div>
+      <div class="bp"><i id="f-bp" style="width:33%"></i></div>
+      <p class="sub" id="f-sub"></p>
+
+      <!-- 1) processo -->
+      <section class="etapa ativa" id="e-proc">
+        <div class="g2" id="procs"></div>
+      </section>
+
+      <!-- sem departamento -->
+      <section class="etapa" id="e-sem">
+        <div class="aviso"><div class="ic">⚠</div><b>Seu departamento não foi liberado</b><p>Peça ao PCP para liberar FUNDIÇÃO ou USINAGEM no seu usuário.</p></div>
+      </section>
+
+      <!-- 2) quantidade -->
+      <section class="etapa" id="e-qtd">
+        <input class="qtd" id="qtd" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
+        <button type="button" class="grande verde" id="bt-salvar">SALVAR</button>
+        <button type="button" class="grande cinza" id="bt-naocontei">NÃO CONTEI</button>
+      </section>
+
+      <div class="msg-g" id="msg-g" role="alert" hidden></div>
+      <div class="rod"><button type="button" class="bn" id="bt-voltar">← Voltar</button></div>
+    </div>
+  </div>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/icones.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/shell.js"></script>
+<script>
+Sessao.iniciarPagina('coletor').then(async function (ctx) {
+  const $ = function (s) { return document.querySelector(s); };
+  const e = Ui.esc;
+  const par = new URLSearchParams(location.search);
+  const LEITOR = 'coletor.html';
+  let op = null, proc = null, salvando = false;
+  const idReq = Api.idReq();   // um por apontamento: clique duplo não grava 2x
+
+  const u = ctx.usuario || {};
+  const nomeSetor = { FUNDICAO: 'FUNDIÇÃO', USINAGEM: 'USINAGEM' }[String(u.setor || '').toUpperCase()] || '';
+  $('#quem-nm').innerHTML = '<b>' + e(String(u.nome || u.login || '').split(' ')[0]) + '</b>' + (nomeSetor ? ' · ' + nomeSetor : '');
+  $('#bt-trocar').addEventListener('click', function () { Sessao.sair(); });
+
+  function erro(t) { const m = $('#msg-g'); m.textContent = t; m.hidden = !t; }
+  function passo(id) {
+    document.querySelectorAll('.etapa').forEach(function (s) { s.classList.toggle('ativa', s.id === id); });
+    erro('');
+  }
+  function voltarLeitor(salvo) {
+    if (salvo) try { sessionStorage.setItem('pm_op_salvo', JSON.stringify(Object.assign({ t: Date.now() }, salvo))); } catch (er) { /* ignora */ }
+    location.replace(LEITOR);
+  }
+
+  try {
+    op = await Api.chamar('opColetorAbrir', par.get('id') ? { id_item: par.get('id') } : { op: par.get('op') || '' });
+  } catch (er) {
+    $('#carregando').textContent = er.message || 'Não foi possível abrir a OP.';
+    $('#carregando').insertAdjacentHTML('afterend', '<button type="button" class="grande cinza" onclick="location.replace(\'coletor.html\')">← Voltar ao leitor</button>');
+    return;
+  }
+  $('#carregando').hidden = true; $('#tela').hidden = false;
+  $('#f-sub').textContent = [op.cliente, op.descricao || op.codigo].filter(Boolean).join(' · ') + (op.atual ? ' · está em ' + op.atual : '');
+
+  function cabecalho(campo, pct) {
+    $('#f-op').textContent = 'OP ' + op.op + (proc ? ' · ' + proc.processo : ' · ' + op.codigo);
+    $('#f-campo').textContent = campo;
+    $('#f-bp').style.width = pct + '%';
+  }
+
+  // ---------- 1) processo ----------
+  if (!op.podeApontar || !op.processos.length) {
+    cabecalho('PROCESSO', 33);
+    passo('e-sem');
+    if (!op.semSetor) $('#e-sem').innerHTML = '<div class="aviso"><div class="ic">⚠</div><b>Você não aponta nesta OP</b><p>Seu usuário só consulta o coletor.</p></div>';
+  } else {
+    cabecalho('PROCESSO', 33);
+    $('#procs').innerHTML = op.processos.map(function (p, i) {
+      const sug = p.processo === op.sugerido;
+      return '<button type="button" class="op-b' + (sug ? ' on' : '') + '" data-i="' + i + '">' + e(p.processo) + (sug ? '<small>PRÓXIMO</small>' : '') + '</button>';
+    }).join('');
+    $('#procs').querySelectorAll('.op-b').forEach(function (b) {
+      b.addEventListener('click', function () { escolher(op.processos[Number(b.dataset.i)]); });
+    });
+  }
+
+  function ehExpedicao(p) { return /^EXPEDI/.test(p.processo); }
+  function escolher(p) {
+    proc = p;
+    if (!p.unidade && !ehExpedicao(p)) { salvar(''); return; }   // modelação: só registra que passou
+    const pergunta = ehExpedicao(p) ? (op.unidadeOP === 'JOGO' ? 'QUANTOS JOGOS?' : 'QUANTAS PEÇAS?') : (p.unidade === 'MOLDE' ? 'QUANTOS MOLDES?' : 'QUANTAS PEÇAS?');
+    cabecalho(pergunta, 66);
+    $('#bt-naocontei').textContent = ehExpedicao(p) ? 'TUDO O QUE FALTA' : 'NÃO CONTEI';
+    $('#qtd').value = '';
+    passo('e-qtd');
+    setTimeout(function () { $('#qtd').focus(); }, 50);
+  }
+
+  // ---------- 2) quantidade e salvar ----------
+  async function salvar(qtd) {
+    if (salvando) return;
+    if (qtd !== '' && !(/^\d+$/.test(qtd) && Number(qtd) > 0)) { erro('Digite a quantidade (número inteiro) ou toque em ' + $('#bt-naocontei').textContent + '.'); return; }
+    if (ehExpedicao(proc)) {
+      const q = qtd === '' ? 'tudo o que falta' : qtd + ' ' + (op.unidadeOP === 'JOGO' ? (qtd === '1' ? 'jogo' : 'jogos') : (qtd === '1' ? 'peça' : 'peças'));
+      const ok = await Ui.janela({ titulo: 'Expedir OP ' + op.op + '?', corpo: '<p style="margin:0;font-size:16px">Vai expedir <b>' + e(q) + '</b>. Expedição não tem DESFAZER.</p>',
+        botoes: [{ texto: 'Voltar', valor: null }, { texto: 'Expedir', classe: 'pri', valor: 'ok' }] });
+      if (ok !== 'ok') return;
+    }
+    salvando = true;
+    $('#bt-salvar').disabled = true; $('#bt-naocontei').disabled = true;
+    try {
+      const r = await Api.chamar('opColetorApontar', { idReq: idReq, id_item: op.id_item, processo: proc.processo, qtd: qtd });
+      const un = proc.unidade === 'MOLDE' ? 'moldes' : 'pç';
+      const txt = 'OP ' + op.op + ' · ' + proc.processo + (qtd !== '' ? ' · ' + qtd + (ehExpedicao(proc) ? '' : ' ' + un) : (proc.unidade ? ' · não contou' : ''));
+      voltarLeitor({ texto: txt, id: r.podeDesfazer ? r.id : '' });
+    } catch (er) {
+      erro(er.message || 'Não foi possível salvar.');
+      salvando = false;
+      $('#bt-salvar').disabled = false; $('#bt-naocontei').disabled = false;
+    }
+  }
+  function salvarDigitado() {
+    const v = $('#qtd').value.trim();
+    if (!v) { erro('Digite a quantidade ou toque em ' + $('#bt-naocontei').textContent + '.'); $('#qtd').focus(); return; }
+    salvar(v);
+  }
+  $('#bt-salvar').addEventListener('click', salvarDigitado);
+  $('#qtd').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') salvarDigitado(); });
+  $('#qtd').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); });
+  $('#bt-naocontei').addEventListener('click', function () { salvar(''); });
+
+  $('#bt-voltar').addEventListener('click', function () {
+    if ($('#e-qtd').classList.contains('ativa')) { proc = null; cabecalho('PROCESSO', 33); passo('e-proc'); return; }
+    location.replace(LEITOR);
+  });
+});
+</script>
+</body>
+</html>

@@ -11,6 +11,11 @@
 // desligar o usuário. Ele entra direto no Coletor, sem menu, e só abre as
 // páginas do coletor (PAGINAS_COLETOR).
 //
+// COLETOR DO DIA (login de cada um): quem tem o Coletor e toca em COLETOR na
+// tela de escolha (escolha.html) fica com o aparelho abrindo direto no leitor
+// até a MEIA-NOITE (manhã e tarde sem login de novo). Sem menu, sem saída por
+// inatividade; o topo do leitor mostra quem está logado + TROCAR.
+//
 // Toda página (menos o login) começa assim:
 //   Sessao.iniciarPagina('pcp').then(function (ctx) {
 //     // ctx.usuario, ctx.nivel ('VER' | 'EDITAR'), ctx.podeEditar, ctx.paginas
@@ -22,27 +27,33 @@ const Sessao = (function () {
   const CHAVE_AVISO = 'pm_aviso';
   const CHAVE_COLETOR = 'pm_sessao_coletor';                  // sessão do coletor (fica no aparelho)
   const PAGINAS_COLETOR = ['coletor', 'sucata', 'estprod'];   // o que o coletor abre
+  const CHAVE_DIA = 'pm_sessao_dia';                          // coletor do dia (vence à meia-noite)
+  function hoje() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
   function ler() {
     try {
-      const s = JSON.parse(sessionStorage.getItem(CHAVE) || 'null');
-      if (s) return s;
-      return JSON.parse(localStorage.getItem(CHAVE_COLETOR) || 'null');   // coletor: aba nova / app reaberto
+      let s = JSON.parse(sessionStorage.getItem(CHAVE) || 'null');
+      if (!s) s = JSON.parse(localStorage.getItem(CHAVE_COLETOR) || 'null');   // coletor: aba nova / app reaberto
+      if (!s) s = JSON.parse(localStorage.getItem(CHAVE_DIA) || 'null');       // coletor do dia: app reaberto
+      if (s && s.modoDia && s.modoDia !== hoje()) { limpar(); return null; }   // passou da meia-noite: entra de novo
+      return s;
     } catch (e) { return null; }
   }
-  function ehColetor(s) { return !!(s && s.usuario && s.usuario.coletor); }
+  function ehColetor(s) { return !!(s && ((s.usuario && s.usuario.coletor) || s.modoDia === hoje())); }
   function salvar(s) {
     sessionStorage.setItem(CHAVE, JSON.stringify(s));
     try {
-      if (ehColetor(s)) localStorage.setItem(CHAVE_COLETOR, JSON.stringify(s));
+      if (s.usuario && s.usuario.coletor) localStorage.setItem(CHAVE_COLETOR, JSON.stringify(s));
       else localStorage.removeItem(CHAVE_COLETOR);   // outro usuário entrou neste aparelho
+      if (s.modoDia) localStorage.setItem(CHAVE_DIA, JSON.stringify(s));
+      else localStorage.removeItem(CHAVE_DIA);
     } catch (e) { /* ignora */ }
   }
   // As respostas guardadas ficam (são separadas por usuário e apagadas a cada gravação):
   // assim, ao entrar de novo, as páginas já abrem na hora.
   function limpar() {
     sessionStorage.removeItem(CHAVE);
-    try { localStorage.removeItem(CHAVE_COLETOR); } catch (e) { /* ignora */ }
+    try { localStorage.removeItem(CHAVE_COLETOR); localStorage.removeItem(CHAVE_DIA); } catch (e) { /* ignora */ }
   }
   function token() { const s = ler(); return s ? s.token : ''; }
   // Tema do usuário (vem do servidor): guarda a cópia do aparelho para
@@ -71,12 +82,26 @@ const Sessao = (function () {
     return lib.length === 1 && lib[0].id === 'estoque';
   }
 
+  // Tem o Coletor liberado? 'so' = só ele (fora a Visão geral e o BI) · 'mais' = ele e outras · '' = não tem
+  function acessoColetor(paginas) {
+    const lib = (paginas || []).filter(function (p) { return p.nivel !== 'NENHUM' && p.id !== 'inicio' && p.id !== 'bi'; });
+    if (!lib.some(function (p) { return p.id === 'coletor'; })) return '';
+    return lib.length === 1 ? 'so' : 'mais';
+  }
+
   function destino(paginas, volta) {
     if (ehTerminalEstoque(paginas)) return 'estoque.html';
     if (ehColetor(ler())) {   // coletor: volta para a página do coletor que pediu o login, senão o leitor
       const mc = /^([a-z]+)\.html$/.exec(volta || '');
-      return mc && PAGINAS_COLETOR.indexOf(mc[1]) !== -1 ? mc[1] + '.html' : 'coletor.html';
+      return mc && (PAGINAS_COLETOR.indexOf(mc[1]) !== -1 || mc[1] === 'opcoletor') ? mc[1] + '.html' : 'coletor.html';
     }
+    // Login de cada um com o Coletor: escolhe MENU PRINCIPAL ou COLETOR (só o coletor: entra direto nele)
+    const ac = acessoColetor(paginas);
+    if (ac === 'so') return 'escolha.html?auto=1';
+    if (ac === 'mais' && !volta) return 'escolha.html';
+    return destinoMenu(paginas, volta);
+  }
+  function destinoMenu(paginas, volta) {
     const abre = function (id) {
       const p = paginas.find(function (x) { return x.id === id; });
       return p && p.nivel !== 'NENHUM' && CONFIG.PAGINAS_PRONTAS.indexOf(id) !== -1;
@@ -89,6 +114,23 @@ const Sessao = (function () {
   }
 
   // Sai NA HORA: o aviso de logout vai para o servidor "por baixo" (sem esperar resposta).
+  // Tocou em COLETOR: o aparelho abre direto no leitor até a meia-noite.
+  async function ativarColetorDia() {
+    await Api.chamar('coletorDoDia', {});
+    const s = ler();
+    s.modoDia = hoje();
+    salvar(s);
+  }
+  // Botão MENU do leitor: volta a ser um login normal (com menu e saída por inatividade).
+  function sairColetorDia() {
+    const s = ler();
+    if (!s) return;
+    delete s.modoDia;
+    s.entrouEm = Date.now();
+    salvar(s);
+    marcarAtivo();
+  }
+
   function sair() {
     try {
       const corpo = JSON.stringify({ acao: 'logout', token: token(), dados: {} });
@@ -299,7 +341,9 @@ const Sessao = (function () {
   return {
     ler: ler, token: token, entrar: entrar, destino: destino, sair: sair,
     expirou: expirou, pegarAviso: pegarAviso, iniciarPagina: iniciarPagina, limpar: limpar, ehTerminalEstoque: ehTerminalEstoque,
-    ehColetor: function () { return ehColetor(ler()); }
+    ehColetor: function () { return ehColetor(ler()); },
+    acessoColetor: acessoColetor, destinoMenu: destinoMenu, ativarColetorDia: ativarColetorDia, sairColetorDia: sairColetorDia,
+    modoDia: function () { const s = ler(); return !!(s && s.modoDia === hoje()); }
   };
 })();
 

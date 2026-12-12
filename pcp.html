@@ -179,12 +179,13 @@ html:not(.tema-claro) .t-verde { background: rgba(52,211,153,.14); color: #6ee7b
 <script src="js/sessao.js"></script>
 <script src="js/shell.js"></script>
 <script src="js/cronograma.js"></script>
+<script src="js/qrcode.js"></script>
 <script>
 Sessao.iniciarPagina('pcp').then(function (ctx) {
   const $ = function (s) { return document.querySelector(s); };
 
   // Lista mestre de processos — a mesma do painel antigo e da aba CAD_PROCESSO
-  const PROCESSOS = ['VALIDAÇÃO TÉCNICA', 'ENGENHARIA', 'PLANEJAMENTO', 'FILA DE PRODUÇÃO', 'MODELAÇÃO',
+  const PROCESSOS = ['VALIDAÇÃO TÉCNICA', 'ENGENHARIA', 'PLANEJAMENTO', 'MODELAÇÃO',
     'MOLDAGEM', 'PINTURA', 'FUSÃO', 'REBARBAÇÃO', 'TRATAMENTO TÉRMICO', 'JATEAMENTO',
     'USINAGEM', 'BALANCEAMENTO EXTERNO', 'INSPEÇÃO FINAL', 'EXPEDIÇÃO'];
   const CAMPOS = ['op', 'pedido', 'cliente', 'codigo', 'descricao', 'qtdordem', 'liga', 'prazo', 'qtdmoldes', 'pesomoldes', 'processo'];
@@ -348,7 +349,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
   }
 
   function htmlLeitura(x) {
-    const acoes = (x.op ? '<button class="ib et" title="Gerar etiquetas" data-etiqueta="' + x.id_item + '">' + Ui.ic('i-tag') + '</button>' : '') +
+    const acoes = (x.op ? '<button class="ib et" title="Gerar etiquetas" data-etiqueta="' + x.id_item + '">' + Ui.ic('i-tag') + '</button>' +
+        '<button class="ib et" title="Etiqueta mestre" data-mestre="' + x.id_item + '">' + Ui.ic('i-qr') + '</button>' : '') +
       (ctx.podeEditar ? '<button class="ib" title="Mais ações" data-menu="' + x.id_item + '">' + Ui.ic('i-pontos') + '</button>' : '');
     return '<tr class="' + classeLinha(x) + (selecionadas.has(x.id_item) ? ' sel' : '') + '">' + tdSel(x) +
       '<td><b>' + Ui.esc(x.op ? semZeros(x.op) : '—') + '</b></td><td>' + Ui.esc(semZeros(x.pedido)) + '</td><td>' + Ui.esc(x.cliente) + '</td>' +
@@ -357,7 +359,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       '<td class="prz' + (x.cat === 'VENCIDO' ? ' atr' : '') + '" title="' + Ui.esc(x.st.label) + '">' + Ui.esc(prazoCurto(x.prazo)) + '</td>' +
       '<td class="num mold">' + fmtN(x.qtdmoldes) + ' de ' + fmtN(x.qtdmoldesPlanejados) + '</td>' +
       '<td class="num">' + fmtPeso(x.pesomoldes) + '</td>' +
-      '<td><span class="proc" style="--c:' + corProcesso(x) + '">' + Ui.esc(x.processo) + '</span></td>' +
+      '<td><span class="proc"' + (x.op ? ' data-onde="' + x.id_item + '" title="Onde estão as peças" style="cursor:pointer;--c:' : ' style="--c:') + corProcesso(x) + '">' + Ui.esc(x.processo) + '</span></td>' +
       '<td><div class="acs">' + acoes + '</div></td></tr>';
   }
 
@@ -433,14 +435,15 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
   function desenharCartoes() {
     const lista = visiveis();
     $('#cartoes').innerHTML = lista.map(function (x) {
-      const acoes = (x.op ? '<button class="ib et" data-etiqueta="' + x.id_item + '" title="Etiquetas">' + Ui.ic('i-tag') + '</button>' : '') +
+      const acoes = (x.op ? '<button class="ib et" data-etiqueta="' + x.id_item + '" title="Etiquetas">' + Ui.ic('i-tag') + '</button>' +
+          '<button class="ib et" data-mestre="' + x.id_item + '" title="Etiqueta mestre">' + Ui.ic('i-qr') + '</button>' : '') +
         (ctx.podeEditar ? '<button class="ib" data-editar-mob="' + x.id_item + '" title="Editar">' + Ui.ic('i-lapis') + '</button>' : '');
       const cls = classeLinha(x);
       return '<div class="cm"' + (cls ? ' style="border-left:3px solid ' + corProcesso(x) + '"' : '') + '>' +
         '<div class="cm-top">' + chkSel(x) + '<span class="op">' + Ui.esc(x.op ? semZeros(x.op) : '—') + '</span><span class="cli">' + Ui.esc(x.cliente) + ' · ped. ' + Ui.esc(semZeros(x.pedido)) + '</span>' +
         '<span class="prazo' + (x.cat === 'VENCIDO' ? ' atraso' : '') + '">' + Ui.esc(prazoCurto(x.prazo)) + '</span></div>' +
         '<div class="cm-desc">' + Ui.esc(x.descricao) + '<small>' + Ui.esc(x.codigo) + ' · ' + Ui.esc(x.liga) + ' · ' + qtdTela(x) + ' pç · moldes ' + fmtN(x.qtdmoldes) + ' de ' + fmtN(x.qtdmoldesPlanejados) + '</small></div>' +
-        '<div class="cm-rod"><span class="proc" style="--c:' + corProcesso(x) + '">' + Ui.esc(x.processo) + '</span><div class="acs">' + acoes + '</div></div></div>';
+        '<div class="cm-rod"><span class="proc"' + (x.op ? ' data-onde="' + x.id_item + '" style="cursor:pointer;--c:' : ' style="--c:') + corProcesso(x) + '">' + Ui.esc(x.processo) + '</span><div class="acs">' + acoes + '</div></div></div>';
     }).join('') || '<div class="vazio">Nenhuma OP encontrada.</div>';
   }
 
@@ -598,6 +601,10 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     if (f) { filtro = f.dataset.filtro === filtro && filtro !== 'TODAS' ? 'TODAS' : f.dataset.filtro; desenhar(); return; }
     const et = ev.target.closest('[data-etiqueta]');
     if (et) { abrirEtiqueta(dados.find(function (d) { return d.id_item === et.dataset.etiqueta; })); return; }
+    const me = ev.target.closest('[data-mestre]');
+    if (me) { imprimirMestre(dados.find(function (d) { return d.id_item === me.dataset.mestre; })); return; }
+    const on = ev.target.closest('[data-onde]');
+    if (on && !editando) { abrirOnde(dados.find(function (d) { return d.id_item === on.dataset.onde; })); return; }
     const mn = ev.target.closest('[data-menu]');
     if (mn) { abrirMenu(mn, dados.find(function (d) { return d.id_item === mn.dataset.menu; })); return; }
     const ds = ev.target.closest('[data-descartar]');
@@ -1013,6 +1020,79 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
         </div>
       </div>
     </div>`;
+  }
+
+  // ---------- Etiqueta MESTRE da OP (colada na folha da OP; o coletor lê) ----------
+  // Uma só por OP. QR = "OP-3112"; embaixo, o código curto (se a câmera falhar,
+  // o operador digita). O código curto usa a MESMA conta do servidor (33_ColetorOP.gs).
+  function codigoCurtoOP(idItem) {
+    const ALF = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let h = 0x811c9dc5;
+    const t = 'PM|' + String(idItem || '').trim();
+    for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    let c = '';
+    for (let k = 0; k < 4; k++) { c += ALF[h % 32]; h = Math.floor(h / 32); }
+    if (/^[0-9]+$/.test(c)) c = ALF[h % 24] + c.slice(1);
+    if (/^(BER|TAM|BAG|EST|OP)/.test(c)) c = 'X' + c.slice(1);
+    return c;
+  }
+  function htmlMestre(x, emissao) {
+    const e = Ui.esc;
+    const q = qrcode(0, 'Q'); q.addData('OP-' + semZeros(x.op)); q.make();
+    const svg = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }).replace('<svg ', '<svg style="width:31mm;height:31mm;display:block" ');
+    const cab = function (l, v, ult) {
+      return '<div style="display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;' + (ult ? '' : 'border-right:1px solid #000;') + 'overflow:hidden">' +
+        '<div style="font-size:7.5px">' + l + '</div><div style="font-size:9.5px;font-weight:700;white-space:nowrap">' + e(v) + '</div></div>';
+    };
+    return '<div style="width:100mm;height:50mm;border:1.5px solid #000;box-sizing:border-box;font-family:Calibri,sans-serif;color:#000;background:#fff;display:grid;grid-template-rows:9mm 1fr 5mm;overflow:hidden">' +
+      '<div style="display:grid;grid-template-columns:1.4fr 1fr .8fr 1.1fr;border-bottom:1.5px solid #000">' +
+        cab('CLIENTE', x.cliente || '—') + cab('PEDIDO', String(semZeros(x.pedido) || '—').padStart(10, '0')) + cab('LIGA', x.liga || '—') + cab('ENTREGA', x.prazo || '—', true) + '</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 35mm">' +
+        '<div style="display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;text-align:center;border-right:1.5px solid #000;padding:1mm 2mm;overflow:hidden">' +
+          '<div><div style="font-size:8.5px">ORDEM DE PRODUÇÃO</div><div style="font-size:40px;font-weight:900;line-height:.9;letter-spacing:-1px">' + e(semZeros(x.op)) + '</div></div>' +
+          '<div><div style="font-size:8.5px">ITEM</div><div style="font-size:21px;font-weight:900;line-height:1">' + e(x.codigo) + '</div></div></div>' +
+        '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6mm">' + svg +
+          '<div style="font-family:Consolas,monospace;font-size:11px;font-weight:700;letter-spacing:2px">' + codigoCurtoOP(x.id_item) + '</div></div></div>' +
+      '<div style="border-top:1.5px solid #000;display:flex;justify-content:space-between;align-items:center;padding:0 2mm;font-size:7.5px;font-weight:700">' +
+        '<span>EMISSÃO ' + e(emissao) + '</span><span>PROMETALS</span></div></div>';
+  }
+  function imprimirMestre(x) {
+    if (!x || !x.op) return;
+    const w = window.open('', '_blank');
+    if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return; }
+    w.document.write('<!DOCTYPE html><html><head><title>Etiqueta mestre OP ' + Ui.esc(semZeros(x.op)) + '</title>' +
+      '<style>@page{size:100mm 50mm;margin:0}html,body{margin:0;padding:0;width:100mm}*{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important}</style>' +
+      '</head><body>' + htmlMestre(x, emissaoAgora()) + '<script>window.onload=function(){window.print();};<\/script></body></html>');
+    w.document.close();
+  }
+
+  // ---------- Onde estão as peças (só leitura; conta pelos apontamentos do coletor) ----------
+  async function abrirOnde(x) {
+    if (!x) return;
+    const nomeUn = function (u, n) { return u === 'MOLDE' ? 'molde' + (n === 1 ? '' : 's') : 'pç'; };
+    let r;
+    try { r = await Api.chamar('opOndeEstao', { id_item: x.id_item }); }
+    catch (e) { Ui.toast(e.message, 'erro'); return; }
+    const e = Ui.esc;
+    const sub = (r.tipo === 'JOGO'
+      ? r.qtd + ' jogo' + (r.qtd === 1 ? '' : 's') + ' · ' + r.moldes + ' moldes (1 segmento por molde)' +
+        (r.jogo && r.jogo.aprendido ? ' · jogo de ' + r.jogo.aprendido + ' segmentos (aprendido em ' + r.jogo.ops + ' OP' + (r.jogo.ops === 1 ? '' : 's') + ')' : '') +
+        (r.jogo && r.jogo.aprendido && r.moldes > r.qtd * r.jogo.aprendido ? ' · sobra prevista ' + (r.moldes - r.qtd * r.jogo.aprendido) : '')
+      : r.qtd + ' peças · ' + (r.moldes === '' ? 'moldes não informados' : r.moldes + ' moldes · ' + String(r.figuras).replace('.', ',') + ' peça' + (r.figuras === 1 ? '' : 's') + ' por molde')) +
+      (r.expedido ? ' · expedido ' + r.expedido : '');
+    const linhas = r.processos.map(function (p) {
+      const passaram = p.corrida ? p.passaram + ' → ' + p.saiuPecas + ' pç' : (p.estimado ? '≈ ' : '') + p.passaram;
+      const quem = p.corrida ? 'corridas (Plano de Fusão)' : p.ultimo ? e(p.ultimo.quem) + ' · ' + e(p.ultimo.quando) + (p.ultimo.contou ? '' : ' · <span style="color:#d97706">não contou' + (p.estimado ? ' (estimado)' : '') + '</span>') : '';
+      return '<tr><td>' + e(p.processo) + '</td><td>' + (p.unidade === 'MOLDE' ? 'MOLDE' : 'PEÇA') + '</td>' +
+        '<td class="num">' + passaram + '</td><td class="num"><b>' + p.aqui + '</b> ' + nomeUn(p.unidadeAqui, p.aqui) + '</td><td>' + quem +
+        (p.alerta ? '<div style="color:#dc2626;font-weight:700">⚠ ' + e(p.alerta) + '</div>' : '') + '</td></tr>';
+    }).join('');
+    const corpo = (r.avisos || []).map(function (a) { return '<div class="msg-info" style="margin-bottom:10px">' + e(a) + '</div>'; }).join('') +
+      (linhas ? '<table class="tab"><thead><tr><th>Processo</th><th>Unid.</th><th class="num">Passaram</th><th class="num">Estão aqui</th><th>Último apontamento</th></tr></thead><tbody>' + linhas + '</tbody></table>'
+        : '<p style="margin:0">Nenhum apontamento de produção ainda.</p>') +
+      '<p style="margin:10px 0 0;font-size:12px;color:var(--texto-suave)">≈ = apontado sem contar: o sistema estima pelo que veio antes e corrige quando alguém conta depois. Nada trava: o que passa do esperado aparece em vermelho para conferir.</p>';
+    Ui.janela({ titulo: 'OP ' + semZeros(x.op) + ' · onde estão as peças', subtitulo: x.codigo + ' · ' + x.cliente + ' · ' + sub, largura: 860, corpo: corpo,
+      botoes: [{ texto: 'Fechar', classe: 'pri', valor: null }] });
   }
 
   // Lista das etiquetas: { n, de, lado }.
