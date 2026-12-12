@@ -1059,13 +1059,15 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       '<div style="border-top:1.5px solid #000;display:flex;justify-content:space-between;align-items:center;padding:0 2mm;font-size:7.5px;font-weight:700">' +
         '<span>EMISSÃO ' + e(emissao) + '</span><span>PROMETALS</span></div></div>';
   }
-  // Nome do cliente que cabe na etiqueta: inteiro se couber, senão só o primeiro nome
+  // Nome do cliente que cabe na etiqueta: inteiro se couber, senão o 1º e o 2º nome
   function clienteCurto(c) {
     const t = String(c || '').trim();
     if (!t) return '—';
     if (t.length <= 16) return t;
-    const p = t.split(/\s+/)[0];
-    return p.length <= 16 ? p : p.slice(0, 16);
+    const ps = t.split(/\s+/);
+    const dois = ps.slice(0, 2).join(' ');
+    if (dois.length <= 20) return dois;
+    return ps[0].length <= 20 ? ps[0] : ps[0].slice(0, 20);
   }
   function imprimirMestre(x) {
     if (!x || !x.op) return;
