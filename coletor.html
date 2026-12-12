@@ -42,11 +42,7 @@ table.it td small.cli { display: block; font-size: 11.5px; font-weight: 700; col
 .acao.verde { background: #16a34a; } .acao.vermelho { background: #dc2626; } .acao.azul { background: #2563eb; } .acao.cinza { background: #475569; }
 .sem-acao { font-size: 13px; color: var(--texto-suave); text-align: center; }
 .outra { height: 52px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; width: 100%; }
-.dica { font-size: 12.5px; color: var(--texto-suave); text-align: center; line-height: 1.5; }
-.quem { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--texto-suave); font-weight: 700; }
-.quem .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quem b { color: var(--texto); font-size: 15px; }
-.quem button { height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; }
+.lk-dig { background: none; border: 0; color: var(--texto-suave); font: inherit; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 8px; justify-self: center; }
 /* "Salvo · DESFAZER" depois de apontar uma OP */
 .salvo { position: fixed; left: 16px; right: 16px; bottom: 18px; max-width: 608px; margin: 0 auto; z-index: 50; background: #14532d; border: 1px solid #16a34a; color: #fff; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; box-shadow: var(--sombra); }
 .salvo span { flex: 1; min-width: 0; }
@@ -68,7 +64,6 @@ table.it td small.cli { display: block; font-size: 11.5px; font-weight: 700; col
      O "cérebro" (o que cada prefixo é) fica no servidor: 31_Coletor.gs. -->
 <main class="conteudo">
   <div class="col">
-    <div class="quem" id="quem" hidden><span class="nm" id="quem-nm"></span><button type="button" id="bt-menu" hidden>☰ MENU</button><button type="button" id="bt-trocar">⇄ TROCAR</button></div>
     <div class="tit-pagina" style="margin:0">
       <div><h1>Coletor</h1><p>Aponte a câmera para a etiqueta de qualquer setor</p></div>
     </div>
@@ -83,7 +78,6 @@ table.it td small.cli { display: block; font-size: 11.5px; font-weight: 700; col
 
     <div class="cartao" id="cartao" hidden></div>
 
-    <p class="dica" id="dica">Sucata e retorno (BER, TAM, BAG) · Estoque de produtos (EST) · Ordem de produção (OP)</p>
   </div>
 </main>
 <div class="fila" id="fila" hidden></div>
@@ -108,16 +102,15 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
   const e = Ui.esc;
   let ocupado = false;
 
-  // ---------- Quem está logado (o apontamento sai no nome dele) ----------
-  (function () {
-    const u = (ctx && ctx.usuario) || {};
-    const setor = { FUNDICAO: 'FUNDIÇÃO', USINAGEM: 'USINAGEM' }[String(u.setor || '').toUpperCase()] || '';
-    $('#quem-nm').innerHTML = '<b>' + e(String(u.nome || u.login || '').split(' ')[0]) + '</b>' + (setor ? ' · ' + setor : '');
-    $('#quem').hidden = false;
-    $('#bt-menu').hidden = !(Sessao.modoDia() && Sessao.acessoColetor(ctx.paginas) === 'mais');
-    $('#bt-trocar').addEventListener('click', function () { Sessao.sair(); });
-    $('#bt-menu').addEventListener('click', function () { Sessao.sairColetorDia(); location.href = Sessao.destinoMenu(ctx.paginas, ''); });
-  })();
+  // ---------- cabeçalho: nome · setor | tema | pessoa (Trocar usuário fica no menu da pessoa) ----------
+  ColetorOP.cabecalho(ctx);
+
+  // ---------- celular: só LER ETIQUETA; o campo de código aparece pelo link ----------
+  if (Sessao.ehCelular()) {
+    $('.dig').hidden = true;
+    $('#bt-ler').insertAdjacentHTML('afterend', '<button type="button" class="lk-dig" id="lk-dig">QR não lê? Digitar código</button>');
+    $('#lk-dig').addEventListener('click', function () { $('.dig').hidden = false; this.hidden = true; $('#cod').focus(); });
+  }
 
   // ---------- "Salvo · DESFAZER" (veio do apontamento da OP) ----------
   (function () {
@@ -287,7 +280,7 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
     // ações logo abaixo do LER ETIQUETA; os dados vêm embaixo
     $('#acoes').innerHTML = acoes ? acoes.replace(/^<div class="acoes">/, '').replace(/<\/div>$/, '') : '';
     $('#acoes').hidden = !acoes;
-    $('#cartao').hidden = false; $('#dica').hidden = true;
+    $('#cartao').hidden = false;
     $('#acoes').querySelectorAll('.acao').forEach(function (b) {
       b.addEventListener('click', function () {
         const a = c.acoes[Number(b.dataset.i)];

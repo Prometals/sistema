@@ -286,6 +286,10 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   .rod .bn { height: 52px; }
   .reg { height: 56px; }
 }
+/* LER QR do celular: o mesmo botão grande do coletor */
+.add.ler-g { height: 96px; border-radius: 16px; font-size: 20px; gap: 12px; }
+.add.ler-g svg { width: 32px; height: 32px; }
+.lk-dig { background: none; border: 0; color: var(--texto-suave); font: inherit; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 8px; align-self: center; }
 /* cabeçalho: nome do recipiente + tara embaixo */
 .fx-nome { display: grid; gap: 4px; min-width: 0; }
 .fx-nome em { font-style: normal; font-size: 17px; font-weight: 800; color: var(--texto-suave); }
@@ -539,6 +543,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
 <script src="js/api.js"></script>
 <script src="js/sessao.js"></script>
 <script src="js/shell.js"></script>
+<script src="js/coletor-op.js"></script>
 <script src="js/qrcode.js"></script>
 <script src="js/leitor-qr.js"></script>
 <script src="js/sucata.js"></script>
@@ -956,6 +961,19 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#rec').addEventListener('input', verRec);
   $('#rec').addEventListener('blur', function () { const id = SC.idRec(this.value); if (id) this.value = id; });
   $('#rec').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') avancar(); });
+  // coletor (celular): cabeçalho de coletor profissional; campo de código só pelo link
+  if (Sessao.ehColetor()) ColetorOP.cabecalho(ctx);
+  if (Sessao.ehCelular()) {
+    $('#rec').hidden = true;
+    $('#bt-cam').insertAdjacentHTML('afterend', '<button type="button" class="lk-dig" id="lk-dig">QR não lê? Digitar código</button>');
+    $('#lk-dig').addEventListener('click', function () { $('#rec').hidden = false; this.hidden = true; $('#rec').focus(); });
+    // novo recipiente também fica num link (a tela mostra só o LER QR, igual ao coletor)
+    $('#bt-bagnovo').hidden = true;
+    $('#lk-dig').insertAdjacentHTML('afterend', '<button type="button" class="lk-dig" id="lk-novo">＋ Novo recipiente</button>');
+    $('#lk-novo').addEventListener('click', function () { $('#bt-bagnovo').click(); });
+    $('#bt-cam').classList.add('ler-g');
+    $('#bt-cam').lastChild.textContent = 'LER ETIQUETA';   // mesmo nome do coletor
+  }
   $('#bt-cam').addEventListener('click', async function () {
     const lido = await LeitorQR.abrir();
     if (lido === null) return;

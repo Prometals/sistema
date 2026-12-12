@@ -133,7 +133,39 @@ const ColetorOP = (function () {
   function aoMudar(fn) { ouvintes.push(fn); }
   function avisar() { ouvintes.forEach(function (fn) { try { fn(); } catch (e) { /* ignora */ } }); }
 
-  return { base: base, atualizar: atualizar, atualizarSeVelha: atualizarSeVelha, acharCodigo: acharCodigo, dadosAbrir: dadosAbrir,
+  // ---------- cabeçalho de coletor profissional ----------
+  // Uma linha só: nome · setor | tema | ícone da pessoa. No menu do ícone:
+  // Trocar usuário (sai) e, para quem tem outras páginas, Menu principal.
+  function cabecalho(ctx) {
+    const topo = document.querySelector('header.topo');
+    if (!topo || topo.querySelector('.topo-nome')) return;
+    const u = (ctx && ctx.usuario) || {};
+    const setor = { FUNDICAO: 'FUNDIÇÃO', USINAGEM: 'USINAGEM' }[String(u.setor || '').toUpperCase()] || '';
+    const nome = document.createElement('div');
+    nome.className = 'topo-nome';
+    nome.innerHTML = '<b>' + Ui.esc(String(u.nome || u.login || '').split(' ')[0]) + '</b>' + (setor ? '<span> · ' + setor + '</span>' : '');
+    topo.insertBefore(nome, topo.querySelector('.topo-dir'));
+    const menu = topo.querySelector('.menu-usuario');
+    const sair = menu && menu.querySelector('[data-acao="sair"]');
+    if (sair) sair.innerHTML = Ui.ic('i-sair') + 'Trocar usuário';
+    if (menu && Sessao.modoDia() && Sessao.acessoColetor(ctx.paginas) === 'mais') {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = Ui.ic('i-menu') + 'Menu principal';
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); Sessao.sairColetorDia(); location.href = Sessao.destinoMenu(ctx.paginas, ''); });
+      menu.insertBefore(b, menu.querySelector('.cab').nextSibling);
+    }
+    if (!document.getElementById('css-topo-nome')) {
+      const st = document.createElement('style');
+      st.id = 'css-topo-nome';
+      st.textContent = '.topo-nome{display:flex;align-items:baseline;gap:4px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;margin-left:4px}' +
+        '.topo-nome b{font-size:17px;font-weight:800;color:var(--texto)}.topo-nome span{color:var(--texto-suave);font-weight:700;font-size:13px}' +
+        'html.modo-terminal .topo .migalha{display:none}';
+      document.head.appendChild(st);
+    }
+  }
+
+  return { cabecalho: cabecalho, base: base, atualizar: atualizar, atualizarSeVelha: atualizarSeVelha, acharCodigo: acharCodigo, dadosAbrir: dadosAbrir,
            enfileirar: enfileirar, processar: processar, desfazer: desfazer, pendentes: pendentes, erros: erros,
            descartarErro: descartarErro, aoMudar: aoMudar, ocupado: function () { return !!enviando; } };
 })();

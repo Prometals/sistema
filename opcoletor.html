@@ -13,10 +13,6 @@
 .faixa { flex-wrap: wrap; row-gap: 6px; }
 .faixa b { white-space: normal; }
 .faixa span { flex-shrink: 0; margin-left: auto; }
-.quem { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--texto-suave); font-weight: 700; }
-.quem .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.quem b { color: var(--texto); font-size: 15px; }
-.quem button { height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; }
 .faixa { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 16px 16px; }
 .faixa b { font-size: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .faixa span { font-size: 14.5px; font-weight: 800; color: var(--destaque); letter-spacing: .5px; text-align: right; white-space: nowrap; }
@@ -81,7 +77,6 @@ html.tema-claro .msg-g { color: #b91c1c; }
      Salvou → volta ao leitor com "Salvo · DESFAZER". Regras: 33_ColetorOP.gs. -->
 <main class="conteudo">
   <div class="col">
-    <div class="quem"><span class="nm" id="quem-nm"></span><button type="button" id="bt-trocar">⇄ TROCAR</button></div>
     <div class="carregando" id="carregando">Abrindo a OP…</div>
 
     <div id="tela" hidden>
@@ -135,8 +130,7 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
 
   const u = ctx.usuario || {};
   const nomeSetor = { FUNDICAO: 'FUNDIÇÃO', USINAGEM: 'USINAGEM' }[String(u.setor || '').toUpperCase()] || '';
-  $('#quem-nm').innerHTML = '<b>' + e(String(u.nome || u.login || '').split(' ')[0]) + '</b>' + (nomeSetor ? ' · ' + nomeSetor : '');
-  $('#bt-trocar').addEventListener('click', function () { Sessao.sair(); });
+  ColetorOP.cabecalho(ctx);   // nome · setor no cabeçalho; Trocar usuário no menu da pessoa
 
   function erro(t) { const m = $('#msg-g'); m.textContent = t; m.hidden = !t; }
   function passo(id) {
