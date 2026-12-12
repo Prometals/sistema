@@ -379,7 +379,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <!-- NOVO RECIPIENTE · tara do berço -->
   <section class="etapa" id="e-ta">
     <div class="cx"><h2 class="perg">Qual a tara do berço? (kg)</h2>
-      <input id="n-tara" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0">
+      <input id="n-tara" enterkeyhint="next" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0">
       <button type="button" class="op-b enorme" id="bt-semtara">NÃO SEI</button>
     </div>
   </section>
@@ -401,7 +401,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
         <div class="rot">Rua</div><div class="grade g6" id="m-rua"></div>
         <div class="rot">Andar <span class="mut" style="text-transform:none;letter-spacing:0">(A = chão)</span></div><div class="grade g3" id="m-and"></div>
         <div class="rot">Posição <span class="mut" style="text-transform:none;letter-spacing:0">(da parede para fora)</span></div><div class="grade g7" id="m-pos"></div>
-        <div class="cmp" id="cmp-outro" hidden><div class="rot">Outro lugar</div><input id="m-outro" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="30" placeholder="Ex.: FUNDIÇÃO"></div>
+        <div class="cmp" id="cmp-outro" hidden><div class="rot">Outro lugar</div><input id="m-outro" enterkeyhint="next" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="30" placeholder="Ex.: FUNDIÇÃO"></div>
       </div>
       <div class="end-g" id="m-res"></div>
     </div>
@@ -426,7 +426,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <section class="etapa" id="e-lg">
     <div class="cx"><h2 class="perg">Qual é a liga?</h2><p class="ajuda" id="lg-ajuda"></p>
       <div class="grade ligas" id="lg-op"></div>
-      <div class="cmp"><input id="o-liga" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="20" placeholder="OUTRA LIGA"></div>
+      <div class="cmp"><input id="o-liga" enterkeyhint="next" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="20" placeholder="OUTRA LIGA"></div>
     </div>
   </section>
 
@@ -438,7 +438,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
         <button type="button" class="op-b enorme" data-dn="1">CLIENTE</button>
       </div>
       <div class="cmp" id="cmp-cli" hidden>
-        <input id="o-cli" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="40" list="o-clis" placeholder="NOME DO CLIENTE"><datalist id="o-clis"></datalist></div>
+        <input id="o-cli" enterkeyhint="next" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="40" list="o-clis" placeholder="NOME DO CLIENTE"><datalist id="o-clis"></datalist></div>
     </div>
   </section>
 
@@ -452,10 +452,10 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
         <button type="button" class="op-b enorme" data-tem="0" id="bt-semlote">NÃO</button>
       </div>
       <div id="lt-cc" class="lt-box" hidden>
-        <input id="lt-cc-in" class="lt-in" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="Ex.: 49-242">
+        <input id="lt-cc-in" enterkeyhint="next" class="lt-in" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="Ex.: 49-242">
       </div>
       <div id="lt-nn" class="lt-box" hidden>
-        <div class="cc"><input id="lt-num" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="Nº"><span>º LOTE</span></div>
+        <div class="cc"><input id="lt-num" enterkeyhint="next" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="Nº"><span>º LOTE</span></div>
         <button type="button" class="lk" data-modo="cc">É corrida-campanha</button>
       </div>
     </div>
@@ -467,7 +467,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
       <h2 class="perg" id="p-tit">Quantos kg?</h2><p class="ajuda" id="p-sub"></p>
       <div class="fica" id="p-fica"></div>
       <div class="cmp"><div class="rot rot-peso" id="p-rot">Peso (kg)</div>
-        <input id="peso" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
+        <input id="peso" enterkeyhint="next" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
       <div class="grade g2" id="p-modo" hidden>
         <button type="button" class="op-b grande on" data-b="0">SÓ O MATERIAL<small>peso líquido</small></button>
         <button type="button" class="op-b grande" data-b="1">COM O RECIPIENTE<small>o sistema tira a tara</small></button>
@@ -488,7 +488,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
       <h2 class="perg">Quantos kg você tirou?</h2><p class="ajuda" id="t-sub"></p>
       <div class="fica" id="t-fica"></div>
       <div class="cmp"><div class="rot rot-peso">Peso que tirou (kg)</div>
-        <input id="tpeso" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
+        <input id="tpeso" enterkeyhint="next" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
       
       <button type="button" class="op-b enorme" id="bt-tudo">TIREI TUDO</button>
       <div class="msg" id="t-msg"></div>
@@ -511,7 +511,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <!-- TIRAR · detalhe do destino -->
   <section class="etapa" id="e-dd">
     <div class="cx"><h2 class="perg" id="dd-tit"></h2><p class="ajuda" id="dd-ajuda"></p>
-      <input id="dest" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="120">
+      <input id="dest" enterkeyhint="next" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="120">
       <button type="button" class="op-b enorme" id="bt-dd-pular"></button>
     </div>
   </section>
@@ -977,6 +977,8 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#rec').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') avancar(); });
   // coletor (celular): cabeçalho de coletor profissional; campo de código só pelo link
   if (Sessao.ehColetor()) ColetorOP.cabecalho(ctx);
+  ColetorOP.telaCelular();   // teclado aberto: tudo cabe acima dele
+
   if (Sessao.ehCelular()) {
     $('#rec').hidden = true;
     $('#bt-cam').insertAdjacentHTML('afterend', '<button type="button" class="lk-dig" id="lk-dig">QR não lê? Digitar código</button>');

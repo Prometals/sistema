@@ -96,7 +96,7 @@ html.tema-claro .msg-g { color: #b91c1c; }
 
       <!-- 2) quantidade -->
       <section class="etapa" id="e-qtd">
-        <input class="qtd" id="qtd" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
+        <input class="qtd" id="qtd" enterkeyhint="next" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
         <button type="button" class="op-b" id="bt-naocontei">NÃO CONTEI</button>
       </section>
 
@@ -130,7 +130,9 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
 
   const u = ctx.usuario || {};
   const nomeSetor = { FUNDICAO: 'FUNDIÇÃO', USINAGEM: 'USINAGEM' }[String(u.setor || '').toUpperCase()] || '';
-  ColetorOP.cabecalho(ctx);   // nome · setor no cabeçalho; Trocar usuário no menu da pessoa
+  ColetorOP.cabecalho(ctx);
+  ColetorOP.telaCelular();   // teclado aberto: tudo cabe acima dele
+   // nome · setor no cabeçalho; Trocar usuário no menu da pessoa
 
   function erro(t) { const m = $('#msg-g'); m.textContent = t; m.hidden = !t; }
   function passo(id) {
