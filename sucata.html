@@ -469,8 +469,8 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
       <div class="cmp"><div class="rot rot-peso" id="p-rot">Peso (kg)</div>
         <input id="peso" enterkeyhint="next" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
       <div class="grade g2" id="p-modo" hidden>
-        <button type="button" class="op-b grande on" data-b="0">SÓ O MATERIAL<small>peso líquido</small></button>
-        <button type="button" class="op-b grande" data-b="1">COM O RECIPIENTE<small>o sistema tira a tara</small></button>
+        <button type="button" class="op-b grande on" data-b="0">SÓ<br>MATERIAL</button>
+        <button type="button" class="op-b grande" data-b="1">COM<br>RECIPIENTE</button>
       </div>
       <div class="msg" id="p-msg"></div>
     </div>
@@ -1128,9 +1128,10 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#p-modo').querySelectorAll('[data-b]').forEach(function (b) { b.classList.toggle('on', (b.dataset.b === '1') === bruto); });
     const nomeR = (SC.NOME_REC[rec.tipo] || '').toLowerCase();
     $('#p-tit').textContent = acao === 'pesar' ? 'Quanto pesa o ' + nomeR + ' agora?' : 'Quantos kg entraram?';
-    $('#p-modo').querySelector('[data-b="1"]').innerHTML = 'COM O RECIPIENTE';   // a tara fica no cabeçalho
-    $('#p-modo').querySelector('[data-b="0"]').innerHTML = 'SÓ O MATERIAL';
-    $('#p-sub').textContent = acao === 'pesar' ? 'Pese e digite o peso. O sistema corrige o saldo.' : 'Pese o material que você colocou e digite o peso.' + (temTara ? ' Pesou junto com o ' + nomeR + '? Toque em COM O RECIPIENTE.' : '');
+    // mesmo padrão nos dois: a ação em cima, o nome embaixo (a tara fica no cabeçalho)
+    $('#p-modo').querySelector('[data-b="1"]').innerHTML = 'COM<br>RECIPIENTE';
+    $('#p-modo').querySelector('[data-b="0"]').innerHTML = 'SÓ<br>MATERIAL';
+    $('#p-sub').textContent = acao === 'pesar' ? 'Pese e digite o peso. O sistema corrige o saldo.' : 'Pese o material que você colocou e digite o peso.' + (temTara ? ' Pesou junto com o ' + nomeR + '? Toque em COM RECIPIENTE.' : '');
     $('#p-rot').textContent = bruto ? 'Peso com o ' + nomeR + ' (kg)' : 'Peso (kg)';
     atualizarP();
   }
