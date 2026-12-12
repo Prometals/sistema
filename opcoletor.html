@@ -106,6 +106,7 @@ html.tema-claro .msg-g { color: #b91c1c; }
 <script src="js/api.js"></script>
 <script src="js/sessao.js"></script>
 <script src="js/shell.js"></script>
+<script src="js/coletor-op.js"></script>
 <script>
 Sessao.iniciarPagina('coletor').then(async function (ctx) {
   const $ = function (s) { return document.querySelector(s); };
@@ -130,7 +131,9 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
     location.replace(LEITOR);
   }
 
-  try {
+  // OP que está no aparelho (base do coletor): abre NA HORA; senão pergunta ao servidor
+  op = par.get('id') ? ColetorOP.dadosAbrir(par.get('id')) : null;
+  if (!op) try {
     op = await Api.chamar('opColetorAbrir', par.get('id') ? { id_item: par.get('id') } : { op: par.get('op') || '' });
   } catch (er) {
     $('#carregando').textContent = er.message || 'Não foi possível abrir a OP.';
@@ -229,6 +232,12 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
     if (salvando) return;
     salvando = true; this.disabled = true;
     const qtd = !precisaQtd() || naoContei ? '' : $('#qtd').value.trim();
+    const txt0 = 'OP ' + op.op + ' · ' + proc.processo + (precisaQtd() ? ' · ' + qtdTexto() : '');
+    if (!ehExpedicao(proc)) {   // grava por trás (fila do aparelho) e volta ao leitor na hora
+      ColetorOP.enfileirar({ idReq: idReq, id_item: op.id_item, processo: proc.processo, qtd: qtd, texto: txt0 });
+      voltarLeitor({ texto: txt0, fila: idReq });
+      return;
+    }
     try {
       const r = await Api.chamar('opColetorApontar', { idReq: idReq, id_item: op.id_item, processo: proc.processo, qtd: qtd });
       const txt = 'OP ' + op.op + ' · ' + proc.processo + (precisaQtd() ? ' · ' + qtdTexto() : '');

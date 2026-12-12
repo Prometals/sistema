@@ -51,6 +51,10 @@ table.it td small.cli { display: block; font-size: 11.5px; font-weight: 700; col
 .salvo { position: fixed; left: 16px; right: 16px; bottom: 18px; max-width: 608px; margin: 0 auto; z-index: 50; background: #14532d; border: 1px solid #16a34a; color: #fff; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; box-shadow: var(--sombra); }
 .salvo span { flex: 1; min-width: 0; }
 .salvo button { height: 42px; padding: 0 14px; border-radius: 10px; border: 0; background: #fff; color: #14532d; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; }
+.fila { position: fixed; left: 16px; right: 16px; top: 64px; max-width: 608px; margin: 0 auto; z-index: 49; display: grid; gap: 8px; }
+.fila-env { justify-self: center; background: var(--painel-2); border: 1px solid var(--borda); border-radius: 99px; padding: 8px 16px; font-weight: 800; font-size: 14px; color: var(--texto-suave); }
+.fila-erro { display: flex; align-items: center; gap: 10px; background: #7f1d1d; border: 1px solid #dc2626; color: #fff; border-radius: 12px; padding: 12px 14px; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.fila-erro span { flex: 1; } .fila-erro button { height: 40px; padding: 0 14px; border-radius: 10px; border: 0; background: #fff; color: #7f1d1d; font: inherit; font-weight: 800; cursor: pointer; }
 .salvo.desfeito { background: var(--painel-2); border-color: var(--borda); color: var(--texto); }
 [hidden] { display: none !important; }
 </style>
@@ -82,6 +86,7 @@ table.it td small.cli { display: block; font-size: 11.5px; font-weight: 700; col
     <p class="dica" id="dica">Sucata e retorno (BER, TAM, BAG) · Estoque de produtos (EST) · Ordem de produção (OP)</p>
   </div>
 </main>
+<div class="fila" id="fila" hidden></div>
 <div class="salvo" id="salvo" hidden><span id="salvo-txt"></span><button type="button" id="bt-desfazer">DESFAZER</button></div>
 
 <script src="js/config.js"></script>
@@ -91,6 +96,7 @@ table.it td small.cli { display: block; font-size: 11.5px; font-weight: 700; col
 <script src="js/sessao.js"></script>
 <script src="js/shell.js"></script>
 <script src="js/leitor-qr.js"></script>
+<script src="js/coletor-op.js"></script>
 <script>
 // "VOLTAR AO LEITOR" das outras telas chega com ?ler=1: abre a câmera direto.
 (function () {
@@ -120,19 +126,43 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
     if (!salvo || Date.now() - salvo.t > 60000) return;
     const caixa = $('#salvo');
     $('#salvo-txt').textContent = '✓ ' + salvo.texto;
-    $('#bt-desfazer').hidden = !salvo.id;
+    const pode = !!(salvo.id || salvo.fila);
+    $('#bt-desfazer').hidden = !pode;
     caixa.hidden = false;
-    const fechar = setTimeout(function () { caixa.hidden = true; }, salvo.id ? 6000 : 3500);
+    const fechar = setTimeout(function () { caixa.hidden = true; }, pode ? 6000 : 3500);
     $('#bt-desfazer').addEventListener('click', async function () {
       clearTimeout(fechar);
       this.disabled = true;
       try {
-        await Api.chamar('opColetorDesfazer', { idReq: Api.idReq(), id: salvo.id });
+        if (salvo.fila) await ColetorOP.desfazer(salvo.fila);   // ainda na fila: só tira; já gravado: desfaz no servidor
+        else await Api.chamar('opColetorDesfazer', { idReq: Api.idReq(), id: salvo.id });
         caixa.classList.add('desfeito'); $('#salvo-txt').textContent = '↺ Desfeito: ' + salvo.texto; this.hidden = true;
       } catch (er) { $('#salvo-txt').textContent = er.message || 'Não foi possível desfazer.'; }
       setTimeout(function () { caixa.hidden = true; }, 3500);
     });
   })();
+
+  // ---------- OP no aparelho (modo sucata): base + fila de apontamentos por trás ----------
+  const podeColetor = (ctx && ctx.nivelDe ? ctx.nivelDe('coletor') : 'NENHUM') !== 'NENHUM';
+  function desenharFila() {
+    const pend = ColetorOP.pendentes(), errs = ColetorOP.erros();
+    const el = $('#fila');
+    el.innerHTML = (pend.length ? '<div class="fila-env">⟳ ' + pend.length + ' apontamento' + (pend.length === 1 ? '' : 's') + ' enviando…</div>' : '') +
+      errs.map(function (x) {
+        return '<div class="fila-erro"><span>⚠ Não entrou: <b>' + e(x.texto) + '</b><br>' + e(x.msg || '') + '</span><button type="button" data-ok="' + e(x.idReq) + '">OK</button></div>';
+      }).join('');
+    el.hidden = !el.innerHTML;
+  }
+  if (podeColetor) {
+    ColetorOP.aoMudar(desenharFila);
+    desenharFila();
+    $('#fila').addEventListener('click', function (ev) { const b = ev.target.closest('[data-ok]'); if (b) ColetorOP.descartarErro(b.dataset.ok); });
+    ColetorOP.processar();
+    ColetorOP.atualizarSeVelha();
+    setInterval(function () { ColetorOP.processar(); ColetorOP.atualizarSeVelha(); }, 15000);
+    window.addEventListener('online', function () { ColetorOP.processar(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { ColetorOP.processar(); ColetorOP.atualizarSeVelha(); } });
+  }
 
   // ---------- Sucata no aparelho: cartão na hora (sem esperar o servidor) ----------
   // O leitor guarda os recipientes de sucata (mesmos dados da tela de sucata,
@@ -222,6 +252,10 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
     if (ocupado) return;
     const msg = $('#msg');
     if (!String(texto || '').trim()) { msg.className = 'msg erro'; msg.textContent = 'Leia o QR ou digite o código.'; return; }
+    // OP que está no aparelho: abre o apontamento NA HORA (sem ir ao servidor)
+    const opLocal = podeColetor ? ColetorOP.acharCodigo(texto) : null;
+    const b0 = ColetorOP.base();
+    if (opLocal && b0 && b0.podeApontar) { location.href = 'opcoletor.html?id=' + encodeURIComponent(opLocal.id_item) + '&origem=coletor'; return; }
     const local = cartaoLocal(texto);
     if (local) { msg.className = 'msg'; msg.textContent = ''; $('#cod').value = local.codigo; mostrar(local); return; }
     ocupado = true; msg.className = 'msg'; msg.textContent = 'Buscando…';
