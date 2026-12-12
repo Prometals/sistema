@@ -981,13 +981,11 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       '<label class="full">Item (código)<input readonly value="' + Ui.esc(dadosEt.codigo) + '"></label>' +
       '<label>Lote<input readonly value="' + Ui.esc(dadosEt.lote) + '"></label><label>Liga<input readonly value="' + Ui.esc(dadosEt.liga) + '"></label>' +
       '<label class="full">Entrega (prazo)<input readonly value="' + Ui.esc(dadosEt.prazo) + '"></label>' +
-      '<div class="info-mold full">Moldes planejados: <b>' + (moldes > 0 ? moldes + ' moldes' : 'não informado') + '</b>' +
-        (x.qtdmoldes !== '' && moldes > 0 ? ' · falta fundir ' + x.qtdmoldes : '') + '<br>Já impressas: <b data-ja>…</b></div>' +
       // imprimir | quantidade (ou números da 2ª via) | lado — tudo na mesma linha
       '<div class="full et-linha" style="display:grid;grid-template-columns:auto 1fr 1fr;gap:12px;align-items:end">' +
       '<label>Imprimir<div class="et-modo"><button type="button" class="ib on" data-modo="NOVAS" title="Novas (continua a numeração)">' + Ui.ic('i-imp') + '</button>' +
         '<button type="button" class="ib" data-modo="VIA" title="2ª via (mesmo número)"><b>2ª</b></button></div></label>' +
-      '<label data-q>Quantidade de etiquetas<input name="qtd" type="number" min="1" value="' + (moldes > 0 ? moldes : 1) + '"></label>' +
+      '<label data-q>Quantidade<input name="qtd" type="number" min="1" value="' + (moldes > 0 ? moldes : 1) + '"></label>' +
       '<label data-v style="display:none">Números<input name="numeros" inputmode="numeric" autocomplete="off" placeholder="5 ou 3-6"></label>' +
       '<label style="position:relative">Lado<select name="lado"' + (temLado ? '' : ' disabled') + '>' + (temLado
           ? '<option value="LD+LE">LD + LE</option><option value="LD">LD</option><option value="LE">LE</option>'
@@ -1038,13 +1036,6 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     });
     const caixa = document.querySelector('.modal-caixa');
     const btImp = caixa.querySelector('.rodape .pri');
-    const txtJa = function () {
-      if (!ultimos) return '…';
-      const k = Object.keys(ultimos).filter(function (l) { return ultimos[l] > 0; });
-      if (!k.length) return 'nenhuma';
-      const tot = k.reduce(function (a, l) { return a + ultimos[l]; }, 0);
-      return tot + (k.some(function (l) { return l; }) ? ' (' + k.map(function (l) { return (l || 'sem lado') + ' 1 a ' + ultimos[l]; }).join(' · ') + ')' : ' (1 a ' + tot + ')');
-    };
     const previa = function () {
       caixa.querySelectorAll('[data-modo]').forEach(function (b) { b.classList.toggle('on', b.dataset.modo === modo); });
       caixa.querySelector('[data-q]').style.display = modo === 'NOVAS' ? '' : 'none';
@@ -1057,7 +1048,6 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
         par.disabled = modo === 'NOVAS' && qtd % 2 !== 0;
         if (par.disabled && sel.value === 'LD+LE') sel.value = 'LD';
       }
-      caixa.querySelector('[data-ja]').textContent = txtJa();
       const l1 = sel.value === 'LD+LE' ? 'LD' : sel.value;
       let e1, total = 0;
       if (modo === 'NOVAS') {
