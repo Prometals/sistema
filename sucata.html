@@ -286,6 +286,11 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   .rod .bn { height: 52px; }
   .reg { height: 56px; }
 }
+/* números digitados sempre no centro (padrão do coletor) */
+.peso-g, .op-grande { text-align: center !important; }
+.fica { display: grid; }
+.fica .kv, .kvs .kv { font-size: inherit; }
+.kvs { display: grid; }
 /* LER QR do celular: o mesmo botão grande do coletor */
 .add.ler-g { height: 96px; border-radius: 16px; font-size: 20px; gap: 12px; }
 .add.ler-g svg { width: 32px; height: 32px; }
@@ -350,6 +355,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <!-- O QUE FEZ (ENTRAR / TIRAR / PESAR / MOVER) -->
   <section class="etapa" id="e-ac">
     <div class="cx"><h2 class="perg" id="ac-tit">O que você fez?</h2>
+      <div class="kvs" id="ac-kv"></div>
       <div class="modo ac" id="modo">
         <button type="button" class="op-b" data-m="entrar">＋ ENTRAR<small>colocou material</small></button>
         <button type="button" class="op-b" data-m="tirar">− TIRAR<small>tirou material</small></button>
@@ -459,9 +465,9 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <section class="etapa duas" id="e-p">
     <div class="cx">
       <h2 class="perg" id="p-tit">Quantos kg?</h2><p class="ajuda" id="p-sub"></p>
+      <div class="fica" id="p-fica"></div>
       <div class="cmp"><div class="rot rot-peso" id="p-rot">Peso (kg)</div>
         <input id="peso" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
-      <div class="fica" id="p-fica"></div>
       <div class="grade g2" id="p-modo" hidden>
         <button type="button" class="op-b grande on" data-b="0">SÓ O MATERIAL<small>peso líquido</small></button>
         <button type="button" class="op-b grande" data-b="1">COM O RECIPIENTE<small>o sistema tira a tara</small></button>
@@ -480,9 +486,10 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <section class="etapa duas" id="e-t">
     <div class="cx">
       <h2 class="perg">Quantos kg você tirou?</h2><p class="ajuda" id="t-sub"></p>
+      <div class="fica" id="t-fica"></div>
       <div class="cmp"><div class="rot rot-peso">Peso que tirou (kg)</div>
         <input id="tpeso" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
-      <div class="fica" id="t-fica"></div>
+      
       <button type="button" class="op-b enorme" id="bt-tudo">TIREI TUDO</button>
       <div class="msg" id="t-msg"></div>
     </div>
@@ -686,8 +693,15 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   // ---------- navegação ----------
   // 2ª pergunta: o que fez. Trocar de ação limpa as respostas (o recipiente fica).
   let acaoEsc = false;
+  // linhas rótulo | valor, separadas por traço (mesmo estilo da tela de confirmar)
+  function kvH(r, v, cls) { return '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + e(r) + '</span><b>' + v + '</b></div>'; }
   function desenharAc() {
     $('#ac-tit').textContent = 'O que você fez no ' + rec.id + '?';
+    const ls = rec.lotes || [];
+    const mat = !ls.length ? 'vazio' : ls.length === 1
+      ? e((ls[0].classe === 'RETORNO' ? 'Retorno ' : 'Sucata ') + ls[0].liga + (ls[0].lote ? ' · ' + ls[0].lote : ''))
+      : ls.length + ' materiais';
+    $('#ac-kv').innerHTML = rec.novo ? '' : kvH('Lugar', e(rec.endereco || '—')) + kvH('Material', mat) + kvH('Tem', kg(rec.peso) + ' kg', 'verde');
     $('#modo').querySelectorAll('[data-m]').forEach(function (b) {
       b.classList.toggle('on', acaoEsc && b.dataset.m === acao);
       b.classList.toggle('vazio', !rec.lotes.length && (b.dataset.m === 'tirar' || b.dataset.m === 'pesar'));
@@ -1132,10 +1146,11 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     if (acao === 'entrar') {
       const a0 = alvoO(), at0 = a0 && a0.existe ? rec.lotes.find(function (x) { return x.id === loteSel; }).peso : 0;
       // só o que acrescenta: o líquido (pesou com o recipiente) e o total (se já tinha material)
-      $('#p-fica').innerHTML = l > 0 ? [bruto ? 'Só o material: <b>' + kg(l) + ' kg</b>' : '', at0 > 0 ? 'Vai ficar: <b>' + kg(at0 + l) + ' kg</b>' : ''].filter(Boolean).join(' · ') : '';
+      $('#p-fica').innerHTML = (rec.novo ? '' : kvH('Tem', kg(rec.peso) + ' kg')) +
+        (l > 0 ? (bruto ? kvH('Só o material', kg(l) + ' kg') : '') + (!rec.novo ? kvH('Vai ficar', kg((rec.peso || 0) + l) + ' kg', 'verde') : '') : '');
     } else {
       const d0 = l === null ? null : Math.round((l - rec.peso) * 10) / 10;
-      $('#p-fica').innerHTML = d0 === null ? 'No sistema: <b>' + kg(rec.peso) + ' kg</b>' : 'Diferença: <b>' + (d0 > 0 ? '+ ' : d0 < 0 ? '− ' : '') + kg(Math.abs(d0)) + ' kg</b>';
+      $('#p-fica').innerHTML = kvH('No sistema', kg(rec.peso) + ' kg') + (d0 === null ? '' : kvH('Diferença', (d0 > 0 ? '+ ' : d0 < 0 ? '− ' : '') + kg(Math.abs(d0)) + ' kg', d0 < 0 ? 'verm' : 'verde'));
     }
     if (acao === 'entrar') {
       const a = alvoO(), atual = a && a.existe ? rec.lotes.find(function (x) { return x.id === loteSel; }).peso : 0;
@@ -1168,7 +1183,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   function atualizarT() {
     const p = num($('#tpeso').value);
     $('#t-msg').textContent = '';
-    $('#t-fica').innerHTML = p > 0 ? 'Vai ficar: <b>' + kg(Math.max(rec.peso - p, 0)) + ' kg</b>' : 'Tem: <b>' + kg(rec.peso) + ' kg</b>';
+    $('#t-fica').innerHTML = kvH('Tem', kg(rec.peso) + ' kg') + (p > 0 ? kvH('Vai ficar', kg(Math.max(rec.peso - p, 0)) + ' kg', 'verde') : '');
     const tudo = p !== null && Math.abs(p - rec.peso) <= 0.05;
     const partes = p > 0 ? (tudo ? rec.lotes.map(function (l) { return l.peso; }) : dividir(rec.lotes, Math.min(p, rec.peso))) : null;
     $('#t-res').innerHTML = '<div class="tot"><div>Tem agora<b>' + kg(rec.peso) + ' kg</b></div><div>Tira<b class="verm">' + (p > 0 ? '− ' + kg(p) + ' kg' : '—') + '</b></div>' +
