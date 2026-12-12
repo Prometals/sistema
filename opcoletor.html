@@ -213,10 +213,11 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
     });
   } else { $('#bt-avancar').hidden = true; }
 
+  // só o número: quem aponta já sabe se é peça, molde ou jogo
   function qtdTexto() {
     const q = $('#qtd').value.trim();
-    if (ehExpedicao(proc)) return naoContei ? 'tudo o que falta' : q + ' ' + (op.unidadeOP === 'JOGO' ? (q === '1' ? 'jogo' : 'jogos') : (q === '1' ? 'peça' : 'peças'));
-    return naoContei ? 'não contei' : q + ' ' + (proc.unidade === 'MOLDE' ? (q === '1' ? 'molde' : 'moldes') : (q === '1' ? 'peça' : 'peças'));
+    if (naoContei) return ehExpedicao(proc) ? 'tudo o que falta' : 'não contei';
+    return q;
   }
   function desenharConf() {
     const kv = function (r, v, cls) { return '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + e(r) + '</span><b>' + e(v) + '</b></div>'; };
