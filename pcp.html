@@ -930,7 +930,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       '</div><div class="previa">PRÉVIA<div class="cx"><div data-previa></div></div>1 etiqueta por página · impressora térmica</div></div>';
     let ultimos = null;   // { LD: 10, LE: 10 } ou { '': 20 } — chega do servidor (a janela abre na hora)
     Ui.janela({
-      titulo: 'Gerar etiquetas', subtitulo: 'Etiqueta 100 × 50 mm · QR do molde no lote', largura: 700,
+      titulo: 'Gerar etiquetas', subtitulo: 'Etiqueta 100 × 50 mm · com QR do molde', largura: 700,
       corpo: corpo,
       botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Imprimir', classe: 'pri', valor: 'ok' }],
       antesDeFechar: async function (v, caixa) {
@@ -1012,69 +1012,40 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     return new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   }
 
-  // Uma etiqueta — HTML copiado do painel antigo, sem mudanças de layout.
-  // quebra = pula página depois desta (padrão: todas menos a última da numeração)
-  // qr = código do molde (M-3112-LD-5): QR pequeno no canto do LOTE (o coletor conta o molde)
-  // via = 2ª via (reimpressão do mesmo número)
+  // Etiqueta do molde 100 × 50 mm (layout aprovado em 12/12/2026):
+  //   linha de cima: PEDIDO | ENTREGA | EMISSÃO   · coluna da direita: QUANTIDADE (5/10)
+  //   meio: ORDEM DE PRODUÇÃO + ITEM (centro)     · QR do molde com o código na vertical
+  //   linha de baixo: LOTE | LIGA (bloco preto)    · LADO grande
+  // quebra = pula página depois desta · qr = código do molde (M-3112-LD-5) · via = 2ª via
   function htmlEtiqueta(d, i, qtd, lado, emissao, quebra, qr, via) {
     emissao = emissao || emissaoAgora();
     const e = Ui.esc;
     let qrSvg = '';
-    if (qr) { const q = qrcode(0, 'M'); q.addData(qr); q.make(); qrSvg = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }).replace('<svg ', '<svg style="width:14mm;height:14mm;display:block;flex:none" '); }
+    if (qr) { const q = qrcode(0, 'M'); q.addData(qr); q.make(); qrSvg = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }).replace('<svg ', '<svg style="width:20mm;height:20mm;display:block;flex:none" '); }
+    const L = 'font-size:7.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;line-height:1.1';
+    const cel = 'display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;overflow:hidden;';
+    const cab = function (r, v, borda) { return '<div style="' + cel + (borda ? 'border-right:1px solid #000;' : '') + '"><div style="' + L + '">' + r + '</div><div style="font-size:' + (String(v).length > 12 ? 9.5 : 11) + 'px;font-weight:800;white-space:nowrap">' + e(v) + '</div></div>'; };
     return `
-    <div style="
-      width:100mm;height:50mm;
-      border:1.5px solid #000;
-      box-sizing:border-box;
-      font-family:Calibri,sans-serif;
-      color:#000;background:#fff;
-      display:grid;
-      grid-template-rows:9mm 26mm 17mm;
-      page-break-after:${(quebra === undefined ? i < qtd : quebra) ? 'always' : 'avoid'};
-      overflow:hidden;
-    ">
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.2fr;border-bottom:1.5px solid #000">
-        <div style="padding:4px 4px;border-right:1px solid #000;display:flex;flex-direction:column;justify-content:center;gap:4.5px">
-          <div style="font-size:8.5px;color:#000;text-align:center">PEDIDO:</div>
-          <div style="font-size:8.3px;font-weight:700;text-align:center">${e(String(d.pedido).padStart(10, '0'))}</div>
-        </div>
-        <div style="padding:4px 4px;border-right:1px solid #000;display:flex;flex-direction:column;justify-content:center;gap:4.5px">
-          <div style="font-size:8.5px;color:#000;text-align:center">EMISSÃO:</div>
-          <div style="font-size:8.3px;font-weight:700;text-align:center">${e(emissao)}</div>
-        </div>
-        <div style="padding:4px 4px;border-right:1px solid #000;display:flex;flex-direction:column;justify-content:center;gap:4.5px">
-          <div style="font-size:8.5px;color:#000;text-align:center">ENTREGA:</div>
-          <div style="font-size:8.3px;font-weight:700;text-align:center">${e(d.prazo)}</div>
-        </div>
-        <div style="padding:1px 3px;display:flex;flex-direction:column;justify-content:center;align-items:center">
-          <div style="font-size:8.5px;color:#000">QUANTIDADE</div>
-          <div style="font-size:20px;font-weight:900;line-height:1.1">${i}/${qtd}</div>
-        </div>
+    <div style="width:100mm;height:50mm;border:1.5px solid #000;box-sizing:border-box;font-family:Calibri,'Carlito',Arial,sans-serif;color:#000;background:#fff;
+      display:grid;grid-template-columns:1fr 31mm;grid-template-rows:9mm 1fr 15mm;overflow:hidden;
+      page-break-after:${(quebra === undefined ? i < qtd : quebra) ? 'always' : 'avoid'};-webkit-print-color-adjust:exact;print-color-adjust:exact">
+      <div style="grid-column:1;grid-row:1;display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid #000">
+        ${cab('Pedido', d.pedido, true)}${cab('Entrega', d.prazo, true)}${cab('Emissão', emissao, false)}
       </div>
-      <div style="display:grid;grid-template-columns:3fr 1.2fr;border-bottom:1.5px solid #000">
-        <div style="padding:1px 4px;border-right:1.5px solid #000;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:0px">
-          <div style="font-size:10.5px;color:#000;font-weight:700;text-transform:uppercase;letter-spacing:.5px">ORDEM PRODUÇÃO:</div>
-          <div style="font-size:40px;font-weight:900;line-height:0.85;letter-spacing:-1px">${e(d.op)}</div>
-          <div style="font-size:10.5px;color:#000;font-weight:700;text-transform:uppercase;margin-top:0px">ITEM:</div>
-          <div style="font-size: clamp(30px,5vw,40px);font-weight:900;line-height:0.85">${e(d.codigo)}</div>
-        </div>
-        <div style="display:flex;flex-direction:column;justify-content:flex-start;align-items:center;padding:2px">
-          <div style="font-size:10.5px;color:#000;font-weight:700;">LADO:</div>
-          <div style="font-size:60px;line-height:1;margin-top:8px">${e(lado)}</div>
-        </div>
+      <div style="grid-column:1;grid-row:2;${cel}padding:0 2mm">
+        <div style="${L}">Ordem de produção</div>
+        <div style="font-size:36px;font-weight:800;line-height:.9">${e(d.op)}</div>
+        <div style="${L};margin-top:1mm">Item</div>
+        <div style="font-size:${String(d.codigo).length > 14 ? 17 : 22}px;font-weight:800;line-height:1;white-space:nowrap">${e(d.codigo)}</div>
       </div>
-      <div style="display:grid;grid-template-columns:1.2fr 1.2fr">
-        <div style="padding:0px 0px;border-right:1.5px solid #000;display:flex;align-items:center;${qrSvg ? 'gap:2mm;padding-right:1.5mm' : ''}">
-          <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-start;align-self:stretch">
-            <div style="font-size:10.5px;color:#000;font-weight:700;text-transform:uppercase;text-align:center;margin-bottom:${via ? 2 : 6}px">LOTE:</div>
-            <div style="font-size:${qrSvg ? 28 : 32}px;line-height:0.85;text-align:center">${e(d.lote)}</div>
-            ${via ? '<div style="font-size:9px;font-weight:900;text-align:center;margin-top:2px">2ª VIA</div>' : ''}
-          </div>${qrSvg}
-        </div>
-        <div style="-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#000 !important;color:#fff !important;display:flex;flex-direction:column;justify-content:flex-start;padding:2px 0px">
-          <div style="font-size:10.5px;color:#ffff !important;font-weight:700;text-transform:uppercase;text-align:center;margin-bottom:1px">LIGA:</div>
-          <div style="font-size:42px;font-weight:900;line-height:0.85;letter-spacing:2px;color:#fff !important;text-align:center">${e(d.liga)}</div>
-        </div>
+      <div style="grid-column:1;grid-row:3;display:grid;grid-template-columns:1fr 1.15fr;border-top:1.5px solid #000">
+        <div style="${cel}border-right:1px solid #000"><div style="${L}">Lote</div><div style="font-size:30px;font-weight:800;line-height:1">${e(d.lote)}</div></div>
+        <div style="${cel}background:#000 !important;color:#fff !important"><div style="${L};color:#fff !important">Liga</div><div style="font-size:30px;font-weight:800;line-height:1;color:#fff !important">${e(d.liga)}</div></div>
+      </div>
+      <div style="grid-column:2;grid-row:1/4;border-left:1.5px solid #000;display:grid;grid-template-rows:9mm 1fr 15mm">
+        <div style="${cel}border-bottom:1px solid #000"><div style="${L}">Quantidade${via ? ' · 2ª via' : ''}</div><div style="font-size:20px;font-weight:800;line-height:1">${i}/${qtd}</div></div>
+        <div style="display:flex;align-items:center;justify-content:center;gap:1mm;border-bottom:1.5px solid #000">${qrSvg}${qr ? '<div style="font-size:8px;font-weight:700;writing-mode:vertical-rl;letter-spacing:.3px">' + e(qr) + '</div>' : ''}</div>
+        <div style="${cel}"><div style="${L}">Lado</div><div style="font-size:38px;font-weight:800;line-height:1">${e(lado)}</div></div>
       </div>
     </div>`;
   }
