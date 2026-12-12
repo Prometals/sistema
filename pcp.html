@@ -904,14 +904,78 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     return SEM_LADO_CODIGOS.map(normCod).indexOf(normCod(x.codigo)) === -1;
   }
 
+  // ---------- Numeração das etiquetas do molde: no computador (abre na hora) ----------
+  // Até onde cada OP já imprimiu fica guardado aqui (renovado ao abrir o PCP). Ao
+  // imprimir, a numeração é feita aqui e a impressão abre NA HORA; o servidor é
+  // avisado por trás (fila: sem internet, envia quando voltar). 35_Moldes.gs.
+  const ETQ_CH = 'pm_etqmolde', ETQ_FILA = 'pm_etqfila';
+  function etqLer(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function etqGravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem espaço */ } }
+  // null = o computador ainda não tem a lista (aí pergunta ao servidor); {} = nunca imprimiu
+  function etqUltimos(id) { const c = etqLer(ETQ_CH); return c && c.r ? c.r[id] || {} : null; }
+  function etqAjustar(id, lado, ate) {
+    const c = etqLer(ETQ_CH) || { t: Date.now(), r: {} };
+    const u = c.r[id] = c.r[id] || {};
+    if (ate > (u[lado] || 0)) u[lado] = ate;
+    etqGravar(ETQ_CH, c);
+  }
+  function etqAtualizar() {
+    return Api.chamar('etqMoldeTodos', {}).then(function (r) {
+      // o que ainda está na fila conta também (o servidor ainda não sabe)
+      (etqLer(ETQ_FILA) || []).forEach(function (f) { f.faixas.forEach(function (x) { const u = r[f.id_item] = r[f.id_item] || {}; if (x.ate > (u[x.lado] || 0)) u[x.lado] = x.ate; }); });
+      etqGravar(ETQ_CH, { t: Date.now(), r: r });
+    });
+  }
+  let etqEnviando = false;
+  async function etqEnviar() {
+    if (etqEnviando) return;
+    etqEnviando = true;
+    try {
+      while (true) {
+        const fila = etqLer(ETQ_FILA) || [];
+        if (!fila.length) break;
+        const f = fila[0];
+        try {
+          const r = await Api.chamar('etqMoldeReservar', { id_item: f.id_item, faixas: f.faixas });
+          if (r.conflito) Ui.janela({ titulo: 'Etiquetas com número repetido', corpo: '<p style="margin:0">' + Ui.esc(r.conflito) + '</p>', botoes: [{ texto: 'OK', classe: 'pri', valor: 'ok' }] });
+          Object.keys(r.ultimos || {}).forEach(function (l) { etqAjustar(f.id_item, l, r.ultimos[l]); });
+        } catch (e) {
+          if (e.codigo === 'SEM_CONEXAO' || e.codigo === 'ERRO_INTERNO' || e.codigo === 'SESSAO_EXPIRADA') break;   // tenta depois
+          Ui.toast('Etiquetas OP ' + f.op + ': ' + (e.message || 'não registrou a numeração.'), 'erro');
+        }
+        etqGravar(ETQ_FILA, (etqLer(ETQ_FILA) || []).filter(function (x) { return x.t !== f.t; }));
+      }
+    } finally { etqEnviando = false; }
+  }
+  etqEnviar();
+  etqAtualizar().catch(function () { /* fica com o que tem */ });
+  setInterval(function () { if (!document.hidden) etqEnviar(); }, 30000);
+
+  // "5, 7-9" → [5, 7, 8, 9]
+  function etqNumeros(t) {
+    const r = [];
+    String(t || '').split(/[,;\s]+/).forEach(function (p) {
+      const m = /^(\d+)(?:-(\d+))?$/.exec(p);
+      if (!m) return;
+      const a = Number(m[1]), b = m[2] ? Number(m[2]) : a;
+      for (let n = Math.min(a, b); n <= Math.max(a, b) && r.length < 200; n++) if (n > 0 && r.indexOf(n) === -1) r.push(n);
+    });
+    return r;
+  }
+
   // Etiquetas do molde: cada uma tem um número único por OP e lado (QR M-3112-LD-5).
-  // NOVAS continua a numeração (o servidor guarda até onde já imprimiu: extra do
-  // gerente vira 21, 22…). 2ª VIA reimprime o mesmo número (mesmo QR). 35_Moldes.gs.
+  // Impressora (padrão): NOVAS, continua a numeração (extra do gerente vira 21, 22…).
+  // 2ª: reimprime o mesmo número (mesmo QR).
   function abrirEtiqueta(x) {
     const temLado = itemTemLado(x);
     const moldes = Number(x.qtdmoldesPlanejados) || 0;   // etiqueta = total planejado (não desconta a fusão)
     const dadosEt = { op: semZeros(x.op), pedido: semZeros(x.pedido), codigo: x.codigo, lote: semZeros(x.op), liga: x.liga, prazo: x.prazo };
+    let ultimos = etqUltimos(x.id_item);   // guardado no computador: abre na hora
+    let modo = 'NOVAS';                     // a impressora sempre vem ativa
+    const jaTem = function () { return !!ultimos && Object.keys(ultimos).some(function (l) { return ultimos[l] > 0; }); };
     const corpo =
+      '<style>.et-modo{display:flex;gap:8px}.et-modo .ib{width:44px;height:40px}.et-modo .ib svg{width:20px;height:20px}.et-modo .ib b{font-size:15px;font-weight:800}' +
+      '.et-modo .ib.on{background:var(--destaque);border-color:var(--destaque);color:#fff}</style>' +
       '<div class="msg-erro"></div><div class="et-grade" style="padding-bottom:16px"><div class="fg">' +
       '<label>Ordem de produção<input readonly value="' + Ui.esc(dadosEt.op) + '"></label><label>Pedido<input readonly value="' + Ui.esc(dadosEt.pedido) + '"></label>' +
       '<label class="full">Item (código)<input readonly value="' + Ui.esc(dadosEt.codigo) + '"></label>' +
@@ -919,7 +983,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       '<label class="full">Entrega (prazo)<input readonly value="' + Ui.esc(dadosEt.prazo) + '"></label>' +
       '<div class="info-mold full">Moldes planejados: <b>' + (moldes > 0 ? moldes + ' moldes' : 'não informado') + '</b>' +
         (x.qtdmoldes !== '' && moldes > 0 ? ' · falta fundir ' + x.qtdmoldes : '') + '<br>Já impressas: <b data-ja>…</b></div>' +
-      '<label>Imprimir<select name="modo"><option value="NOVAS">Novas (continua a numeração)</option><option value="VIA">2ª via (mesmo número)</option></select></label>' +
+      '<label>Imprimir<div class="et-modo"><button type="button" class="ib on" data-modo="NOVAS" title="Novas (continua a numeração)">' + Ui.ic('i-imp') + '</button>' +
+        '<button type="button" class="ib" data-modo="VIA" title="2ª via (mesmo número)"><b>2ª</b></button></div></label>' +
       '<label data-q>Quantidade de etiquetas<input name="qtd" type="number" min="1" value="' + (moldes > 0 ? moldes : 1) + '"></label>' +
       '<label data-v style="display:none">Números (ex.: 5 ou 3-6)<input name="numeros" inputmode="numeric" autocomplete="off"></label>' +
       '<label style="position:relative">Lado<select name="lado"' + (temLado ? '' : ' disabled') + '>' + (temLado
@@ -928,29 +993,45 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
         // aviso embaixo do campo, fora do fluxo: não muda a altura nem desalinha as caixas
         '<small data-div style="position:absolute;left:0;top:100%;margin-top:3px;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;white-space:nowrap;color:var(--texto-suave)"></small></label>' +
       '</div><div class="previa">PRÉVIA<div class="cx"><div data-previa></div></div>1 etiqueta por página · impressora térmica</div></div>';
-    let ultimos = null;   // { LD: 10, LE: 10 } ou { '': 20 } — chega do servidor (a janela abre na hora)
+    const ult = function (l) { return ultimos ? ultimos[l === 'N/A' ? '' : l] || 0 : 0; };
+    const codigo = function (l, n) { return 'M-' + dadosEt.op + '-' + (l === 'LD' || l === 'LE' ? l + '-' : '') + n; };
     Ui.janela({
       titulo: 'Gerar etiquetas', subtitulo: 'Etiqueta 100 × 50 mm · com QR do molde', largura: 700,
       corpo: corpo,
       botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Imprimir', classe: 'pri', valor: 'ok' }],
-      antesDeFechar: async function (v, caixa) {
-        const modo = caixa.querySelector('[name="modo"]').value;
-        const qtd = parseInt(caixa.querySelector('[name="qtd"]').value, 10) || 1;
-        const lado = caixa.querySelector('[name="lado"]').value;
-        if (modo === 'NOVAS' && lado === 'LD+LE' && qtd % 2) return false;   // meio a meio só com quantidade par
-        // a janela de impressão abre já (no clique), senão o navegador bloqueia; o conteúdo vem depois
+      antesDeFechar: function (v, caixa) {
+        const erro = function (t) { Ui.msgErro(caixa.querySelector('.msg-erro'), t); return false; };
+        const qtd = parseInt(caixa.querySelector('[name="qtd"]').value, 10) || 0;
+        const ladoSel = caixa.querySelector('[name="lado"]').value;
+        const lados = ladoSel === 'LD+LE' ? ['LD', 'LE'] : [ladoSel];
+        const lista = [];
+        if (modo === 'VIA') {
+          const nums = etqNumeros(caixa.querySelector('[name="numeros"]').value);
+          if (!nums.length) return erro('Digite os números da 2ª via (ex.: 5 ou 3-6).');
+          for (const l of lados) for (const n of nums) {
+            if (n > ult(l)) return erro('A etiqueta ' + (l !== 'N/A' ? l + ' ' : '') + n + ' ainda não foi impressa (última: ' + ult(l) + ').');
+            lista.push({ n: n, de: ult(l), lado: l, codigo: codigo(l, n), via: true });
+          }
+        } else {
+          if (!(qtd > 0)) return erro('Digite a quantidade de etiquetas.');
+          if (lados.length === 2 && qtd % 2) return false;   // meio a meio só com quantidade par
+          const porLado = qtd / lados.length, faixas = [];
+          lados.forEach(function (l) {
+            const de = ult(l) + 1, ate = ult(l) + porLado;
+            for (let n = de; n <= ate; n++) lista.push({ n: n, de: ate, lado: l, codigo: codigo(l, n), via: false });
+            faixas.push({ lado: l === 'N/A' ? '' : l, de: de, ate: ate });
+            etqAjustar(x.id_item, l === 'N/A' ? '' : l, ate);
+          });
+          // o servidor fica sabendo por trás (fila no computador)
+          const fila = etqLer(ETQ_FILA) || [];
+          fila.push({ t: Date.now() + Math.random(), id_item: x.id_item, op: dadosEt.op, faixas: faixas });
+          etqGravar(ETQ_FILA, fila);
+          setTimeout(etqEnviar, 0);
+        }
         const w = window.open('', '_blank');
         if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return false; }
-        w.document.write('<p style="font:16px system-ui;padding:20px">Gerando etiquetas…</p>');
-        try {
-          const r = await Api.chamar('etqMoldeReservar', { id_item: x.id_item, modo: modo, qtd: qtd, lado: lado, numeros: caixa.querySelector('[name="numeros"]').value });
-          imprimirEtiquetas(dadosEt, r.lista, w);
-          return true;
-        } catch (er) {
-          w.close();
-          Ui.msgErro(caixa.querySelector('.msg-erro'), er.message || 'Não foi possível gerar as etiquetas.');
-          return false;
-        }
+        imprimirEtiquetas(dadosEt, lista, w);
+        return true;
       }
     });
     const caixa = document.querySelector('.modal-caixa');
@@ -963,7 +1044,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       return tot + (k.some(function (l) { return l; }) ? ' (' + k.map(function (l) { return (l || 'sem lado') + ' 1 a ' + ultimos[l]; }).join(' · ') + ')' : ' (1 a ' + tot + ')');
     };
     const previa = function () {
-      const modo = caixa.querySelector('[name="modo"]').value;
+      caixa.querySelectorAll('[data-modo]').forEach(function (b) { b.classList.toggle('on', b.dataset.modo === modo); });
       caixa.querySelector('[data-q]').style.display = modo === 'NOVAS' ? '' : 'none';
       caixa.querySelector('[data-v]').style.display = modo === 'VIA' ? '' : 'none';
       const qtd = parseInt(caixa.querySelector('[name="qtd"]').value, 10) || 1;
@@ -975,7 +1056,6 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
         if (par.disabled && sel.value === 'LD+LE') sel.value = 'LD';
       }
       caixa.querySelector('[data-ja]').textContent = txtJa();
-      const ult = function (l) { return ultimos ? ultimos[l === 'N/A' ? '' : l] || 0 : 0; };
       const l1 = sel.value === 'LD+LE' ? 'LD' : sel.value;
       let e1, total = 0;
       if (modo === 'NOVAS') {
@@ -986,24 +1066,28 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
           : sel.value === 'LD+LE' ? (qtd / 2) + ' LD + ' + (qtd / 2) + ' LE'
           : (par.disabled ? 'LD + LE só com quantidade par' : '');
       } else {
-        const n = parseInt(caixa.querySelector('[name="numeros"]').value, 10) || 1;
+        const n = etqNumeros(caixa.querySelector('[name="numeros"]').value)[0] || 1;
         e1 = { n: n, de: ult(l1), lado: l1, via: true };
         caixa.querySelector('[data-div]').textContent = '';
       }
-      // na prévia, o código usa o tamanho que sai na impressão (30px): o
-      // clamp(…5vw…) do layout original é calculado na janela de 100 mm
-      const cod = 'M-' + dadosEt.op + '-' + (e1.lado === 'LD' || e1.lado === 'LE' ? e1.lado + '-' : '') + e1.n;
-      caixa.querySelector('[data-previa]').innerHTML = htmlEtiqueta(dadosEt, e1.n, e1.de, e1.lado, undefined, false, cod, e1.via)
-        .replace('clamp(30px,5vw,40px)', '30px');
+      caixa.querySelector('[data-previa]').innerHTML = htmlEtiqueta(dadosEt, e1.n, e1.de, e1.lado, undefined, false, codigo(e1.lado, e1.n), e1.via);
       btImp.textContent = modo === 'VIA' ? 'Imprimir 2ª via' : 'Imprimir ' + total + ' etiqueta' + (total === 1 ? '' : 's');
     };
+    caixa.querySelector('.et-modo').addEventListener('click', function (ev) {
+      const b = ev.target.closest('[data-modo]');
+      if (!b) return;
+      modo = b.dataset.modo; previa();
+      if (modo === 'VIA') caixa.querySelector('[name="numeros"]').focus();
+    });
     caixa.addEventListener('input', previa);
     caixa.addEventListener('change', previa);
+    // já imprimiu antes: o padrão passa a ser 2 extras (não repete a numeração toda sem querer)
+    if (jaTem()) caixa.querySelector('[name="qtd"]').value = 2;
     previa();
-    Api.chamar('etqMoldeInfo', { id_item: x.id_item }).then(function (r) {
+    // não estava no computador (ex.: primeira vez): pergunta ao servidor
+    if (!ultimos) Api.chamar('etqMoldeInfo', { id_item: x.id_item }).then(function (r) {
       ultimos = r.ultimos || {};
-      // já imprimiu antes: o padrão passa a ser 2 extras (não repete a numeração toda sem querer)
-      if (Object.keys(ultimos).some(function (l) { return ultimos[l] > 0; })) caixa.querySelector('[name="qtd"]').value = 2;
+      if (jaTem()) caixa.querySelector('[name="qtd"]').value = 2;
       if (caixa.isConnected) previa();
     }).catch(function () { ultimos = {}; if (caixa.isConnected) previa(); });
   }
