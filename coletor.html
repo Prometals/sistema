@@ -59,15 +59,15 @@ table.it td small.cli { display: block; font-size: 11.5px; font-weight: 700; col
       <div><h1>Coletor</h1><p>Aponte a câmera para a etiqueta de qualquer setor</p></div>
     </div>
 
-    <button type="button" class="ler" id="bt-ler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M14 14h3v3"/></svg>LER ETIQUETA</button>
     <div class="dig">
-      <input id="cod" autocomplete="off" placeholder="ou digite: BER-001, EST-0042, OP-3500">
+      <input id="cod" autocapitalize="characters" autocomplete="off" placeholder="Digite o código: BER-001">
       <button type="button" id="bt-buscar">Buscar</button>
     </div>
     <div class="msg" id="msg"></div>
+    <button type="button" class="ler" id="bt-ler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M14 14h3v3"/></svg>LER ETIQUETA</button>
+    <div class="acoes" id="acoes" hidden></div>
 
     <div class="cartao" id="cartao" hidden></div>
-    <button type="button" class="outra" id="bt-outra" hidden>LER OUTRA ETIQUETA</button>
 
     <p class="dica" id="dica">Sucata e retorno (BER, TAM, BAG) · Estoque de produtos (EST) · Ordem de produção (OP)</p>
   </div>
@@ -189,7 +189,7 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
       mostrar(c);
     } catch (err) {
       msg.className = 'msg erro'; msg.textContent = err.message || 'Não foi possível ler.';
-      $('#cartao').hidden = true; $('#bt-outra').hidden = true;
+      $('#cartao').hidden = true; $('#acoes').hidden = true;
     } finally { ocupado = false; }
   }
 
@@ -205,15 +205,18 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
       ? '<div class="acoes">' + c.acoes.map(function (a, i) { return '<button type="button" class="acao ' + e(a.cor || 'cinza') + '" data-i="' + i + '">' + e(a.rotulo) + (a.sub ? '<small>' + e(a.sub) + '</small>' : '') + '</button>'; }).join('') + '</div>'
       : '<p class="sem-acao">Só consulta: nenhuma ação liberada para esta etiqueta.</p>';
     $('#cartao').innerHTML = '<div class="tp">' + e(c.tipo) + '</div><h2>' + e(c.titulo) + '</h2>' + (c.sub ? '<p class="sub">' + e(c.sub) + '</p>' : '') +
-      (dados ? '<div class="dados">' + dados + '</div>' : '') + tab + (c.aviso ? '<div class="aviso">⚠ ' + e(c.aviso) + '</div>' : '') + acoes;
-    $('#cartao').hidden = false; $('#bt-outra').hidden = false; $('#dica').hidden = true;
-    $('#cartao').querySelectorAll('.acao').forEach(function (b) {
+      (dados ? '<div class="dados">' + dados + '</div>' : '') + tab + (c.aviso ? '<div class="aviso">⚠ ' + e(c.aviso) + '</div>' : '');
+    // ações logo abaixo do LER ETIQUETA; os dados vêm embaixo
+    $('#acoes').innerHTML = acoes ? acoes.replace(/^<div class="acoes">/, '').replace(/<\/div>$/, '') : '';
+    $('#acoes').hidden = !acoes;
+    $('#cartao').hidden = false; $('#dica').hidden = true;
+    $('#acoes').querySelectorAll('.acao').forEach(function (b) {
       b.addEventListener('click', function () {
         const a = c.acoes[Number(b.dataset.i)];
         location.href = a.url + (a.url.indexOf('?') === -1 ? '?' : '&') + 'origem=coletor';   // mesma aba: sem login de novo
       });
     });
-    $('#cartao').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });   // busca, ações e dados ficam no alto
     // Sem os dados da sucata no aparelho (ou velhos): busca por trás para a tela de sucata abrir na hora
     if (/^(BER|TAM|BAG)-/.test(c.codigo) && (c.acoes || []).length && Date.now() - baseEm > 30000) buscarBase();
   }
@@ -223,7 +226,6 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
     if (lido !== null) ler(lido);
   }
   $('#bt-ler').addEventListener('click', camera);
-  $('#bt-outra').addEventListener('click', function () { $('#cod').value = ''; $('#cartao').hidden = true; this.hidden = true; $('#dica').hidden = false; camera(); });
   $('#bt-buscar').addEventListener('click', function () { ler($('#cod').value); });
   $('#cod').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') ler(this.value); });
 

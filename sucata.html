@@ -207,6 +207,18 @@ html.tema-claro .msg-g { color: #b91c1c; }
 html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { color: #b91c1c; }
 #c-frase { display: grid; }
 .ff-card b { font-size: 19px; }
+/* conversa: o que o sistema sabe + a pergunta, antes dos botões */
+.conv-info { font-size: 20px; color: var(--texto-suave); padding: 4px 2px; }
+.conv-info b { color: var(--texto); font-size: 24px; font-weight: 800; }
+.conv-perg { font-size: 22px; font-weight: 800; padding: 2px 2px 6px; }
+.lt-box { display: grid; gap: 10px; }
+.lt-box[hidden] { display: none; }
+.cc { display: flex; align-items: center; gap: 10px; }
+.cc input { flex: 1; min-width: 0; height: 72px; border-radius: 14px; border: 2px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 30px; font-weight: 800; text-align: center; letter-spacing: 1px; }
+.cc input:focus { outline: none; border-color: var(--destaque); }
+.cc input::placeholder { font-size: 15px; letter-spacing: .5px; color: var(--texto-suave); }
+.cc span { font-size: 30px; font-weight: 800; color: var(--texto-suave); }
+.lk { background: none; border: 0; color: var(--destaque); font: inherit; font-size: 15px; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 6px 2px; justify-self: start; }
 /* Voltar / Avançar sempre no pé da tela, grandes */
 .rod { position: sticky; bottom: 0; z-index: 5; background: var(--bg); padding: 10px 0 12px; margin-top: 10px; }
 .rod .bn { height: 54px; font-size: 16px; padding: 0 22px; }
@@ -272,7 +284,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
     <div class="cx">
       <h2 class="perg">Qual é o recipiente?</h2><p class="ajuda">Toque no botão verde e aponte a câmera para o QR da etiqueta, ou digite o código.</p>
       <button type="button" class="add" id="bt-cam"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M14 14h3v3"/></svg>LER QR CODE COM A CÂMERA</button>
-      <input id="rec" class="op-grande" autocomplete="off" placeholder="BER-001">
+      <input id="rec" autocapitalize="characters" class="op-grande" autocomplete="off" placeholder="BER-001">
       <div class="fifo-box" id="fifo-box" hidden>
         <div class="rot">Não sabe de qual tirar? Escolha o material — o mais antigo aparece primeiro</div>
         <div class="fifo-mats" id="fifo-mats"></div>
@@ -319,18 +331,20 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <section class="etapa" id="e-m">
     <div class="cx">
       <h2 class="perg" id="m-tit">Para onde foi o recipiente?</h2>
+      <!-- recipiente vazio: mostra onde está e pergunta se muda (conversa com o operador) -->
       <div id="m-perg" hidden>
-        <p class="ajuda grande-txt" id="m-perg-txt"></p>
+        <div class="conv-info">Endereço atual: <b id="m-perg-end"></b></div>
+        <div class="conv-perg">Deseja mudar de endereço?</div>
         <div class="grade g2">
-          <button type="button" class="op-b enorme" data-fica="1">SIM, CONTINUA<small id="m-perg-end"></small></button>
-          <button type="button" class="op-b enorme" data-fica="0">NÃO, MUDOU</button>
+          <button type="button" class="op-b enorme" data-fica="0">SIM</button>
+          <button type="button" class="op-b enorme" data-fica="1">NÃO</button>
         </div>
       </div>
       <div id="m-esc">
         <div class="rot">Rua</div><div class="grade g6" id="m-rua"></div>
         <div class="rot">Andar <span class="mut" style="text-transform:none;letter-spacing:0">(A = chão)</span></div><div class="grade g3" id="m-and"></div>
         <div class="rot">Posição <span class="mut" style="text-transform:none;letter-spacing:0">(da parede para fora)</span></div><div class="grade g7" id="m-pos"></div>
-        <div class="cmp" id="cmp-outro" hidden><div class="rot">Outro lugar</div><input id="m-outro" class="op-grande" autocomplete="off" maxlength="30" placeholder="Ex.: FUNDIÇÃO"></div>
+        <div class="cmp" id="cmp-outro" hidden><div class="rot">Outro lugar</div><input id="m-outro" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="30" placeholder="Ex.: FUNDIÇÃO"></div>
       </div>
       <div class="end-g" id="m-res"></div>
     </div>
@@ -355,7 +369,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <section class="etapa" id="e-lg">
     <div class="cx"><h2 class="perg">Qual é a liga?</h2><p class="ajuda" id="lg-ajuda"></p>
       <div class="grade ligas" id="lg-op"></div>
-      <div class="cmp"><input id="o-liga" class="op-grande" autocomplete="off" maxlength="20" placeholder="OUTRA LIGA"></div>
+      <div class="cmp"><input id="o-liga" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="20" placeholder="OUTRA LIGA"></div>
     </div>
   </section>
 
@@ -367,15 +381,27 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
         <button type="button" class="op-b enorme" data-dn="1">CLIENTE</button>
       </div>
       <div class="cmp" id="cmp-cli" hidden>
-        <input id="o-cli" class="op-grande" autocomplete="off" maxlength="40" list="o-clis" placeholder="NOME DO CLIENTE"><datalist id="o-clis"></datalist></div>
+        <input id="o-cli" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="40" list="o-clis" placeholder="NOME DO CLIENTE"><datalist id="o-clis"></datalist></div>
     </div>
   </section>
 
   <!-- ENTRAR · lote -->
   <section class="etapa" id="e-lt">
-    <div class="cx"><h2 class="perg">Qual é o lote?</h2><p class="ajuda" id="lt-ajuda"></p>
-      <input id="o-lote" class="op-grande" autocomplete="off" maxlength="30" placeholder="49-242">
-      <button type="button" class="op-b enorme" id="bt-semlote">SEM LOTE</button>
+    <div class="cx">
+      <!-- conversa: tem lote? → corrida-campanha (o traço é automático) ou nº do lote de entrega -->
+      <div class="conv-perg">Tem lote?</div>
+      <div class="grade g2" id="lt-tem">
+        <button type="button" class="op-b enorme" data-tem="1">SIM</button>
+        <button type="button" class="op-b enorme" data-tem="0" id="bt-semlote">NÃO</button>
+      </div>
+      <div id="lt-cc" class="lt-box" hidden>
+        <div class="cc"><input id="lt-cor" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="CORRIDA"><span>–</span><input id="lt-cam" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="CAMPANHA"></div>
+        <button type="button" class="lk" data-modo="nn">É lote de entrega (1º, 2º, 3º…)</button>
+      </div>
+      <div id="lt-nn" class="lt-box" hidden>
+        <div class="cc"><input id="lt-num" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="Nº"><span>º LOTE</span></div>
+        <button type="button" class="lk" data-modo="cc">É corrida-campanha</button>
+      </div>
     </div>
   </section>
 
@@ -383,13 +409,13 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <section class="etapa duas" id="e-p">
     <div class="cx">
       <h2 class="perg" id="p-tit">Quantos kg?</h2><p class="ajuda" id="p-sub"></p>
+      <div class="cmp"><div class="rot rot-peso" id="p-rot">Peso (kg)</div>
+        <input id="peso" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
+      <div class="fica" id="p-fica"></div>
       <div class="grade g2" id="p-modo" hidden>
         <button type="button" class="op-b grande on" data-b="0">SÓ O MATERIAL<small>peso líquido</small></button>
         <button type="button" class="op-b grande" data-b="1">COM O RECIPIENTE<small>o sistema tira a tara</small></button>
       </div>
-      <div class="cmp"><div class="rot rot-peso" id="p-rot">Peso (kg)</div>
-        <input id="peso" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
-      <div class="fica" id="p-fica"></div>
       <div class="msg" id="p-msg"></div>
     </div>
     <div class="cx" id="p-res"></div>
@@ -428,7 +454,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <!-- TIRAR · detalhe do destino -->
   <section class="etapa" id="e-dd">
     <div class="cx"><h2 class="perg" id="dd-tit"></h2><p class="ajuda" id="dd-ajuda"></p>
-      <input id="dest" class="op-grande" autocomplete="off" maxlength="120">
+      <input id="dest" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="120">
       <button type="button" class="op-b enorme" id="bt-dd-pular"></button>
     </div>
   </section>
@@ -690,6 +716,12 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       if (novo.cliente && (!novo.dono || novo.dono === SC.DONO_CASA)) return 'Escreva o nome do cliente.';
       return '';
     }
+    if (etapa === 'e-lt') {
+      if (!ltTem) return 'Tem lote? Toque em SIM ou NÃO.';
+      if (ltTem === 'sim' && !loteDigitado()) return ltModo === 'cc' ? 'Digite a CORRIDA e a CAMPANHA (ex.: 49 e 242).' : 'Digite o número do lote (ex.: 2).';
+      if (ltTem === 'sim') novo.lote = loteDigitado();
+      return '';
+    }
     if (etapa === 'e-p') return erroP();
     if (etapa === 'e-ff') return fifoEsc.rec === rec.id && fifoEsc.escolha ? '' : 'Escolha: tirar do mais antigo ou tirar daqui mesmo.';
     if (etapa === 'e-t') return erroT();
@@ -740,7 +772,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     const quem = !rec ? 'SUCATA E RETORNO' : (rec.novo ? nomeNovo().toUpperCase() : rec.id) + ((rec.novo || (acaoEsc && etapa !== 'e-ac')) ? ' · ' + ac : '');
     let campo = NOME_PASSO[etapa] || '';
     if (etapa === 'e-dd') campo = { FORNO: 'CORRIDA', VENDA: 'VENDIDO PARA', DEVOLUCAO: 'CLIENTE', OUTRO: 'PARA ONDE' }[destTipo] || campo;
-    if (etapa === 'e-m' && entrarVazio() && vzEsc !== 'muda') campo = 'CONTINUA EM ' + (rec.endereco || '—') + '?';
+    if (etapa === 'e-m' && entrarVazio()) campo = 'ENDEREÇO';
     $('#faixa').innerHTML = '<b>' + e(quem) + '</b><span>' + e(campo) + '</span>';
     $('#faixa').hidden = false;
   }
@@ -954,14 +986,42 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#o-cli').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') avancar(); });
 
   // ---------- ENTRAR · lote ----------
+  // Lote: "49-242" (corrida-campanha; o traço é automático) ou "2º LOTE" (entrega de cliente/sucata)
+  let ltTem = '', ltModo = '';
   function desenharLt() {
-    $('#lt-ajuda').textContent = novo.classe === 'RETORNO' ? 'Retorno: digite corrida-campanha (ex.: 49-242) e toque em Avançar.' : 'Digite o lote e toque em Avançar.';
-    $('#o-lote').value = novo.lote || '';
-    setTimeout(function () { $('#o-lote').focus(); }, 30);
+    if (!ltModo) {
+      const l = novo.lote || '';
+      ltModo = /º LOTE$/.test(l) ? 'nn' : (/^\d+-\d+$/.test(l) || novo.classe === 'RETORNO' ? 'cc' : 'nn');
+      const m = /^(\d+)-(\d+)$/.exec(l), n = /^(\d+)º LOTE$/.exec(l);
+      $('#lt-cor').value = m ? m[1] : ''; $('#lt-cam').value = m ? m[2] : ''; $('#lt-num').value = n ? n[1] : '';
+      if (novo.lote !== null) ltTem = l ? 'sim' : 'nao';
+    }
+    $('#lt-tem').querySelectorAll('[data-tem]').forEach(function (b) { b.classList.toggle('on', (b.dataset.tem === '1') === (ltTem === 'sim') && !!ltTem); });
+    $('#lt-cc').hidden = ltTem !== 'sim' || ltModo !== 'cc';
+    $('#lt-nn').hidden = ltTem !== 'sim' || ltModo !== 'nn';
   }
-  $('#o-lote').addEventListener('input', function () { novo.lote = this.value.trim().toUpperCase(); });
-  $('#o-lote').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { if (novo.lote === null) novo.lote = ''; avancar(); } });
-  $('#bt-semlote').addEventListener('click', function () { novo.lote = ''; $('#o-lote').value = ''; escolheuAvanca(); });
+  function loteDigitado() {
+    if (ltModo === 'cc') { const c = $('#lt-cor').value.replace(/\D/g, ''), k = $('#lt-cam').value.replace(/\D/g, ''); return c && k ? Number(c) + '-' + Number(k) : ''; }
+    const n = $('#lt-num').value.replace(/\D/g, ''); return n ? Number(n) + 'º LOTE' : '';
+  }
+  $('#lt-tem').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-tem]'); if (!b) return;
+    if (b.dataset.tem === '0') { ltTem = 'nao'; novo.lote = ''; desenharLt(); escolheuAvanca(); return; }
+    ltTem = 'sim'; novo.lote = loteDigitado() || null; desenharLt();
+    setTimeout(function () { (ltModo === 'cc' ? $('#lt-cor') : $('#lt-num')).focus(); }, 30);
+  });
+  document.querySelectorAll('#e-lt .lk').forEach(function (b) {
+    b.addEventListener('click', function () { ltModo = b.dataset.modo; novo.lote = loteDigitado() || null; desenharLt(); (ltModo === 'cc' ? $('#lt-cor') : $('#lt-num')).focus(); });
+  });
+  ['#lt-cor', '#lt-cam', '#lt-num'].forEach(function (sel) {
+    $(sel).addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); novo.lote = loteDigitado() || null; });
+    $(sel).addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === '-' || ev.key === ' ') {   // Enter (ou o traço) na corrida pula para a campanha
+        ev.preventDefault();
+        if (sel === '#lt-cor') $('#lt-cam').focus(); else avancar();
+      }
+    });
+  });
   function alvoO() {
     if (loteSel && loteSel !== 'NOVO') {
       const l = rec.lotes.find(function (x) { return x.id === loteSel; });
@@ -1002,7 +1062,8 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#p-msg').textContent = '';
     if (acao === 'entrar') {
       const a0 = alvoO(), at0 = a0 && a0.existe ? rec.lotes.find(function (x) { return x.id === loteSel; }).peso : 0;
-      $('#p-fica').innerHTML = l > 0 ? (bruto ? 'Só o material: <b>' + kg(l) + ' kg</b> · ' : '') + 'Vai ficar: <b>' + kg(at0 + l) + ' kg</b>' : '';
+      // só o que acrescenta: o líquido (pesou com o recipiente) e o total (se já tinha material)
+      $('#p-fica').innerHTML = l > 0 ? [bruto ? 'Só o material: <b>' + kg(l) + ' kg</b>' : '', at0 > 0 ? 'Vai ficar: <b>' + kg(at0 + l) + ' kg</b>' : ''].filter(Boolean).join(' · ') : '';
     } else {
       const d0 = l === null ? null : Math.round((l - rec.peso) * 10) / 10;
       $('#p-fica').innerHTML = d0 === null ? 'No sistema: <b>' + kg(rec.peso) + ' kg</b>' : 'Diferença: <b>' + (d0 > 0 ? '+ ' : d0 < 0 ? '− ' : '') + kg(Math.abs(d0)) + ' kg</b>';
@@ -1083,22 +1144,19 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#m-pos').querySelectorAll('button').forEach(function (b) { b.disabled = !naRua; });
     $('#cmp-outro').hidden = mv.rua !== 'OUTRO';
     const n = endNovo(), vz = entrarVazio();
-    $('#m-perg').hidden = !vz;
+    $('#m-perg').hidden = !vz || !rec.endereco;   // sem endereço no cadastro: vai direto para a escolha
     $('#m-esc').hidden = vz && vzEsc !== 'muda';
     if (vz) {
-      $('#m-perg-txt').innerHTML = 'O ' + e(rec.id) + ' está em <b>' + e(rec.endereco || '—') + '</b>. Ele continua aí ou mudou de lugar?';
-      $('#m-perg-end').textContent = rec.endereco || '';
-      $('#m-perg').querySelector('[data-fica="1"]').hidden = !rec.endereco;
+      $('#m-perg-end').textContent = rec.endereco || '—';
       $('#m-perg').querySelectorAll('[data-fica]').forEach(function (b) { b.classList.toggle('on', (b.dataset.fica === '1') === (vzEsc === 'fica') && !!vzEsc); });
     }
     const nomeR = (SC.NOME_REC[rec.tipo] || '').toLowerCase();
     $('#m-tit').textContent = rec.novo ? 'Onde o ' + nomeNovo().toLowerCase() + ' vai ficar?' :
       (vz ? (vzEsc === 'muda' ? 'Onde o ' + rec.id + ' vai ficar?' : 'O ' + rec.id + ' continua em ' + (rec.endereco || '—') + '?') : 'Para onde foi o ' + rec.id + '? (está em ' + (rec.endereco || '—') + ')');
-    $('#m-perg-txt').hidden = true;
     $('#m-res').innerHTML = !$('#m-esc').hidden && (mv.rua || n) ? (n ? 'Vai para <b>' + e(n) + '</b>' : '<span class="mut">' + (mv.rua === 'OUTRO' ? 'escreva o lugar' : !mv.andar ? 'agora o andar' : 'agora a posição') + '</span>') : '';
   }
   function erroM() {
-    if (entrarVazio() && !vzEsc) return 'Toque em SIM, CONTINUA ou em NÃO, MUDOU.';
+    if (entrarVazio() && !vzEsc) return 'Toque em SIM (mudar de endereço) ou em NÃO (continua no mesmo).';
     const n = endNovo();
     if (!n) {
       if (mv.rua === 'OUTRO') return 'Escreva o nome do lugar.';
@@ -1247,8 +1305,8 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   // Limpa o que foi escolhido (trocar de ação mantém o recipiente digitado)
   function limparCampos(tudo) {
     loteSel = ''; novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false, donoEsc: false }; bruto = false;
-    destTipo = ''; fifoEsc = { rec: '', escolha: '' }; mv = { rua: '', andar: '', pos: '' }; mvDe = ''; vzEsc = '';
-    ['#peso', '#tpeso', '#dest', '#m-outro', '#o-liga', '#o-cli', '#o-lote'].concat(tudo ? ['#rec'] : []).forEach(function (s) { $(s).value = ''; });
+    destTipo = ''; fifoEsc = { rec: '', escolha: '' }; mv = { rua: '', andar: '', pos: '' }; mvDe = ''; vzEsc = ''; ltTem = ''; ltModo = '';
+    ['#peso', '#tpeso', '#dest', '#m-outro', '#o-liga', '#o-cli', '#lt-cor', '#lt-cam', '#lt-num'].concat(tudo ? ['#rec'] : []).forEach(function (s) { $(s).value = ''; });
     if (tudo) { rec = null; acaoEsc = false; $('#r-msg').textContent = ''; }
   }
   $('#bt-novo').addEventListener('click', function () {
