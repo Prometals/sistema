@@ -245,7 +245,32 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   table.it td.big, table.it td.n { font-size: 20px; }
   #dest-b { grid-template-columns: 1fr 1fr; }
   .peso-g { height: 72px !important; font-size: 36px !important; }
+  /* mais espaço entre as coisas e letra maior: a tela do celular comporta */
+  .etapa .cx { gap: 22px; }
+  .etapa.ativa { gap: 22px; }
+  .faixa { padding: 16px 16px; margin-bottom: 10px; }
+  .faixa b { font-size: 20px; }
+  .faixa span { font-size: 14.5px; }
+  .progresso { padding-bottom: 22px; }
+  .grade { gap: 12px; }
+  .op-b { font-size: 17px; }
+  .op-b.grande { min-height: 92px; font-size: 20px; gap: 8px; }
+  .op-b small, .op-b.grande small { font-size: 17px; font-weight: 800; color: var(--texto); opacity: .9; letter-spacing: 0; }
+  .op-b.on small { color: var(--destaque); opacity: 1; }
+  .op-b.enorme { min-height: 96px; font-size: 24px; }
+  .fica { font-size: 21px; padding: 4px 2px; }
+  .fica b { font-size: 24px; }
+  .conv-perg { font-size: 26px; padding-bottom: 8px; }
+  .conv-info { font-size: 21px; }
+  .lk { font-size: 17px; padding: 10px 2px; }
+  .kv { padding: 16px 2px; }
+  .kv span { font-size: 14px; } .kv b { font-size: 24px; }
+  .rod { margin-top: 18px; }
 }
+/* lote: uma barra só, com o exemplo dentro */
+.lt-in { height: 76px; border-radius: 14px; border: 2px solid var(--destaque); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 34px; font-weight: 800; text-align: center; letter-spacing: 1px; width: 100%; }
+.lt-in:focus { outline: none; }
+.lt-in::placeholder { font-size: 24px; font-weight: 700; color: var(--texto-suave); letter-spacing: .5px; }
 </style>
 </head>
 <body>
@@ -388,14 +413,14 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <!-- ENTRAR · lote -->
   <section class="etapa" id="e-lt">
     <div class="cx">
-      <!-- conversa: tem lote? → corrida-campanha (o traço é automático) ou nº do lote de entrega -->
+      <!-- conversa: tem lote? → corrida-campanha (uma barra só: 49-242) ou nº do lote de entrega -->
       <div class="conv-perg">Tem lote?</div>
       <div class="grade g2" id="lt-tem">
         <button type="button" class="op-b enorme" data-tem="1">SIM</button>
         <button type="button" class="op-b enorme" data-tem="0" id="bt-semlote">NÃO</button>
       </div>
       <div id="lt-cc" class="lt-box" hidden>
-        <div class="cc"><input id="lt-cor" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="CORRIDA"><span>–</span><input id="lt-cam" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="CAMPANHA"></div>
+        <input id="lt-cc-in" class="lt-in" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="Ex.: 49-242">
         <button type="button" class="lk" data-modo="nn">É lote de entrega (1º, 2º, 3º…)</button>
       </div>
       <div id="lt-nn" class="lt-box" hidden>
@@ -718,7 +743,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     }
     if (etapa === 'e-lt') {
       if (!ltTem) return 'Tem lote? Toque em SIM ou NÃO.';
-      if (ltTem === 'sim' && !loteDigitado()) return ltModo === 'cc' ? 'Digite a CORRIDA e a CAMPANHA (ex.: 49 e 242).' : 'Digite o número do lote (ex.: 2).';
+      if (ltTem === 'sim' && !loteDigitado()) return ltModo === 'cc' ? 'Digite a corrida, o traço e a campanha. Exemplo: 49-242' : 'Digite o número do lote (ex.: 2).';
       if (ltTem === 'sim') novo.lote = loteDigitado();
       return '';
     }
@@ -986,14 +1011,14 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#o-cli').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') avancar(); });
 
   // ---------- ENTRAR · lote ----------
-  // Lote: "49-242" (corrida-campanha; o traço é automático) ou "2º LOTE" (entrega de cliente/sucata)
+  // Lote: "49-242" (corrida-campanha, numa barra só) ou "2º LOTE" (entrega de cliente/sucata)
   let ltTem = '', ltModo = '';
   function desenharLt() {
     if (!ltModo) {
       const l = novo.lote || '';
       ltModo = /º LOTE$/.test(l) ? 'nn' : (/^\d+-\d+$/.test(l) || novo.classe === 'RETORNO' ? 'cc' : 'nn');
       const m = /^(\d+)-(\d+)$/.exec(l), n = /^(\d+)º LOTE$/.exec(l);
-      $('#lt-cor').value = m ? m[1] : ''; $('#lt-cam').value = m ? m[2] : ''; $('#lt-num').value = n ? n[1] : '';
+      $('#lt-cc-in').value = m ? m[1] + '-' + m[2] : ''; $('#lt-num').value = n ? n[1] : '';
       if (novo.lote !== null) ltTem = l ? 'sim' : 'nao';
     }
     $('#lt-tem').querySelectorAll('[data-tem]').forEach(function (b) { b.classList.toggle('on', (b.dataset.tem === '1') === (ltTem === 'sim') && !!ltTem); });
@@ -1001,26 +1026,29 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#lt-nn').hidden = ltTem !== 'sim' || ltModo !== 'nn';
   }
   function loteDigitado() {
-    if (ltModo === 'cc') { const c = $('#lt-cor').value.replace(/\D/g, ''), k = $('#lt-cam').value.replace(/\D/g, ''); return c && k ? Number(c) + '-' + Number(k) : ''; }
+    if (ltModo === 'cc') { const m = /^(\d+)\D+(\d+)$/.exec($('#lt-cc-in').value.trim()); return m ? Number(m[1]) + '-' + Number(m[2]) : ''; }
     const n = $('#lt-num').value.replace(/\D/g, ''); return n ? Number(n) + 'º LOTE' : '';
   }
   $('#lt-tem').addEventListener('click', function (ev) {
     const b = ev.target.closest('[data-tem]'); if (!b) return;
     if (b.dataset.tem === '0') { ltTem = 'nao'; novo.lote = ''; desenharLt(); escolheuAvanca(); return; }
     ltTem = 'sim'; novo.lote = loteDigitado() || null; desenharLt();
-    setTimeout(function () { (ltModo === 'cc' ? $('#lt-cor') : $('#lt-num')).focus(); }, 30);
+    setTimeout(function () { (ltModo === 'cc' ? $('#lt-cc-in') : $('#lt-num')).focus(); }, 30);
   });
   document.querySelectorAll('#e-lt .lk').forEach(function (b) {
-    b.addEventListener('click', function () { ltModo = b.dataset.modo; novo.lote = loteDigitado() || null; desenharLt(); (ltModo === 'cc' ? $('#lt-cor') : $('#lt-num')).focus(); });
+    b.addEventListener('click', function () { ltModo = b.dataset.modo; novo.lote = loteDigitado() || null; desenharLt(); (ltModo === 'cc' ? $('#lt-cc-in') : $('#lt-num')).focus(); });
   });
-  ['#lt-cor', '#lt-cam', '#lt-num'].forEach(function (sel) {
-    $(sel).addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); novo.lote = loteDigitado() || null; });
-    $(sel).addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter' || ev.key === '-' || ev.key === ' ') {   // Enter (ou o traço) na corrida pula para a campanha
-        ev.preventDefault();
-        if (sel === '#lt-cor') $('#lt-cam').focus(); else avancar();
-      }
-    });
+  // corrida-campanha: só números e UM traço (espaço, ponto ou vírgula viram traço)
+  $('#lt-cc-in').addEventListener('input', function () {
+    let v = this.value.replace(/[\s.,/_]/g, '-').replace(/[^\d-]/g, '').replace(/^-+/, '');
+    const i = v.indexOf('-');
+    if (i !== -1) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/-/g, '');
+    this.value = v;
+    novo.lote = loteDigitado() || null;
+  });
+  $('#lt-num').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); novo.lote = loteDigitado() || null; });
+  ['#lt-cc-in', '#lt-num'].forEach(function (sel) {
+    $(sel).addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); avancar(); } });
   });
   function alvoO() {
     if (loteSel && loteSel !== 'NOVO') {
@@ -1043,7 +1071,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#p-modo').querySelectorAll('[data-b]').forEach(function (b) { b.classList.toggle('on', (b.dataset.b === '1') === bruto); });
     const nomeR = (SC.NOME_REC[rec.tipo] || '').toLowerCase();
     $('#p-tit').textContent = acao === 'pesar' ? 'Quanto pesa o ' + nomeR + ' agora?' : 'Quantos kg entraram?';
-    $('#p-modo').querySelector('[data-b="1"]').innerHTML = 'COM O ' + (nomeR || 'recipiente').toUpperCase() + '<small>tara ' + (temTara ? kg(rec.tara) : '') + ' kg</small>';
+    $('#p-modo').querySelector('[data-b="1"]').innerHTML = 'COM O ' + (nomeR || 'recipiente').toUpperCase() + '<small>tara <b>' + (temTara ? kg(rec.tara) : '') + ' kg</b></small>';
     $('#p-modo').querySelector('[data-b="0"]').innerHTML = 'SÓ O MATERIAL';
     $('#p-sub').textContent = acao === 'pesar' ? 'Pese e digite o peso. O sistema corrige o saldo.' : 'Pese o material que você colocou e digite o peso.' + (temTara ? ' Pesou junto com o ' + nomeR + '? Toque em COM O RECIPIENTE.' : '');
     $('#p-rot').textContent = bruto ? 'Peso com o ' + nomeR + ' (kg)' : 'Peso (kg)';
@@ -1306,7 +1334,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   function limparCampos(tudo) {
     loteSel = ''; novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false, donoEsc: false }; bruto = false;
     destTipo = ''; fifoEsc = { rec: '', escolha: '' }; mv = { rua: '', andar: '', pos: '' }; mvDe = ''; vzEsc = ''; ltTem = ''; ltModo = '';
-    ['#peso', '#tpeso', '#dest', '#m-outro', '#o-liga', '#o-cli', '#lt-cor', '#lt-cam', '#lt-num'].concat(tudo ? ['#rec'] : []).forEach(function (s) { $(s).value = ''; });
+    ['#peso', '#tpeso', '#dest', '#m-outro', '#o-liga', '#o-cli', '#lt-cc-in', '#lt-num'].concat(tudo ? ['#rec'] : []).forEach(function (s) { $(s).value = ''; });
     if (tudo) { rec = null; acaoEsc = false; $('#r-msg').textContent = ''; }
   }
   $('#bt-novo').addEventListener('click', function () {
