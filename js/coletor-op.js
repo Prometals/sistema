@@ -52,8 +52,9 @@ const ColetorOP = (function () {
     const t = String(txt || '').trim().toUpperCase().replace(/\s+/g, '');
     const m = /^(?:OP-?)?0*(\d+)$/.exec(t);
     let achados = [];
-    if (m) achados = b.ops.filter(function (o) { return o.op === m[1]; });
-    else if (/^[A-HJ-NP-Z2-9]{4}$/.test(t)) achados = b.ops.filter(function (o) { return (o.curto || codigoCurto(o.id_item)) === t; });
+    const ativa = function (o) { return !o.status || o.status === 'ABERTA' || o.status === 'EM_PRODUCAO'; };
+    if (m) achados = b.ops.filter(function (o) { return o.op === m[1] && ativa(o); });
+    else if (/^[A-HJ-NP-Z2-9]{4}$/.test(t)) achados = b.ops.filter(function (o) { return (o.curto || codigoCurto(o.id_item)) === t && ativa(o); });
     return achados.length === 1 || (m && achados.length) ? achados[achados.length - 1] : null;
   }
   function porId(id) { const b = base(); return b ? b.ops.filter(function (o) { return o.id_item === id; })[0] || null : null; }
@@ -165,7 +166,45 @@ const ColetorOP = (function () {
     }
   }
 
-  return { cabecalho: cabecalho, base: base, atualizar: atualizar, atualizarSeVelha: atualizarSeVelha, acharCodigo: acharCodigo, dadosAbrir: dadosAbrir,
+  // ---------- celular: a tela acompanha o teclado (sem rolar) ----------
+  // A altura vem da área visível (100dvh + viewport "resizes-content"). Com o
+  // teclado aberto (campo em foco), entra o "modo teclado": some o cabeçalho
+  // de cima e tudo fica mais baixo, para campo + botões caberem acima dele.
+  function telaCelular() {
+    if (!Sessao.ehCelular() || document.getElementById('css-tela-cel')) return;
+    const vp = document.querySelector('meta[name="viewport"]');
+    if (vp && vp.content.indexOf('interactive-widget') === -1) vp.content += ', interactive-widget=resizes-content';
+    const st = document.createElement('style');
+    st.id = 'css-tela-cel';
+    st.textContent =
+      '.app{height:100dvh !important}' +
+      'html.teclado .app{grid-template-rows:1fr !important}html.teclado header.topo{display:none !important}' +
+      'html.teclado main.conteudo{padding-top:6px !important}' +
+      'html.teclado .faixa{padding:6px 12px !important;margin-bottom:2px !important}html.teclado .faixa b{font-size:16px !important}' +
+      'html.teclado .progresso{padding-bottom:6px !important}html.teclado .bp{margin-top:4px !important}' +
+      'html.teclado .kv{padding:4px 2px !important}html.teclado .kv b{font-size:17px !important}html.teclado .kv span{font-size:12px !important}' +
+      'html.teclado .info{padding-top:2px !important}html.teclado .etapa{margin-top:4px !important}' +
+      'html.teclado .etapa .cx,html.teclado .etapa.ativa,html.teclado .col{gap:8px !important}' +
+      'html.teclado .qtd,html.teclado .peso-g,html.teclado .lt-in,html.teclado .op-grande{height:56px !important;font-size:30px !important}' +
+      'html.teclado .op-b,html.teclado .op-b.grande,html.teclado .op-b.enorme{min-height:48px !important}' +
+      'html.teclado .rod{margin-top:4px !important;padding:4px 0 !important}html.teclado .rod .bn,html.teclado .bn{height:46px !important}' +
+      'html.teclado .grande{height:52px !important}';
+    document.head.appendChild(st);
+    const campo = function (el) { return el && el.tagName === 'INPUT' && !/^(checkbox|radio|button)$/.test(el.type); };
+    let tira = null;
+    document.addEventListener('focusin', function (ev) {
+      if (!campo(ev.target)) return;
+      clearTimeout(tira);
+      document.documentElement.classList.add('teclado');
+      setTimeout(function () { try { ev.target.scrollIntoView({ block: 'center' }); } catch (e) { /* ignora */ } }, 250);
+    });
+    document.addEventListener('focusout', function (ev) {
+      if (!campo(ev.target)) return;
+      tira = setTimeout(function () { if (!campo(document.activeElement)) document.documentElement.classList.remove('teclado'); }, 150);
+    });
+  }
+
+  return { telaCelular: telaCelular, cabecalho: cabecalho, base: base, atualizar: atualizar, atualizarSeVelha: atualizarSeVelha, acharCodigo: acharCodigo, dadosAbrir: dadosAbrir,
            enfileirar: enfileirar, processar: processar, desfazer: desfazer, pendentes: pendentes, erros: erros,
            descartarErro: descartarErro, aoMudar: aoMudar, ocupado: function () { return !!enviando; } };
 })();

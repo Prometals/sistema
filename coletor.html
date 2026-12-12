@@ -104,6 +104,7 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
 
   // ---------- cabeçalho: nome · setor | tema | pessoa (Trocar usuário fica no menu da pessoa) ----------
   ColetorOP.cabecalho(ctx);
+  ColetorOP.telaCelular();   // teclado aberto: tudo cabe acima dele
 
   // ---------- celular: só LER ETIQUETA; o campo de código aparece pelo link ----------
   if (Sessao.ehCelular()) {
