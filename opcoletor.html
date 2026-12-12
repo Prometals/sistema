@@ -159,8 +159,7 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
   } else {
     cabecalho('PROCESSO', 33);
     $('#procs').innerHTML = op.processos.map(function (p, i) {
-      const sug = p.processo === op.sugerido;
-      return '<button type="button" class="op-b' + (sug ? ' on' : '') + '" data-i="' + i + '">' + e(p.processo) + (sug ? '<small>PRÓXIMO</small>' : '') + '</button>';
+      return '<button type="button" class="op-b" data-i="' + i + '">' + e(p.processo) + '</button>';   // nada vem marcado: o operador escolhe
     }).join('');
   }
 
@@ -170,7 +169,6 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
 
   // ---------- etapas: processo → quantidade → confirmar (Voltar / Avançar igual à sucata) ----------
   let etapa = 'e-proc', naoContei = false;
-  if (op.podeApontar && op.processos.length) proc = op.processos.filter(function (p) { return p.processo === op.sugerido; })[0] || null;
   function ir(id) {
     etapa = id;
     passo(id);
