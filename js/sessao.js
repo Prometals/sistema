@@ -350,7 +350,7 @@ const Sessao = (function () {
     ler: ler, token: token, entrar: entrar, destino: destino, sair: sair,
     expirou: expirou, pegarAviso: pegarAviso, iniciarPagina: iniciarPagina, limpar: limpar, ehTerminalEstoque: ehTerminalEstoque,
     ehColetor: function () { return ehColetor(ler()); },
-    acessoColetor: acessoColetor, destinoMenu: destinoMenu, ativarColetorDia: ativarColetorDia, sairColetorDia: sairColetorDia,
+    ehCelular: ehCelular, acessoColetor: acessoColetor, destinoMenu: destinoMenu, ativarColetorDia: ativarColetorDia, sairColetorDia: sairColetorDia,
     modoDia: function () { const s = ler(); return !!(s && s.modoDia === hoje()); }
   };
 })();
