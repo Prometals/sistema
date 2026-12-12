@@ -91,12 +91,13 @@ html.tema-claro .cel.v { color: #1d4ed8; }
 <main class="conteudo">
   <div class="tit-pagina">
     <div><h1>User Auth</h1><p>Quem acessa o quê · o menu mostra todas as páginas, mas só abre as liberadas</p></div>
-    <div class="acoes-pagina so-desk"><button class="btn2 pri" data-acao="novo"><svg class="i"><use href="#i-mais"/></svg>Novo usuário</button></div>
+    <div class="acoes-pagina so-desk"><button class="btn2" data-acao="ponto" title="Ponto de teste"><svg class="i"><use href="#i-hist"/></svg></button><button class="btn2 pri" data-acao="novo"><svg class="i"><use href="#i-mais"/></svg>Novo usuário</button></div>
   </div>
 
   <div class="adm" id="adm"><div class="carregando">Carregando…</div></div>
 
   <div class="barra-mob so-mob">
+    <button class="ic" data-acao="ponto" title="Ponto de teste"><svg class="i"><use href="#i-hist"/></svg></button>
     <button class="ic" data-acao="novo" title="Novo usuário"><svg class="i"><use href="#i-mais"/></svg></button>
     <button class="pri" data-acao="salvar"><svg class="i"><use href="#i-check"/></svg>Salvar permissões <span class="n" data-n>0</span></button>
   </div>
@@ -141,7 +142,7 @@ Sessao.iniciarPagina('usuarios').then(function (ctx) {
       if (e.codigo === 'SEM_PERMISSAO') {
         $('#adm').innerHTML = '<div class="bloqueio" style="grid-column:1/-1">' + Ui.ic('i-cadeado') +
           '<h2>Só o Administrador</h2><p>Esta página cria usuários e muda permissões. Ela é exclusiva do cargo ADMIN.</p></div>';
-        document.querySelectorAll('[data-acao="novo"], .barra-mob').forEach(function (b) { b.hidden = true; });
+        document.querySelectorAll('[data-acao="novo"], [data-acao="ponto"], .barra-mob').forEach(function (b) { b.hidden = true; });
       } else {
         Ui.erro(e);
         $('#adm').innerHTML = '<div class="vazio">Não foi possível carregar. ' + Ui.esc(e.message) + '</div>';
@@ -251,8 +252,59 @@ Sessao.iniciarPagina('usuarios').then(function (ctx) {
     const bt = ev.target.closest('[data-acao]');
     if (!bt || bt.disabled) return;
     if (bt.dataset.acao === 'novo') abrirUsuario(null);
+    if (bt.dataset.acao === 'ponto') abrirPonto();
     if (bt.dataset.acao === 'salvar') salvarMatriz();
   });
+  // ---------- Ponto de teste: foto das abas de produção/sucata antes de testar ----------
+  async function abrirPonto() {
+    let st;
+    try { st = await Api.chamar('pontoTesteVer', {}); } catch (e) { Ui.erro(e); return; }
+    const e = Ui.esc;
+    const NOME_ABA = { OP: 'OPs', MOV_STATUS_OP: 'Status das OPs', MOV_APONTAMENTO: 'Apontamentos', MOV_EXPEDICAO: 'Expedições', MOV_FATURAMENTO: 'Faturamento',
+      MOV_PRODUCAO: 'Registro de produção', CORRIDA: 'Corridas', CORRIDA_ITEM: 'Itens das corridas', SUC_RECIPIENTE: 'Recipientes de sucata', SUC_LOTE: 'Lotes de sucata',
+      SUC_MOV: 'Movimentos de sucata', EST_PROD: 'Estoque de produtos', EST_PROD_MOV: 'Movimentos do estoque', MOV_AUDITORIA: 'Auditoria' };
+    let corpo = '<div class="msg-erro"></div>';
+    if (!st.marcado) {
+      corpo += '<p style="margin:0 0 8px">Nenhum ponto marcado.</p><p style="margin:0;color:var(--texto-suave);font-size:13px">MARCAR PONTO guarda uma cópia das OPs, apontamentos, expedições, corridas, sucata e estoque de produtos. Depois dos testes, VOLTAR AO PONTO devolve tudo como estava.</p>';
+    } else {
+      corpo += '<p style="margin:0 0 10px">Ponto marcado em <b>' + e(st.quando) + '</b> por <b>' + e(st.por) + '</b>.</p>';
+      corpo += st.mudou.length
+        ? '<p style="margin:0 0 6px;font-size:13px">O que mudou desde o ponto (vai ser desfeito ao voltar):</p><table class="tab"><thead><tr><th>Onde</th><th class="num">Linhas novas</th><th>Quem lançou</th></tr></thead><tbody>' +
+          st.mudou.map(function (m) {
+            const quem = Object.keys(m.porUsuario).map(function (u) { return e(u) + ' (' + m.porUsuario[u] + ')'; }).join(', ');
+            return '<tr><td>' + e(NOME_ABA[m.aba] || m.aba) + '</td><td class="num">' + (m.agora - m.antes > 0 ? '+' : '') + (m.agora - m.antes) + '</td><td>' + (quem || '—') + '</td></tr>';
+          }).join('') + '</tbody></table>'
+        : '<p style="margin:0;color:var(--texto-suave)">Nada entrou desde o ponto.</p>';
+      corpo += '<p style="margin:10px 0 0;font-size:12.5px;color:var(--texto-suave)">Confira se não tem lançamento real de outra pessoa: ao voltar, ele também é desfeito.</p>';
+    }
+    const botoes = [{ texto: 'Fechar', valor: null }, { texto: st.marcado ? 'Marcar de novo' : 'Marcar ponto', classe: st.marcado ? '' : 'pri', valor: 'marcar' }];
+    if (st.marcado) botoes.push({ texto: 'Voltar ao ponto', classe: 'perigo', valor: 'voltar' });
+    Ui.janela({
+      titulo: 'Ponto de teste', subtitulo: 'foto da base antes de testar · só ADMIN', largura: 640, corpo: corpo, botoes: botoes,
+      antesDeFechar: async function (v, caixa) {
+        if (!v) return true;
+        const erro = caixa.querySelector('.msg-erro');
+        try {
+          if (v === 'marcar') {
+            const r = await Api.chamar('pontoTesteMarcar', {});
+            Ui.toast('Ponto marcado em ' + r.quando + '. Pode testar.');
+            return true;
+          }
+          return true;   // voltar: confirma numa segunda janela
+        } catch (er) { Ui.msgErro(erro, er.message); return false; }
+      }
+    }).then(async function (v) {
+      if (v !== 'voltar') return;
+      const ok = await Ui.confirmar({ titulo: 'Voltar ao ponto?', texto: 'A base volta para ' + st.quando + '. Tudo o que entrou depois disso será desfeito.', ok: 'Voltar ao ponto', perigo: true });
+      if (!ok) return;
+      try {
+        const r = await Api.chamar('pontoTesteVoltar', { confirmar: true });
+        try { Api.limparRespostas(); } catch (er) { /* ignora */ }
+        Ui.toast('Pronto: a base voltou para ' + r.quando + '.');
+      } catch (er) { Ui.erro(er); }
+    });
+  }
+
   document.addEventListener('change', function (ev) {
     if (ev.target.matches('[data-cargo-mob]')) {
       cargoMob = ev.target.value;
