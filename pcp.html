@@ -983,6 +983,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       '<label class="full">Entrega (prazo)<input readonly value="' + Ui.esc(dadosEt.prazo) + '"></label>' +
       '<div class="info-mold full">Moldes planejados: <b>' + (moldes > 0 ? moldes + ' moldes' : 'não informado') + '</b>' +
         (x.qtdmoldes !== '' && moldes > 0 ? ' · falta fundir ' + x.qtdmoldes : '') + '<br>Já impressas: <b data-ja>…</b></div>' +
+      // imprimir | quantidade (ou números da 2ª via) | lado — tudo na mesma linha
+      '<div class="full et-linha" style="display:grid;grid-template-columns:auto 1fr 1fr;gap:12px;align-items:end">' +
       '<label>Imprimir<div class="et-modo"><button type="button" class="ib on" data-modo="NOVAS" title="Novas (continua a numeração)">' + Ui.ic('i-imp') + '</button>' +
         '<button type="button" class="ib" data-modo="VIA" title="2ª via (mesmo número)"><b>2ª</b></button></div></label>' +
       '<label data-q>Quantidade de etiquetas<input name="qtd" type="number" min="1" value="' + (moldes > 0 ? moldes : 1) + '"></label>' +
@@ -992,7 +994,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
           : '<option value="N/A">N/A</option>') + '</select>' +
         // aviso embaixo do campo, fora do fluxo: não muda a altura nem desalinha as caixas
         '<small data-div style="position:absolute;left:0;top:100%;margin-top:3px;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;white-space:nowrap;color:var(--texto-suave)"></small></label>' +
-      '</div><div class="previa">PRÉVIA<div class="cx"><div data-previa></div></div>1 etiqueta por página · impressora térmica</div></div>';
+      '</div></div><div class="previa">PRÉVIA<div class="cx"><div data-previa></div></div>1 etiqueta por página · impressora térmica</div></div>';
     const ult = function (l) { return ultimos ? ultimos[l === 'N/A' ? '' : l] || 0 : 0; };
     const codigo = function (l, n) { return 'M-' + dadosEt.op + '-' + (l === 'LD' || l === 'LE' ? l + '-' : '') + n; };
     Ui.janela({
