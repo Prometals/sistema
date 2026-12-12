@@ -267,6 +267,9 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   .kv span { font-size: 14px; } .kv b { font-size: 24px; }
   .rod { margin-top: 18px; }
 }
+/* cabeçalho: nome do recipiente + tara embaixo */
+.fx-nome { display: grid; gap: 4px; min-width: 0; }
+.fx-nome em { font-style: normal; font-size: 17px; font-weight: 800; color: var(--texto-suave); }
 /* lote: uma barra só, com o exemplo dentro */
 .lt-in { height: 76px; border-radius: 14px; border: 2px solid var(--destaque); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 34px; font-weight: 800; text-align: center; letter-spacing: 1px; width: 100%; }
 .lt-in:focus { outline: none; }
@@ -421,7 +424,6 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
       </div>
       <div id="lt-cc" class="lt-box" hidden>
         <input id="lt-cc-in" class="lt-in" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="Ex.: 49-242">
-        <button type="button" class="lk" data-modo="nn">É lote de entrega (1º, 2º, 3º…)</button>
       </div>
       <div id="lt-nn" class="lt-box" hidden>
         <div class="cc"><input id="lt-num" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="Nº"><span>º LOTE</span></div>
@@ -798,7 +800,9 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     let campo = NOME_PASSO[etapa] || '';
     if (etapa === 'e-dd') campo = { FORNO: 'CORRIDA', VENDA: 'VENDIDO PARA', DEVOLUCAO: 'CLIENTE', OUTRO: 'PARA ONDE' }[destTipo] || campo;
     if (etapa === 'e-m' && entrarVazio()) campo = 'ENDEREÇO';
-    $('#faixa').innerHTML = '<b>' + e(quem) + '</b><span>' + e(campo) + '</span>';
+    // no peso: a tara do recipiente fica embaixo do nome, no cabeçalho
+    const tara = etapa === 'e-p' && rec && rec.tara !== null && rec.tara !== undefined ? 'tara ' + kg(rec.tara) + ' kg' : '';
+    $('#faixa').innerHTML = '<div class="fx-nome"><b>' + e(quem) + '</b>' + (tara ? '<em>' + e(tara) + '</em>' : '') + '</div><span>' + e(campo) + '</span>';
     $('#faixa').hidden = false;
   }
 
@@ -1011,14 +1015,14 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#o-cli').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') avancar(); });
 
   // ---------- ENTRAR · lote ----------
-  // Lote: "49-242" (corrida-campanha, numa barra só) ou "2º LOTE" (entrega de cliente/sucata)
+  // Lote: "49-242" (corrida-campanha, numa barra só)
   let ltTem = '', ltModo = '';
   function desenharLt() {
     if (!ltModo) {
       const l = novo.lote || '';
-      ltModo = /º LOTE$/.test(l) ? 'nn' : (/^\d+-\d+$/.test(l) || novo.classe === 'RETORNO' ? 'cc' : 'nn');
-      const m = /^(\d+)-(\d+)$/.exec(l), n = /^(\d+)º LOTE$/.exec(l);
-      $('#lt-cc-in').value = m ? m[1] + '-' + m[2] : ''; $('#lt-num').value = n ? n[1] : '';
+      ltModo = 'cc';   // lote = corrida-campanha (o "1º, 2º lote" saiu do sistema)
+      const m = /^(\d+)-(\d+)$/.exec(l);
+      $('#lt-cc-in').value = m ? m[1] + '-' + m[2] : ''; $('#lt-num').value = '';
       if (novo.lote !== null) ltTem = l ? 'sim' : 'nao';
     }
     $('#lt-tem').querySelectorAll('[data-tem]').forEach(function (b) { b.classList.toggle('on', (b.dataset.tem === '1') === (ltTem === 'sim') && !!ltTem); });
@@ -1071,7 +1075,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#p-modo').querySelectorAll('[data-b]').forEach(function (b) { b.classList.toggle('on', (b.dataset.b === '1') === bruto); });
     const nomeR = (SC.NOME_REC[rec.tipo] || '').toLowerCase();
     $('#p-tit').textContent = acao === 'pesar' ? 'Quanto pesa o ' + nomeR + ' agora?' : 'Quantos kg entraram?';
-    $('#p-modo').querySelector('[data-b="1"]').innerHTML = 'COM O ' + (nomeR || 'recipiente').toUpperCase() + '<small>tara <b>' + (temTara ? kg(rec.tara) : '') + ' kg</b></small>';
+    $('#p-modo').querySelector('[data-b="1"]').innerHTML = 'COM O RECIPIENTE';   // a tara fica no cabeçalho
     $('#p-modo').querySelector('[data-b="0"]').innerHTML = 'SÓ O MATERIAL';
     $('#p-sub').textContent = acao === 'pesar' ? 'Pese e digite o peso. O sistema corrige o saldo.' : 'Pese o material que você colocou e digite o peso.' + (temTara ? ' Pesou junto com o ' + nomeR + '? Toque em COM O RECIPIENTE.' : '');
     $('#p-rot').textContent = bruto ? 'Peso com o ' + nomeR + ' (kg)' : 'Peso (kg)';

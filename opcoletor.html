@@ -45,6 +45,13 @@
 .msg-g { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: rgba(220,38,38,.14); border: 2px solid #dc2626; color: #fca5a5; font-size: 17px; font-weight: 800; line-height: 1.35; }
 html.tema-claro .msg-g { color: #b91c1c; }
 .rod { display: flex; justify-content: space-between; gap: 10px; margin-top: 22px; }
+.bn.pri { background: var(--destaque); border-color: var(--destaque); color: #fff; min-width: 170px; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 2px; border-bottom: 1px solid var(--linha); }
+.kv span { font-size: 14px; font-weight: 800; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .5px; }
+.kv b { font-size: 24px; font-weight: 800; text-align: right; }
+.kv.verde b { color: #34d399; } html.tema-claro .kv.verde b { color: #15803d; }
+#e-conf .grande { margin-top: 10px; }
+#e-conf.exp .grande { background: #dc2626; }
 .bn { height: 58px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; color: var(--texto); }
 .carregando { text-align: center; color: var(--texto-suave); padding: 40px 0; font-weight: 700; }
 [hidden] { display: none !important; }
@@ -78,12 +85,17 @@ html.tema-claro .msg-g { color: #b91c1c; }
       <!-- 2) quantidade -->
       <section class="etapa" id="e-qtd">
         <input class="qtd" id="qtd" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="0">
+        <button type="button" class="op-b" id="bt-naocontei">NÃO CONTEI</button>
+      </section>
+
+      <!-- 3) confirmar (igual ao fim da sucata) -->
+      <section class="etapa" id="e-conf">
+        <div id="kvs"></div>
         <button type="button" class="grande verde" id="bt-salvar">SALVAR</button>
-        <button type="button" class="grande cinza" id="bt-naocontei">NÃO CONTEI</button>
       </section>
 
       <div class="msg-g" id="msg-g" role="alert" hidden></div>
-      <div class="rod"><button type="button" class="bn" id="bt-voltar">← Voltar</button></div>
+      <div class="rod"><button type="button" class="bn" id="bt-voltar">← Voltar</button><button type="button" class="bn pri" id="bt-avancar">Avançar →</button></div>
     </div>
   </div>
 </main>
@@ -147,60 +159,92 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
       const sug = p.processo === op.sugerido;
       return '<button type="button" class="op-b' + (sug ? ' on' : '') + '" data-i="' + i + '">' + e(p.processo) + (sug ? '<small>PRÓXIMO</small>' : '') + '</button>';
     }).join('');
-    $('#procs').querySelectorAll('.op-b').forEach(function (b) {
-      b.addEventListener('click', function () { escolher(op.processos[Number(b.dataset.i)]); });
-    });
   }
 
   function ehExpedicao(p) { return /^EXPEDI/.test(p.processo); }
-  function escolher(p) {
-    proc = p;
-    if (!p.unidade && !ehExpedicao(p)) { salvar(''); return; }   // modelação: só registra que passou
-    const pergunta = ehExpedicao(p) ? (op.unidadeOP === 'JOGO' ? 'QUANTOS JOGOS?' : 'QUANTAS PEÇAS?') : (p.unidade === 'MOLDE' ? 'QUANTOS MOLDES?' : 'QUANTAS PEÇAS?');
-    cabecalho(pergunta, 66);
-    $('#bt-naocontei').textContent = ehExpedicao(p) ? 'TUDO O QUE FALTA' : 'NÃO CONTEI';
-    $('#qtd').value = '';
-    passo('e-qtd');
-    setTimeout(function () { $('#qtd').focus(); }, 50);
-  }
+  function pergunta() { return ehExpedicao(proc) ? (op.unidadeOP === 'JOGO' ? 'QUANTOS JOGOS?' : 'QUANTAS PEÇAS?') : (proc.unidade === 'MOLDE' ? 'QUANTOS MOLDES?' : 'QUANTAS PEÇAS?'); }
+  function precisaQtd() { return !!proc.unidade || ehExpedicao(proc); }
 
-  // ---------- 2) quantidade e salvar ----------
-  async function salvar(qtd) {
-    if (salvando) return;
-    if (qtd !== '' && !(/^\d+$/.test(qtd) && Number(qtd) > 0)) { erro('Digite a quantidade (número inteiro) ou toque em ' + $('#bt-naocontei').textContent + '.'); return; }
-    if (ehExpedicao(proc)) {
-      const q = qtd === '' ? 'tudo o que falta' : qtd + ' ' + (op.unidadeOP === 'JOGO' ? (qtd === '1' ? 'jogo' : 'jogos') : (qtd === '1' ? 'peça' : 'peças'));
-      const ok = await Ui.janela({ titulo: 'Expedir OP ' + op.op + '?', corpo: '<p style="margin:0;font-size:16px">Vai expedir <b>' + e(q) + '</b>. Expedição não tem DESFAZER.</p>',
-        botoes: [{ texto: 'Voltar', valor: null }, { texto: 'Expedir', classe: 'pri', valor: 'ok' }] });
-      if (ok !== 'ok') return;
+  // ---------- etapas: processo → quantidade → confirmar (Voltar / Avançar igual à sucata) ----------
+  let etapa = 'e-proc', naoContei = false;
+  if (op.podeApontar && op.processos.length) proc = op.processos.filter(function (p) { return p.processo === op.sugerido; })[0] || null;
+  function ir(id) {
+    etapa = id;
+    passo(id);
+    $('#bt-avancar').hidden = id === 'e-conf' || id === 'e-sem';
+    if (id === 'e-proc') { cabecalho('PROCESSO', 33); marcarProc(); }
+    if (id === 'e-qtd') {
+      cabecalho(pergunta(), 66);
+      $('#bt-naocontei').textContent = ehExpedicao(proc) ? 'TUDO O QUE FALTA' : 'NÃO CONTEI';
+      $('#bt-naocontei').classList.toggle('on', naoContei);
+      setTimeout(function () { if (!naoContei) $('#qtd').focus(); }, 50);
     }
-    salvando = true;
-    $('#bt-salvar').disabled = true; $('#bt-naocontei').disabled = true;
+    if (id === 'e-conf') { cabecalho('CONFIRMAR', 100); desenharConf(); }
+  }
+  function marcarProc() {
+    $('#procs').querySelectorAll('.op-b').forEach(function (b) { b.classList.toggle('on', !!proc && op.processos[Number(b.dataset.i)].processo === proc.processo); });
+  }
+  if (op.podeApontar && op.processos.length) {
+    $('#procs').querySelectorAll('.op-b').forEach(function (b) {
+      b.addEventListener('click', function () {   // tocou, avançou
+        const p = op.processos[Number(b.dataset.i)];
+        if (!proc || proc.processo !== p.processo) { $('#qtd').value = ''; naoContei = false; }
+        proc = p; marcarProc(); avancar();
+      });
+    });
+  } else { $('#bt-avancar').hidden = true; }
+
+  function qtdTexto() {
+    const q = $('#qtd').value.trim();
+    if (ehExpedicao(proc)) return naoContei ? 'tudo o que falta' : q + ' ' + (op.unidadeOP === 'JOGO' ? (q === '1' ? 'jogo' : 'jogos') : (q === '1' ? 'peça' : 'peças'));
+    return naoContei ? 'não contei' : q + ' ' + (proc.unidade === 'MOLDE' ? (q === '1' ? 'molde' : 'moldes') : (q === '1' ? 'peça' : 'peças'));
+  }
+  function desenharConf() {
+    const kv = function (r, v, cls) { return '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + e(r) + '</span><b>' + e(v) + '</b></div>'; };
+    $('#kvs').innerHTML = kv('OP', op.op) + kv('Processo', proc.processo) + (precisaQtd() ? kv(ehExpedicao(proc) ? 'Expedir' : 'Quantidade', qtdTexto(), 'verde') : '') +
+      kv('Apontado por', String(u.nome || u.login || '').split(' ')[0]);
+    $('#e-conf').classList.toggle('exp', ehExpedicao(proc));
+    $('#bt-salvar').textContent = ehExpedicao(proc) ? 'EXPEDIR (não tem desfazer)' : 'SALVAR';
+  }
+  function avancar() {
+    erro('');
+    if (etapa === 'e-proc') {
+      if (!proc) { erro('Toque no processo que você fez.'); return; }
+      ir(precisaQtd() ? 'e-qtd' : 'e-conf');
+      return;
+    }
+    if (etapa === 'e-qtd') {
+      const v = $('#qtd').value.trim();
+      if (!naoContei && !(/^\d+$/.test(v) && Number(v) > 0)) { erro('Digite a quantidade ou toque em ' + $('#bt-naocontei').textContent + '.'); $('#qtd').focus(); return; }
+      ir('e-conf');
+    }
+  }
+  $('#bt-avancar').addEventListener('click', avancar);
+  $('#qtd').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); if (this.value) { naoContei = false; $('#bt-naocontei').classList.remove('on'); } erro(''); });
+  $('#qtd').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') avancar(); });
+  $('#bt-naocontei').addEventListener('click', function () { naoContei = true; $('#qtd').value = ''; this.classList.add('on'); avancar(); });
+
+  // ---------- salvar ----------
+  $('#bt-salvar').addEventListener('click', async function () {
+    if (salvando) return;
+    salvando = true; this.disabled = true;
+    const qtd = !precisaQtd() || naoContei ? '' : $('#qtd').value.trim();
     try {
       const r = await Api.chamar('opColetorApontar', { idReq: idReq, id_item: op.id_item, processo: proc.processo, qtd: qtd });
-      const un = proc.unidade === 'MOLDE' ? 'moldes' : 'pç';
-      const txt = 'OP ' + op.op + ' · ' + proc.processo + (qtd !== '' ? ' · ' + qtd + (ehExpedicao(proc) ? '' : ' ' + un) : (proc.unidade ? ' · não contou' : ''));
+      const txt = 'OP ' + op.op + ' · ' + proc.processo + (precisaQtd() ? ' · ' + qtdTexto() : '');
       voltarLeitor({ texto: txt, id: r.podeDesfazer ? r.id : '' });
     } catch (er) {
       erro(er.message || 'Não foi possível salvar.');
-      salvando = false;
-      $('#bt-salvar').disabled = false; $('#bt-naocontei').disabled = false;
+      salvando = false; this.disabled = false;
     }
-  }
-  function salvarDigitado() {
-    const v = $('#qtd').value.trim();
-    if (!v) { erro('Digite a quantidade ou toque em ' + $('#bt-naocontei').textContent + '.'); $('#qtd').focus(); return; }
-    salvar(v);
-  }
-  $('#bt-salvar').addEventListener('click', salvarDigitado);
-  $('#qtd').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') salvarDigitado(); });
-  $('#qtd').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); });
-  $('#bt-naocontei').addEventListener('click', function () { salvar(''); });
+  });
 
   $('#bt-voltar').addEventListener('click', function () {
-    if ($('#e-qtd').classList.contains('ativa')) { proc = null; cabecalho('PROCESSO', 33); passo('e-proc'); return; }
+    if (etapa === 'e-conf') { ir(precisaQtd() ? 'e-qtd' : 'e-proc'); return; }
+    if (etapa === 'e-qtd') { ir('e-proc'); return; }
     location.replace(LEITOR);
   });
+  if (op.podeApontar && op.processos.length) ir('e-proc');
 });
 </script>
 </body>
