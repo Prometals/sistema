@@ -904,61 +904,108 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     return SEM_LADO_CODIGOS.map(normCod).indexOf(normCod(x.codigo)) === -1;
   }
 
+  // Etiquetas do molde: cada uma tem um número único por OP e lado (QR M-3112-LD-5).
+  // NOVAS continua a numeração (o servidor guarda até onde já imprimiu: extra do
+  // gerente vira 21, 22…). 2ª VIA reimprime o mesmo número (mesmo QR). 35_Moldes.gs.
   function abrirEtiqueta(x) {
     const temLado = itemTemLado(x);
     const moldes = Number(x.qtdmoldesPlanejados) || 0;   // etiqueta = total planejado (não desconta a fusão)
     const dadosEt = { op: semZeros(x.op), pedido: semZeros(x.pedido), codigo: x.codigo, lote: semZeros(x.op), liga: x.liga, prazo: x.prazo };
     const corpo =
-      '<div class="et-grade" style="padding-bottom:16px"><div class="fg">' +
+      '<div class="msg-erro"></div><div class="et-grade" style="padding-bottom:16px"><div class="fg">' +
       '<label>Ordem de produção<input readonly value="' + Ui.esc(dadosEt.op) + '"></label><label>Pedido<input readonly value="' + Ui.esc(dadosEt.pedido) + '"></label>' +
       '<label class="full">Item (código)<input readonly value="' + Ui.esc(dadosEt.codigo) + '"></label>' +
       '<label>Lote<input readonly value="' + Ui.esc(dadosEt.lote) + '"></label><label>Liga<input readonly value="' + Ui.esc(dadosEt.liga) + '"></label>' +
       '<label class="full">Entrega (prazo)<input readonly value="' + Ui.esc(dadosEt.prazo) + '"></label>' +
       '<div class="info-mold full">Moldes planejados: <b>' + (moldes > 0 ? moldes + ' moldes' : 'não informado') + '</b>' +
-        (x.qtdmoldes !== '' && moldes > 0 ? ' · falta fundir ' + x.qtdmoldes : '') + '</div>' +
-      '<label>Quantidade de etiquetas<input name="qtd" type="number" min="1" value="' + (moldes > 0 ? moldes : 1) + '"></label>' +
+        (x.qtdmoldes !== '' && moldes > 0 ? ' · falta fundir ' + x.qtdmoldes : '') + '<br>Já impressas: <b data-ja>…</b></div>' +
+      '<label>Imprimir<select name="modo"><option value="NOVAS">Novas (continua a numeração)</option><option value="VIA">2ª via (mesmo número)</option></select></label>' +
+      '<label data-q>Quantidade de etiquetas<input name="qtd" type="number" min="1" value="' + (moldes > 0 ? moldes : 1) + '"></label>' +
+      '<label data-v style="display:none">Números (ex.: 5 ou 3-6)<input name="numeros" inputmode="numeric" autocomplete="off"></label>' +
       '<label style="position:relative">Lado<select name="lado"' + (temLado ? '' : ' disabled') + '>' + (temLado
           ? '<option value="LD+LE">LD + LE</option><option value="LD">LD</option><option value="LE">LE</option>'
           : '<option value="N/A">N/A</option>') + '</select>' +
         // aviso embaixo do campo, fora do fluxo: não muda a altura nem desalinha as caixas
         '<small data-div style="position:absolute;left:0;top:100%;margin-top:3px;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;white-space:nowrap;color:var(--texto-suave)"></small></label>' +
       '</div><div class="previa">PRÉVIA<div class="cx"><div data-previa></div></div>1 etiqueta por página · impressora térmica</div></div>';
+    let ultimos = null;   // { LD: 10, LE: 10 } ou { '': 20 } — chega do servidor (a janela abre na hora)
     Ui.janela({
-      titulo: 'Gerar etiquetas', subtitulo: 'Etiqueta 100 × 50 mm · mesmo layout de hoje', largura: 700,
+      titulo: 'Gerar etiquetas', subtitulo: 'Etiqueta 100 × 50 mm · QR do molde no lote', largura: 700,
       corpo: corpo,
       botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Imprimir', classe: 'pri', valor: 'ok' }],
-      antesDeFechar: function (v, caixa) {
+      antesDeFechar: async function (v, caixa) {
+        const modo = caixa.querySelector('[name="modo"]').value;
         const qtd = parseInt(caixa.querySelector('[name="qtd"]').value, 10) || 1;
         const lado = caixa.querySelector('[name="lado"]').value;
-        if (lado === 'LD+LE' && qtd % 2) return false;   // meio a meio só com quantidade par
-        imprimirEtiquetas(dadosEt, qtd, lado);
-        return true;
+        if (modo === 'NOVAS' && lado === 'LD+LE' && qtd % 2) return false;   // meio a meio só com quantidade par
+        // a janela de impressão abre já (no clique), senão o navegador bloqueia; o conteúdo vem depois
+        const w = window.open('', '_blank');
+        if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return false; }
+        w.document.write('<p style="font:16px system-ui;padding:20px">Gerando etiquetas…</p>');
+        try {
+          const r = await Api.chamar('etqMoldeReservar', { id_item: x.id_item, modo: modo, qtd: qtd, lado: lado, numeros: caixa.querySelector('[name="numeros"]').value });
+          imprimirEtiquetas(dadosEt, r.lista, w);
+          return true;
+        } catch (er) {
+          w.close();
+          Ui.msgErro(caixa.querySelector('.msg-erro'), er.message || 'Não foi possível gerar as etiquetas.');
+          return false;
+        }
       }
     });
     const caixa = document.querySelector('.modal-caixa');
     const btImp = caixa.querySelector('.rodape .pri');
+    const txtJa = function () {
+      if (!ultimos) return '…';
+      const k = Object.keys(ultimos).filter(function (l) { return ultimos[l] > 0; });
+      if (!k.length) return 'nenhuma';
+      const tot = k.reduce(function (a, l) { return a + ultimos[l]; }, 0);
+      return tot + (k.some(function (l) { return l; }) ? ' (' + k.map(function (l) { return (l || 'sem lado') + ' 1 a ' + ultimos[l]; }).join(' · ') + ')' : ' (1 a ' + tot + ')');
+    };
     const previa = function () {
+      const modo = caixa.querySelector('[name="modo"]').value;
+      caixa.querySelector('[data-q]').style.display = modo === 'NOVAS' ? '' : 'none';
+      caixa.querySelector('[data-v]').style.display = modo === 'VIA' ? '' : 'none';
       const qtd = parseInt(caixa.querySelector('[name="qtd"]').value, 10) || 1;
       // LD + LE = meio a meio; com quantidade ímpar a opção fica bloqueada (o usuário imprime LD e LE separado)
       const sel = caixa.querySelector('[name="lado"]');
       const par = sel.querySelector('[value="LD+LE"]');
       if (par) {
-        par.disabled = qtd % 2 !== 0;
+        par.disabled = modo === 'NOVAS' && qtd % 2 !== 0;
         if (par.disabled && sel.value === 'LD+LE') sel.value = 'LD';
       }
-      caixa.querySelector('[data-div]').textContent = !temLado ? 'Item sem lado'
-        : sel.value === 'LD+LE' ? (qtd / 2) + ' LD + ' + (qtd / 2) + ' LE'
-        : (par.disabled ? 'LD + LE só com quantidade par' : '');
+      caixa.querySelector('[data-ja]').textContent = txtJa();
+      const ult = function (l) { return ultimos ? ultimos[l === 'N/A' ? '' : l] || 0 : 0; };
+      const l1 = sel.value === 'LD+LE' ? 'LD' : sel.value;
+      let e1, total = 0;
+      if (modo === 'NOVAS') {
+        const porLado = sel.value === 'LD+LE' ? qtd / 2 : qtd;
+        e1 = { n: ult(l1) + 1, de: ult(l1) + porLado, lado: l1 };
+        total = qtd;
+        caixa.querySelector('[data-div]').textContent = !temLado ? 'Item sem lado'
+          : sel.value === 'LD+LE' ? (qtd / 2) + ' LD + ' + (qtd / 2) + ' LE'
+          : (par.disabled ? 'LD + LE só com quantidade par' : '');
+      } else {
+        const n = parseInt(caixa.querySelector('[name="numeros"]').value, 10) || 1;
+        e1 = { n: n, de: ult(l1), lado: l1, via: true };
+        caixa.querySelector('[data-div]').textContent = '';
+      }
       // na prévia, o código usa o tamanho que sai na impressão (30px): o
       // clamp(…5vw…) do layout original é calculado na janela de 100 mm
-      const e1 = etiquetas(qtd, sel.value)[0];
-      caixa.querySelector('[data-previa]').innerHTML = htmlEtiqueta(dadosEt, e1.n, e1.de, e1.lado)
+      const cod = 'M-' + dadosEt.op + '-' + (e1.lado === 'LD' || e1.lado === 'LE' ? e1.lado + '-' : '') + e1.n;
+      caixa.querySelector('[data-previa]').innerHTML = htmlEtiqueta(dadosEt, e1.n, e1.de, e1.lado, undefined, false, cod, e1.via)
         .replace('clamp(30px,5vw,40px)', '30px');
-      btImp.textContent = 'Imprimir ' + qtd + ' etiqueta' + (qtd === 1 ? '' : 's');
+      btImp.textContent = modo === 'VIA' ? 'Imprimir 2ª via' : 'Imprimir ' + total + ' etiqueta' + (total === 1 ? '' : 's');
     };
     caixa.addEventListener('input', previa);
     caixa.addEventListener('change', previa);
     previa();
+    Api.chamar('etqMoldeInfo', { id_item: x.id_item }).then(function (r) {
+      ultimos = r.ultimos || {};
+      // já imprimiu antes: o padrão passa a ser 2 extras (não repete a numeração toda sem querer)
+      if (Object.keys(ultimos).some(function (l) { return ultimos[l] > 0; })) caixa.querySelector('[name="qtd"]').value = 2;
+      if (caixa.isConnected) previa();
+    }).catch(function () { ultimos = {}; if (caixa.isConnected) previa(); });
   }
 
   function emissaoAgora() {
@@ -967,9 +1014,13 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
 
   // Uma etiqueta — HTML copiado do painel antigo, sem mudanças de layout.
   // quebra = pula página depois desta (padrão: todas menos a última da numeração)
-  function htmlEtiqueta(d, i, qtd, lado, emissao, quebra) {
+  // qr = código do molde (M-3112-LD-5): QR pequeno no canto do LOTE (o coletor conta o molde)
+  // via = 2ª via (reimpressão do mesmo número)
+  function htmlEtiqueta(d, i, qtd, lado, emissao, quebra, qr, via) {
     emissao = emissao || emissaoAgora();
     const e = Ui.esc;
+    let qrSvg = '';
+    if (qr) { const q = qrcode(0, 'M'); q.addData(qr); q.make(); qrSvg = q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }).replace('<svg ', '<svg style="width:14mm;height:14mm;display:block;flex:none" '); }
     return `
     <div style="
       width:100mm;height:50mm;
@@ -1013,9 +1064,12 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1.2fr 1.2fr">
-        <div style="padding:0px 0px;border-right:1.5px solid #000;display:flex;flex-direction:column;justify-content:flex-start">
-          <div style="font-size:10.5px;color:#000;font-weight:700;text-transform:uppercase;text-align:center;margin-bottom:6px">LOTE:</div>
-          <div style="font-size:32px;line-height:0.85;text-align:center">${e(d.lote)}</div>
+        <div style="padding:0px 0px;border-right:1.5px solid #000;display:flex;align-items:center;${qrSvg ? 'gap:2mm;padding-right:1.5mm' : ''}">
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-start;align-self:stretch">
+            <div style="font-size:10.5px;color:#000;font-weight:700;text-transform:uppercase;text-align:center;margin-bottom:${via ? 2 : 6}px">LOTE:</div>
+            <div style="font-size:${qrSvg ? 28 : 32}px;line-height:0.85;text-align:center">${e(d.lote)}</div>
+            ${via ? '<div style="font-size:9px;font-weight:900;text-align:center;margin-top:2px">2ª VIA</div>' : ''}
+          </div>${qrSvg}
         </div>
         <div style="-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#000 !important;color:#fff !important;display:flex;flex-direction:column;justify-content:flex-start;padding:2px 0px">
           <div style="font-size:10.5px;color:#ffff !important;font-weight:700;text-transform:uppercase;text-align:center;margin-bottom:1px">LIGA:</div>
@@ -1167,27 +1221,12 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     if (alvo && document.body.contains(alvo)) alvo.innerHTML = '<p style="margin:0 0 12px;font-size:13px;color:var(--texto-suave)">' + e(sub) + '</p>' + corpo;
   }
 
-  // Lista das etiquetas: { n, de, lado }.
-  // LD + LE: primeiro as LD (1/8 … 8/8), depois as LE (1/8 … 8/8). Senão: 1/qtd … qtd/qtd.
-  function etiquetas(qtd, lado) {
-    const l = [];
-    if (lado === 'LD+LE') {
-      const m = qtd / 2;
-      for (let i = 1; i <= m; i++) l.push({ n: i, de: m, lado: 'LD' });
-      for (let i = 1; i <= m; i++) l.push({ n: i, de: m, lado: 'LE' });
-    } else {
-      for (let i = 1; i <= qtd; i++) l.push({ n: i, de: qtd, lado: lado });
-    }
-    return l;
-  }
-
-  function imprimirEtiquetas(d, qtd, lado) {
+  // lista = [{ n, de, lado, codigo, via }] (vem do servidor: etqMoldeReservar); w = janela já aberta no clique
+  function imprimirEtiquetas(d, lista, w) {
     const emissao = emissaoAgora();
-    const lista = etiquetas(qtd, lado);
     let html = '';
-    lista.forEach(function (t, k) { html += htmlEtiqueta(d, t.n, t.de, t.lado, emissao, k < lista.length - 1); });
-    const w = window.open('', '_blank');
-    if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return; }
+    lista.forEach(function (t, k) { html += htmlEtiqueta(d, t.n, t.de, t.lado, emissao, k < lista.length - 1, t.codigo, t.via); });
+    w.document.open();
     w.document.write(`<!DOCTYPE html><html><head><title>Etiquetas OP ${Ui.esc(d.op)}</title>
   <style>
     @page{size:100mm 50mm;margin:0}
