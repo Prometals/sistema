@@ -579,15 +579,16 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     });
   });
   function qrItem(id, mm) {
+    // margem branca em volta (2 módulos) + espaço na célula: a câmera não pega o QR do vizinho
     const q = qrcode(0, 'M'); q.addData(id); q.make();
-    return q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }).replace('<svg ', '<svg style="width:' + mm + 'mm;height:' + mm + 'mm;display:block;margin:0 auto" ');
+    return q.createSvgTag({ cellSize: 2, margin: 2, scalable: true }).replace('<svg ', '<svg style="width:' + mm + 'mm;height:' + mm + 'mm;display:block;margin:0 auto" ');
   }
   const MES_C = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
   const CSS_Q = '@page{size:A4 landscape;margin:8mm}body{font-family:Arial;margin:0;color:#000;background:#fff}' +
     'h2{font-size:17px;margin:0 0 3px}.sub{font-size:11.5px;margin-bottom:8px}' +
     'table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;padding:3px 4px;font-size:11px;text-align:left;font-weight:normal;vertical-align:middle;overflow:hidden}' +
     'th{font-weight:bold;font-size:10.5px}.c{text-align:center}.m{text-align:center;font-size:12px}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}' +
-    'tr.g td{font-weight:bold;font-size:12px;padding:5px 6px}.qr{padding:2px}.nota{font-size:10.5px;margin-top:6px}';
+    'tr.g td{font-weight:bold;font-size:12px;padding:5px 6px}.qr{padding:2.5mm 1mm}.nota{font-size:10.5px;margin-top:6px}';
   // 12 meses a partir deste: dias previstos de cada item (fim de semana antecipado; vencida = hoje)
   function diasMeses(x, meses) {
     const h = hojeD(), fim = new Date(meses[11].getFullYear(), meses[11].getMonth() + 1, 1);
@@ -615,7 +616,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
       if (maqs.length > 1) corpo += '<tr class="g"><td colspan="18">' + e(m.nome) + '</td></tr>';
       corpo += its.map(function (x) {
         const cel = diasMeses(x, meses);
-        return '<tr style="height:15mm"><td class="qr">' + qrItem(x.id, 12) + '</td><td class="c">' + x.item + '</td><td>' + e(x.descricao) + '</td>' +
+        return '<tr style="height:27mm"><td class="qr">' + qrItem(x.id, 21) + '</td><td class="c">' + x.item + '</td><td>' + e(x.descricao) + '</td>' +
           '<td>' + e(servico(x) || '-') + '</td><td class="c">' + e(periodo(x)) + '</td><td>' + e(x.responsavelNome || '-') + '</td>' +
           cel.map(function (c) { return '<td class="m">' + c.map(dd).join(' ') + '</td>'; }).join('') + '</tr>';
       }).join('');
@@ -625,7 +626,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
       '<h2>CRONOGRAMA DE MANUTENÇÃO PREVENTIVA — ' + e(maqs.length === 1 ? maqs[0].nome : titulo) + '</h2>' +
       '<div class="sub">' + MES_C[meses[0].getMonth()] + '/' + meses[0].getFullYear() + ' a ' + MES_C[meses[11].getMonth()] + '/' + meses[11].getFullYear() + setor +
         ' &nbsp;|&nbsp; Emitido em: ' + new Date().toLocaleString('pt-BR') + '</div>' +
-      '<table><colgroup><col style="width:16mm"><col style="width:9mm"><col style="width:52mm"><col style="width:16mm"><col style="width:16mm"><col style="width:26mm">' +
+      '<table><colgroup><col style="width:25mm"><col style="width:9mm"><col style="width:46mm"><col style="width:16mm"><col style="width:16mm"><col style="width:26mm">' +
         meses.map(function () { return '<col>'; }).join('') + '</colgroup>' +
       '<thead><tr><th class="c">QR</th><th class="c">ITEM</th><th>DESCRIÇÃO</th><th>SERVIÇO</th><th class="c">A CADA</th><th>RESPONSÁVEL</th>' +
         meses.map(function (d) { return '<th class="c">' + MES_C[d.getMonth()] + '/' + String(d.getFullYear()).slice(2) + '</th>'; }).join('') + '</tr></thead><tbody>' + corpo + '</tbody></table>' +
@@ -655,13 +656,13 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>MANUTENÇÃO DO MÊS</title><style>' + CSS_Q + '</style></head><body>' +
       '<h2>MANUTENÇÃO PREVENTIVA — ' + nomeMes + '</h2>' +
       '<div class="sub">' + e(titulo) + ' &nbsp;|&nbsp; ' + lin.length + ' manutenç' + (lin.length === 1 ? 'ão' : 'ões') + ' &nbsp;|&nbsp; Emitido em: ' + new Date().toLocaleString('pt-BR') + '</div>' +
-      '<table><colgroup><col style="width:24mm"><col style="width:42mm"><col style="width:10mm"><col><col style="width:20mm"><col style="width:34mm"><col style="width:17mm"><col style="width:14mm"></colgroup>' +
+      '<table><colgroup><col style="width:24mm"><col style="width:42mm"><col style="width:10mm"><col><col style="width:20mm"><col style="width:34mm"><col style="width:25mm"><col style="width:14mm"></colgroup>' +
       '<thead><tr><th class="c">PREVISTO PARA</th><th>MÁQUINA</th><th class="c">ITEM</th><th>DESCRIÇÃO</th><th>SERVIÇO</th><th>RESPONSÁVEL</th><th class="c">QR</th><th class="c">FEITO</th></tr></thead><tbody>' +
       lin.map(function (l) {
         const m = maquina(l.x.idMaquina) || {};
-        return '<tr style="height:16mm"><td class="c">' + (l.vencida ? 'Vencida em<br>' + br(l.data) : br(l.data) + '<br>(' + DIA_SEM[l.data.getDay()] + ')') + '</td>' +
+        return '<tr style="height:27mm"><td class="c">' + (l.vencida ? 'Vencida em<br>' + br(l.data) : br(l.data) + '<br>(' + DIA_SEM[l.data.getDay()] + ')') + '</td>' +
           '<td>' + e(m.nome || '') + '</td><td class="c">' + l.x.item + '</td><td>' + e(l.x.descricao) + '</td><td>' + e(servico(l.x) || '-') + '</td>' +
-          '<td>' + e(l.x.responsavelNome || '-') + '</td><td class="qr">' + qrItem(l.x.id, 13) + '</td><td class="c" style="font-size:18px">☐</td></tr>';
+          '<td>' + e(l.x.responsavelNome || '-') + '</td><td class="qr">' + qrItem(l.x.id, 21) + '</td><td class="c" style="font-size:18px">☐</td></tr>';
       }).join('') + '</tbody></table>' +
       '<div class="nota">Feita a manutenção, bipe o QR do item no coletor.</div>' +
       '<script>window.onload=function(){window.print();};<\/script></body></html>');
