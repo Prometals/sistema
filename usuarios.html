@@ -427,21 +427,31 @@ Sessao.iniciarPagina('usuarios').then(function (ctx) {
     if (!v('cargo')) { Ui.msgErro(erro, 'Escolha o cargo.'); return false; }
     if ((!u || v('pin')) && !/^\d{4,8}$/.test(v('pin'))) { Ui.msgErro(erro, 'O PIN deve ter de 4 a 8 números.'); return false; }
     if (!u && usuarios.some(function (x) { return x.login === login; })) { Ui.msgErro(erro, 'Já existe um usuário com o login ' + login + '.'); return false; }
-    try {
-      const dados = { login: login, nome: v('nome'), cargo: v('cargo'), setor: v('setor'), ativo: u ? u.ativo : 'SIM' };
-      if (v('pin')) dados.pin = v('pin');
-      await Api.chamar('salvarUsuario', dados);
-      const mudou = exc.filter(function (x) { return x.nivel !== x.antes; });
-      for (let i = 0; i < mudou.length; i++) {
-        await Api.chamar('salvarExcecao', { login: login, id_pagina: mudou[i].id, nivel: mudou[i].nivel });
-      }
-      Ui.toast(u ? 'Usuário ' + login + ' salvo.' : 'Usuário ' + login + ' criado. Passe o login e o PIN inicial para a pessoa.');
-      carregar();
-      return true;
-    } catch (e) {
-      Ui.msgErro(erro, e.message);
-      return false;
+    // usuário + exceções numa chamada só (antes: uma chamada por exceção, uma atrás da outra)
+    const mudou = exc.filter(function (x) { return x.nivel !== x.antes; });
+    const dados = { login: login, nome: v('nome'), cargo: v('cargo'), setor: v('setor'), ativo: u ? u.ativo : 'SIM',
+                    excecoes: mudou.map(function (x) { return { id_pagina: x.id, nivel: x.nivel }; }) };
+    if (v('pin')) dados.pin = v('pin');
+    if (!u) {
+      // usuário novo: espera o servidor confirmar o login antes de passar o PIN para a pessoa
+      try {
+        await Api.chamar('salvarUsuario', dados);
+        Ui.toast('Usuário ' + login + ' criado. Passe o login e o PIN inicial para a pessoa.');
+        carregar();
+        return true;
+      } catch (e) { Ui.msgErro(erro, e.message); return false; }
     }
+    // editar: a lista já mostra a mudança e a janela fecha na hora; o servidor grava por trás
+    Object.assign(u, { nome: dados.nome, cargo: dados.cargo, setor: dados.setor });
+    mudou.forEach(function (x) {
+      perm.excecoes = perm.excecoes.filter(function (e) { return !(e.login === login && e.id_pagina === x.id); });
+      if (x.nivel) perm.excecoes.push({ login: login, id_pagina: x.id, nivel: x.nivel });
+    });
+    desenhar();
+    Api.chamar('salvarUsuario', dados)
+      .then(function () { Ui.toast('Usuário ' + login + ' salvo.'); carregar(); })
+      .catch(function (e) { Ui.toast('Usuário ' + login + ' NÃO foi salvo: ' + (e.message || 'erro'), 'erro'); carregar(); });
+    return true;
   }
 
   async function alternarAtivo(u, caixa) {
