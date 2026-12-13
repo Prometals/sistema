@@ -249,6 +249,9 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
     // OP que está no aparelho: abre o apontamento NA HORA (sem ir ao servidor)
     const opLocal = podeColetor ? ColetorOP.acharCodigo(texto) : null;
     const b0 = ColetorOP.base();
+    // QR do item da manutenção (quadro): vai direto para "Manutenção feita"
+    const mit = /^MIT-?\d+$/i.exec(String(texto || '').trim().replace(/\s+/g, ''));
+    if (mit && podeColetor) { location.href = 'manutcoletor.html?id=' + encodeURIComponent(mit[0].toUpperCase()) + '&origem=coletor'; return; }
     // etiqueta de molde (M-3112-LD-5): vai direto para Contar moldes
     const molde = podeColetor ? ColetorOP.lerMolde(texto) : null;
     if (molde && b0 && (b0.moldeProcessos || []).length) { location.href = 'moldes.html?c=' + encodeURIComponent(molde.codigo) + '&origem=coletor'; return; }

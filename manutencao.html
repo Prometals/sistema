@@ -86,6 +86,7 @@ tr.grupo td { background: var(--painel-2); font-size: 12px; font-weight: 700; co
     <button class="btn2" id="bt-nova-maq" data-editar title="Nova máquina"><svg class="i"><use href="#i-mais"/></svg>Nova máquina</button>
     <button class="btn2" id="bt-edit-maq" data-editar disabled title="Editar a máquina escolhida"><svg class="i"><use href="#i-lapis"/></svg>Editar máquina</button>
     <div class="f-busca"><svg class="i"><use href="#i-busca"/></svg><input id="busca" placeholder="Buscar item…" autocomplete="off"></div>
+    <button class="btn2" id="bt-quadro" title="Quadro para pendurar (por máquina, por setor ou do mês), com o QR de cada item"><svg class="i"><use href="#i-qr"/></svg>Quadro</button>
     <button class="btn2" id="bt-imp" title="Imprimir manutenções do período (folha do operador ou lista para compras)"><svg class="i"><use href="#i-imp"/></svg>Imprimir</button>
     <button class="btn2" id="bt-novo-item" data-editar disabled title="Novo item na máquina escolhida"><svg class="i"><use href="#i-mais"/></svg>Novo item</button>
   </div>
@@ -94,9 +95,9 @@ tr.grupo td { background: var(--painel-2); font-size: 12px; font-weight: 700; co
     <div class="tab-wrap" data-encher>
       <table class="tab">
         <thead><tr>
-          <th class="num">Item</th><th>Descrição</th><th>Serviço</th><th class="num">Período</th><th class="num">Última</th><th class="num">Próxima</th><th>Situação</th><th class="acoes" id="th-acoes"></th>
+          <th class="num">Item</th><th>Descrição</th><th>Serviço</th><th>Responsável</th><th class="num">Período</th><th class="num">Última</th><th class="num">Próxima</th><th>Situação</th><th class="acoes" id="th-acoes"></th>
         </tr></thead>
-        <tbody id="linhas"><tr><td colspan="8"><div class="carregando">Carregando…</div></td></tr></tbody>
+        <tbody id="linhas"><tr><td colspan="9"><div class="carregando">Carregando…</div></td></tr></tbody>
       </table>
     </div>
   </div>
@@ -108,6 +109,7 @@ tr.grupo td { background: var(--painel-2); font-size: 12px; font-weight: 700; co
 <script src="js/api.js"></script>
 <script src="js/sessao.js"></script>
 <script src="js/shell.js"></script>
+<script src="js/qrcode.js"></script>
 <script>
 Sessao.iniciarPagina('manutencao').then(function (ctx) {
   const $ = function (s) { return document.querySelector(s); };
@@ -126,7 +128,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
       desenhar();
     } catch (err) {
       Ui.erro(err);
-      $('#linhas').innerHTML = '<tr><td colspan="8"><div class="vazio">Não foi possível carregar. ' + e(err.message) + '</div></td></tr>';
+      $('#linhas').innerHTML = '<tr><td colspan="9"><div class="vazio">Não foi possível carregar. ' + e(err.message) + '</div></td></tr>';
     }
   }
 
@@ -202,6 +204,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     const linha = function (x) {
       return '<tr data-id="' + e(x.id) + '"><td class="num">' + x.item + '</td><td>' + e(x.descricao) + '</td>' +
         '<td>' + (servico(x) ? e(servico(x)) : '<span class="mut">—</span>') + '</td>' +
+        '<td>' + (x.responsavelNome ? e(x.responsavelNome) : '<span class="mut">—</span>') + '</td>' +
         '<td class="num">' + e(periodo(x)) + '</td><td class="num dt">' + e(x.ultima || '—') + '</td><td class="num dt">' + e(x.proxima || '—') + '</td>' +
         '<td>' + situacao(x) + '</td>' +
         (ed ? '<td class="acoes"><div class="acs"><button class="bt-ic feito" data-feito title="Manutenção feita">' + Ui.ic('i-check') + '</button>' +
@@ -213,7 +216,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
       dados.maquinas.forEach(function (m) {
         const dela = lista.filter(function (x) { return x.idMaquina === m.id; });
         if (!dela.length) return;
-        html += '<tr class="grupo"><td colspan="' + (ed ? 8 : 7) + '">' + e(m.nome) + ' · ' + e(m.setor) + '</td></tr>' + dela.map(linha).join('');
+        html += '<tr class="grupo"><td colspan="' + (ed ? 9 : 8) + '">' + e(m.nome) + ' · ' + e(m.setor) + '</td></tr>' + dela.map(linha).join('');
       });
     } else {
       html = lista.map(linha).join('');
@@ -221,7 +224,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     let vazio = 'Nenhum item encontrado.';
     if (!dados.maquinas.length) vazio = ed ? 'Nenhuma máquina cadastrada. Comece pela <b>Nova máquina</b>.' : 'Nenhuma máquina cadastrada.';
     else if (!todas && !daMaquina().length) vazio = ed ? 'Esta máquina ainda não tem itens. Use o <b>Novo item</b>.' : 'Esta máquina ainda não tem itens.';
-    $('#linhas').innerHTML = html || '<tr><td colspan="8"><div class="vazio">' + vazio + '</div></td></tr>';
+    $('#linhas').innerHTML = html || '<tr><td colspan="9"><div class="vazio">' + vazio + '</div></td></tr>';
   }
 
   function atualizarBotoes() {
@@ -310,6 +313,9 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
         '<label class="campo troca"' + (x && x.servico === 'TROCA' ? '' : ' hidden') + '>Qtd. por troca (opcional)<input id="i-qmat" inputmode="decimal" value="' + (x && x.qtdTroca ? e(num(x.qtdTroca)) : '') + '" placeholder="Ex.: 2"></label>' +
         '<label class="campo troca"' + (x && x.servico === 'TROCA' ? '' : ' hidden') + '>Unidade<select id="i-umat">' +
           UN_MAT.map(function (u) { return '<option' + (x && x.unidade === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></label>' +
+        // responsável: um usuário do sistema (lista) ou um nome livre (terceiro / externo)
+        '<label class="campo inteira">Responsável<input id="i-resp" list="i-resps" maxlength="60" autocomplete="off" value="' + e(x ? x.responsavelNome || '' : '') + '" placeholder="Escolha um usuário ou digite um nome"></label>' +
+        '<datalist id="i-resps">' + (dados.usuarios || []).map(function (u) { return '<option value="' + e(u.nome) + '">'; }).join('') + '</datalist>' +
         '<label class="campo">Última manutenção<input id="i-ult" type="date" max="' + hojeISO + '" value="' + e(x ? paraISO(x.ultima) : '') + '"></label>' +
         '<div class="campo"><span>Próxima</span><p class="nova-data" id="i-prox">—</p></div></div>',
       botoes: botoes,
@@ -343,8 +349,15 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     return {
       item: Number(caixa.querySelector('#i-num').value), descricao: caixa.querySelector('#i-desc').value.trim(),
       qtd: Number(caixa.querySelector('#i-qtd').value), un: caixa.querySelector('#i-un').value, ultima: caixa.querySelector('#i-ult').value,
-      servico: caixa.querySelector('#i-serv').value, qtdTroca: caixa.querySelector('#i-qmat').value.trim(), unidade: caixa.querySelector('#i-umat').value
+      servico: caixa.querySelector('#i-serv').value, qtdTroca: caixa.querySelector('#i-qmat').value.trim(), unidade: caixa.querySelector('#i-umat').value,
+      responsavel: respLogin(caixa.querySelector('#i-resp').value.trim())
     };
+  }
+  // Nome escolhido da lista (ou login digitado) → login do usuário; senão fica o nome livre
+  function respLogin(v) {
+    if (!v) return '';
+    const u = (dados.usuarios || []).filter(function (x) { return x.nome.toUpperCase() === v.toUpperCase() || x.login === v.toLowerCase(); })[0];
+    return u ? u.login : v;
   }
   // Próxima data ao vivo na janela do item
   document.addEventListener('input', function (ev) {
@@ -520,6 +533,137 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
       // Cada máquina ocupa a página inteira (A4 deitado: 190 mm úteis) e os vistos ficam no rodapé
       '.pg{display:flex;flex-direction:column;min-height:186mm;page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}' +
       'table.ass{margin-top:auto;padding-top:22px}table.ass td{border:0;font-size:12.5px;padding:0 0 4px}</style></head><body>' + paginas +
+      '<script>window.onload=function(){window.print();};<\/script></body></html>');
+    w.document.close();
+    return true;
+  }
+
+
+  // ============================================================
+  // QUADRO — cronograma para pendurar, com o QR de cada item.
+  //   Por máquina · Por setor: 12 meses, o dia previsto em cada mês.
+  //   Mês atual: lista por data (inclui as vencidas).
+  // O operador bipa o QR (MIT-00012) no coletor → "Manutenção feita".
+  // ============================================================
+  $('#bt-quadro').addEventListener('click', function () {
+    if (!dados.itens.length) { Ui.toast('Nenhum item cadastrado.', 'aviso'); return; }
+    const setores = Array.from(new Set(dados.maquinas.map(function (m) { return m.setor; }))).sort();
+    const mAtual = maquina($('#fMaq').value);
+    Ui.janela({
+      titulo: 'Quadro da manutenção', subtitulo: 'Para pendurar · cada item com o QR para dar baixa no coletor', largura: 480,
+      corpo: '<div class="msg-erro"></div><div class="imp-op" style="margin-bottom:12px">' +
+          '<label class="op"><input type="radio" name="q-tipo" value="MAQ" checked><span>Por máquina<small>12 meses com o dia previsto de cada item</small></span></label>' +
+          '<label class="op"><input type="radio" name="q-tipo" value="SETOR"><span>Por setor<small>Todas as máquinas do setor, 12 meses</small></span></label>' +
+          '<label class="op"><input type="radio" name="q-tipo" value="MES"><span>Mês atual<small>Lista por data, com as vencidas</small></span></label></div>' +
+        '<div class="frm-m"><label class="campo inteira q-maq">Máquina<select id="q-maq">' +
+          dados.maquinas.map(function (m) { return '<option value="' + e(m.id) + '"' + (mAtual && mAtual.id === m.id ? ' selected' : '') + '>' + e(m.nome) + ' · ' + e(m.setor) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="campo inteira q-set" hidden>Setor<select id="q-set">' + setores.map(function (s) { return '<option' + (mAtual && mAtual.setor === s ? ' selected' : '') + '>' + e(s) + '</option>'; }).join('') + '</select></label>' +
+        '<label class="campo inteira q-mes" hidden>Máquinas<select id="q-mm"><option value="">Todas</option>' +
+          setores.map(function (s) { return '<option value="S:' + e(s) + '">Setor ' + e(s) + '</option>'; }).join('') + '</select></label></div>',
+      botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Imprimir', classe: 'pri', valor: 'ok' }],
+      antesDeFechar: function (valor, caixa) {
+        const tipo = caixa.querySelector('input[name=q-tipo]:checked').value;
+        if (tipo === 'MAQ') return quadroMeses([maquina(caixa.querySelector('#q-maq').value)], 'MÁQUINA');
+        if (tipo === 'SETOR') {
+          const s = caixa.querySelector('#q-set').value;
+          return quadroMeses(dados.maquinas.filter(function (m) { return m.setor === s; }), 'SETOR ' + s);
+        }
+        const f = caixa.querySelector('#q-mm').value;
+        return quadroMes(f ? dados.maquinas.filter(function (m) { return 'S:' + m.setor === f; }) : dados.maquinas, f ? 'SETOR ' + f.slice(2) : 'TODAS AS MÁQUINAS');
+      }
+    });
+    const cx = document.querySelector('.modal-caixa');
+    cx.addEventListener('change', function () {
+      const t = cx.querySelector('input[name=q-tipo]:checked').value;
+      cx.querySelector('.q-maq').hidden = t !== 'MAQ'; cx.querySelector('.q-set').hidden = t !== 'SETOR'; cx.querySelector('.q-mes').hidden = t !== 'MES';
+    });
+  });
+  function qrItem(id, mm) {
+    const q = qrcode(0, 'M'); q.addData(id); q.make();
+    return q.createSvgTag({ cellSize: 2, margin: 0, scalable: true }).replace('<svg ', '<svg style="width:' + mm + 'mm;height:' + mm + 'mm;display:block;margin:0 auto" ');
+  }
+  const MES_C = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+  const CSS_Q = '@page{size:A4 landscape;margin:8mm}body{font-family:Arial;margin:0;color:#000;background:#fff}' +
+    'h2{font-size:17px;margin:0 0 3px}.sub{font-size:11.5px;margin-bottom:8px}' +
+    'table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #000;padding:3px 4px;font-size:11px;text-align:left;font-weight:normal;vertical-align:middle;overflow:hidden}' +
+    'th{font-weight:bold;font-size:10.5px}.c{text-align:center}.m{text-align:center;font-size:12px}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}' +
+    'tr.g td{font-weight:bold;font-size:12px;padding:5px 6px}.qr{padding:2px}.nota{font-size:10.5px;margin-top:6px}';
+  // 12 meses a partir deste: dias previstos de cada item (fim de semana antecipado; vencida = hoje)
+  function diasMeses(x, meses) {
+    const h = hojeD(), fim = new Date(meses[11].getFullYear(), meses[11].getMonth() + 1, 1);
+    const cel = meses.map(function () { return []; });
+    let d = deBR(x.proxima);
+    if (!d || !(x.qtd > 0)) return cel;
+    if (d < h) d = h;
+    for (let n = 0; d < fim && n < 400; n++) {
+      const u = diaUtil(d, false), i = (u.getFullYear() - meses[0].getFullYear()) * 12 + u.getMonth() - meses[0].getMonth();
+      if (i >= 0 && i < 12 && cel[i].indexOf(u.getDate()) === -1) cel[i].push(u.getDate());
+      d = somar(d, x.qtd, x.un);
+    }
+    return cel;
+  }
+  function quadroMeses(maqs, titulo) {
+    maqs = maqs.filter(Boolean);
+    const w = abrir(); if (!w) return false;
+    const h = hojeD(), meses = [];
+    for (let i = 0; i < 12; i++) meses.push(new Date(h.getFullYear(), h.getMonth() + i, 1));
+    const dd = function (n) { return String(n).padStart(2, '0'); };
+    let corpo = '';
+    maqs.forEach(function (m) {
+      const its = dados.itens.filter(function (x) { return x.idMaquina === m.id; });
+      if (!its.length) return;
+      if (maqs.length > 1) corpo += '<tr class="g"><td colspan="18">' + e(m.nome) + '</td></tr>';
+      corpo += its.map(function (x) {
+        const cel = diasMeses(x, meses);
+        return '<tr style="height:15mm"><td class="qr">' + qrItem(x.id, 12) + '</td><td class="c">' + x.item + '</td><td>' + e(x.descricao) + '</td>' +
+          '<td>' + e(servico(x) || '-') + '</td><td class="c">' + e(periodo(x)) + '</td><td>' + e(x.responsavelNome || '-') + '</td>' +
+          cel.map(function (c) { return '<td class="m">' + c.map(dd).join(' ') + '</td>'; }).join('') + '</tr>';
+      }).join('');
+    });
+    const setor = maqs.length === 1 ? ' &nbsp;|&nbsp; Setor: ' + e(maqs[0].setor) : '';
+    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>QUADRO DE MANUTENÇÃO</title><style>' + CSS_Q + '</style></head><body>' +
+      '<h2>CRONOGRAMA DE MANUTENÇÃO PREVENTIVA — ' + e(maqs.length === 1 ? maqs[0].nome : titulo) + '</h2>' +
+      '<div class="sub">' + MES_C[meses[0].getMonth()] + '/' + meses[0].getFullYear() + ' a ' + MES_C[meses[11].getMonth()] + '/' + meses[11].getFullYear() + setor +
+        ' &nbsp;|&nbsp; Emitido em: ' + new Date().toLocaleString('pt-BR') + '</div>' +
+      '<table><colgroup><col style="width:16mm"><col style="width:9mm"><col style="width:52mm"><col style="width:16mm"><col style="width:16mm"><col style="width:26mm">' +
+        meses.map(function () { return '<col>'; }).join('') + '</colgroup>' +
+      '<thead><tr><th class="c">QR</th><th class="c">ITEM</th><th>DESCRIÇÃO</th><th>SERVIÇO</th><th class="c">A CADA</th><th>RESPONSÁVEL</th>' +
+        meses.map(function (d) { return '<th class="c">' + MES_C[d.getMonth()] + '/' + String(d.getFullYear()).slice(2) + '</th>'; }).join('') + '</tr></thead><tbody>' + corpo + '</tbody></table>' +
+      '<div class="nota">Nos meses: o dia previsto. Feita a manutenção, bipe o QR do item no coletor.</div>' +
+      '<script>window.onload=function(){window.print();};<\/script></body></html>');
+    w.document.close();
+    return true;
+  }
+  function quadroMes(maqs, titulo) {
+    const h = hojeD(), ini = new Date(h.getFullYear(), h.getMonth(), 1), fim = new Date(h.getFullYear(), h.getMonth() + 1, 0);
+    const ids = {}; maqs.forEach(function (m) { ids[m.id] = true; });
+    const lin = [];
+    dados.itens.forEach(function (x) {
+      if (!ids[x.idMaquina]) return;
+      let d = deBR(x.proxima);
+      if (!d || !(x.qtd > 0)) return;
+      if (d < h) { lin.push({ x: x, data: d, vencida: true }); d = somar(h, x.qtd, x.un); }
+      for (let n = 0; d <= fim && n < 400; n++) {
+        if (d >= ini) lin.push({ x: x, data: diaUtil(d, false), vencida: false });
+        d = somar(d, x.qtd, x.un);
+      }
+    });
+    lin.sort(function (a, b) { return (b.vencida - a.vencida) || (a.data - b.data) || (a.x.item - b.x.item); });
+    if (!lin.length) { Ui.toast('Nenhuma manutenção prevista neste mês.', 'aviso'); return false; }
+    const w = abrir(); if (!w) return false;
+    const nomeMes = ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'][h.getMonth()] + '/' + h.getFullYear();
+    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>MANUTENÇÃO DO MÊS</title><style>' + CSS_Q + '</style></head><body>' +
+      '<h2>MANUTENÇÃO PREVENTIVA — ' + nomeMes + '</h2>' +
+      '<div class="sub">' + e(titulo) + ' &nbsp;|&nbsp; ' + lin.length + ' manutenç' + (lin.length === 1 ? 'ão' : 'ões') + ' &nbsp;|&nbsp; Emitido em: ' + new Date().toLocaleString('pt-BR') + '</div>' +
+      '<table><colgroup><col style="width:24mm"><col style="width:42mm"><col style="width:10mm"><col><col style="width:20mm"><col style="width:34mm"><col style="width:17mm"><col style="width:14mm"></colgroup>' +
+      '<thead><tr><th class="c">PREVISTO PARA</th><th>MÁQUINA</th><th class="c">ITEM</th><th>DESCRIÇÃO</th><th>SERVIÇO</th><th>RESPONSÁVEL</th><th class="c">QR</th><th class="c">FEITO</th></tr></thead><tbody>' +
+      lin.map(function (l) {
+        const m = maquina(l.x.idMaquina) || {};
+        return '<tr style="height:16mm"><td class="c">' + (l.vencida ? 'Vencida em<br>' + br(l.data) : br(l.data) + '<br>(' + DIA_SEM[l.data.getDay()] + ')') + '</td>' +
+          '<td>' + e(m.nome || '') + '</td><td class="c">' + l.x.item + '</td><td>' + e(l.x.descricao) + '</td><td>' + e(servico(l.x) || '-') + '</td>' +
+          '<td>' + e(l.x.responsavelNome || '-') + '</td><td class="qr">' + qrItem(l.x.id, 13) + '</td><td class="c" style="font-size:18px">☐</td></tr>';
+      }).join('') + '</tbody></table>' +
+      '<div class="nota">Feita a manutenção, bipe o QR do item no coletor.</div>' +
       '<script>window.onload=function(){window.print();};<\/script></body></html>');
     w.document.close();
     return true;
