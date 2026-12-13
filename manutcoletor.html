@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manutenção feita · Prometals</title>
+<link rel="stylesheet" href="css/tema.css">
+<link rel="stylesheet" href="css/sistema.css">
+<style>
+/* Mesmo padrão do apontamento da OP (opcoletor.html): faixa, linhas rótulo | valor, botões grandes */
+.col { max-width: 640px; margin: 0 auto; display: grid; gap: 18px; }
+.col > *, #tela > * { min-width: 0; }
+.faixa { display: flex; flex-wrap: wrap; row-gap: 6px; align-items: center; justify-content: space-between; gap: 10px; background: var(--painel); border: 1px solid var(--linha); border-radius: 12px; padding: 16px; }
+.faixa b { font-size: 20px; font-weight: 800; min-width: 0; }
+.faixa span { flex-shrink: 0; margin-left: auto; font-size: 14.5px; font-weight: 800; color: var(--destaque); letter-spacing: .5px; text-align: right; white-space: nowrap; }
+.bp { height: 5px; border-radius: 99px; background: var(--painel-2); overflow: hidden; margin-top: 10px; }
+.bp i { display: block; height: 100%; background: var(--destaque); border-radius: 99px; transition: width .2s; }
+.etapa { display: none; gap: 14px; margin-top: 16px; }
+.etapa.ativa { display: grid; }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.g2 .op-b:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.op-b { min-height: 92px; border-radius: 14px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 19px; line-height: 1.2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; text-align: center; padding: 8px; }
+.op-b.on { background: color-mix(in srgb, var(--destaque) 22%, var(--painel-2)); border: 2px solid var(--destaque); color: var(--destaque); }
+.dica-p { text-align: center; color: var(--texto-suave); font-weight: 700; font-size: 15px; margin: 4px 0 0; }
+/* contador grande */
+.cont { text-align: center; padding: 10px 0 4px; }
+.cont b { display: block; font-size: 88px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: var(--texto); }
+.cont span { display: block; margin-top: 6px; font-size: 14px; font-weight: 800; letter-spacing: 1px; color: var(--texto-suave); }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 2px; border-bottom: 1px solid var(--linha); min-width: 0; }
+.kv span { flex: none; font-size: 14px; font-weight: 800; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .5px; }
+.kv b { font-size: 24px; font-weight: 800; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kv.verde b { color: #34d399; } html.tema-claro .kv.verde b { color: #15803d; }
+.kv.verm b { color: #f87171; } html.tema-claro .kv.verm b { color: #b91c1c; }
+.lista { display: grid; }
+.lista .vazio { text-align: center; color: var(--texto-suave); font-weight: 700; padding: 14px 0; border-bottom: 1px solid var(--linha); }
+.ultimo { min-height: 24px; text-align: center; font-weight: 800; font-size: 16px; color: var(--texto-suave); }
+.ultimo.ok { color: #34d399; } .ultimo.erro { color: #f87171; }
+html.tema-claro .ultimo.ok { color: #15803d; } html.tema-claro .ultimo.erro { color: #b91c1c; }
+.grande { height: 76px; border-radius: 14px; border: 0; font: inherit; font-weight: 800; font-size: 21px; cursor: pointer; width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.grande.azul { background: var(--destaque); color: #fff; }
+.grande.verde { background: #16a34a; color: #fff; }
+.grande.cinza { background: var(--painel-2); border: 1px solid var(--borda); color: var(--texto); font-size: 19px; }
+.grande.amar { background: #ca8a04; color: #fff; }
+.grande:disabled { opacity: .55; cursor: wait; }
+.grande svg { width: 28px; height: 28px; }
+.dig { display: flex; gap: 10px; }
+.dig input { flex: 1; min-width: 0; height: 58px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 20px; font-weight: 800; text-align: center; text-transform: uppercase; }
+.dig button { height: 58px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; cursor: pointer; }
+.lk-dig { background: none; border: 0; color: var(--texto-suave); font: inherit; font-weight: 700; font-size: 14px; text-decoration: underline; cursor: pointer; padding: 4px; justify-self: center; }
+/* etiqueta repetida */
+.rep { border: 2px solid #ca8a04; border-radius: 14px; padding: 18px 16px; text-align: center; display: grid; gap: 6px; background: rgba(202,138,4,.10); }
+.rep .ic { font-size: 34px; line-height: 1; color: #eab308; }
+.rep b { font-size: 22px; } .rep code { font-size: 20px; font-weight: 800; letter-spacing: .5px; }
+.rep p { margin: 0; color: var(--texto-suave); font-size: 14.5px; font-weight: 700; line-height: 1.35; }
+.aviso { border: 1px solid var(--destaque); border-radius: 12px; padding: 22px 16px; text-align: center; display: grid; gap: 8px; }
+.aviso .ic { font-size: 40px; color: var(--destaque); line-height: 1; }
+.aviso b { font-size: 19px; } .aviso p { margin: 0; color: var(--texto-suave); font-size: 14px; }
+.msg-g { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: rgba(220,38,38,.14); border: 2px solid #dc2626; color: #fca5a5; font-size: 17px; font-weight: 800; line-height: 1.35; }
+html.tema-claro .msg-g { color: #b91c1c; }
+.rod { display: flex; justify-content: space-between; gap: 10px; margin-top: 22px; }
+.bn { height: 58px; padding: 0 22px; border-radius: 10px; border: 1px solid var(--borda); background: var(--painel-2); font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; color: var(--texto); }
+.bn.pri { background: #16a34a; border-color: #16a34a; color: #fff; min-width: 170px; }
+#e-conf .grande { margin-top: 10px; }
+.carregando { text-align: center; color: var(--texto-suave); padding: 40px 0; font-weight: 700; }
+/* ---------- celular: tudo cabe na tela, sem rolar; sobra de altura vai para os espaços ---------- */
+@media (max-width: 900px) {
+  main.conteudo { padding-top: 10px; padding-bottom: 6px; }
+  .col { gap: 10px; }
+  .faixa { padding: 10px 14px; }
+  .bp { margin-top: 6px; }
+  .etapa { margin-top: clamp(8px, 2dvh, 22px); gap: clamp(10px, 2.2dvh, 22px); }
+  .g2 { gap: 10px; }
+  .op-b { min-height: clamp(64px, 12dvh, 110px); font-size: 19px; }
+  .cont { padding: clamp(0px, 1.5dvh, 14px) 0 0; }
+  .cont b { font-size: clamp(64px, 12dvh, 104px); }
+  .kv { padding: clamp(8px, 1.6dvh, 16px) 2px; }
+  .kv b { font-size: 21px; }
+  .grande { height: clamp(58px, 9.5dvh, 80px); }
+  .rod { margin-top: clamp(8px, 1.6dvh, 18px); }
+  .bn { height: 52px; }
+  /* a tela ocupa a altura toda: a sobra é dividida entre os blocos (nada amontoado em cima) */
+  main.conteudo { display: flex; flex-direction: column; }
+  .col { flex: 1; width: 100%; display: flex; flex-direction: column; }
+  #tela:not([hidden]) { flex: 1; display: flex; flex-direction: column; }
+  .etapa.ativa { flex: 1; align-content: space-evenly; }
+  #e-proc .op-b { min-height: clamp(76px, 17dvh, 150px); font-size: 21px; }
+  #e-rep.ativa, #e-conf.ativa { align-content: center; }
+  .rod { margin-top: auto; padding-top: 8px; }
+  html.teclado .cont b { font-size: 48px !important; }
+  html.teclado .etapa.ativa { align-content: start; }
+}
+[hidden] { display: none !important; }
+.campo-g { display: grid; gap: 6px; }
+.campo-g span { font-size: 13px; font-weight: 800; letter-spacing: .5px; color: var(--texto-suave); text-transform: uppercase; text-align: center; }
+.campo-g input { height: 64px; border-radius: 14px; border: 2px solid var(--destaque); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 26px; font-weight: 800; text-align: center; width: 100%; }
+.campo-g input.obs { height: 54px; font-size: 18px; font-weight: 700; border: 1px solid var(--borda); }
+.kv b.desc { white-space: normal; line-height: 1.2; font-size: 19px; }
+</style>
+</head>
+<body>
+<!-- Coletor · Manutenção feita. Chega do leitor (coletor.html) com ?id=MIT-00012
+     (o QR do item no quadro da manutenção). Mostra a máquina e o item, a data
+     (hoje) e uma observação; SALVAR grava por trás e volta ao leitor.
+     Dá baixa: o responsável do item ou quem edita a manutenção. 23_Manutencao.gs. -->
+<main class="conteudo">
+  <div class="col">
+    <div class="carregando" id="carregando">Abrindo…</div>
+    <div id="tela" hidden>
+      <div class="faixa"><b id="f-tit">MANUTENÇÃO</b><span>CONFIRMAR</span></div>
+      <div class="bp"><i style="width:100%"></i></div>
+      <section class="etapa ativa" id="e-conf">
+        <div id="kvs"></div>
+        <label class="campo-g"><span>Feita em</span><input id="data" type="date"></label>
+        <label class="campo-g"><input id="obs" class="obs" maxlength="200" placeholder="Observação (opcional)" enterkeyhint="done" autocomplete="off"></label>
+        <button type="button" class="grande verde" id="bt-salvar">SALVAR</button>
+      </section>
+      <section class="etapa" id="e-sem"><div class="aviso"><div class="ic">⚠</div><b id="sem-tit">Você não dá baixa neste item</b><p id="sem-txt"></p></div></section>
+      <div class="msg-g" id="msg-g" role="alert" hidden></div>
+      <div class="rod"><button type="button" class="bn" id="bt-voltar">← Voltar</button></div>
+    </div>
+  </div>
+</main>
+
+<script src="js/config.js"></script>
+<script src="js/icones.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sessao.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/coletor-op.js"></script>
+<script>
+Sessao.iniciarPagina('coletor').then(async function (ctx) {
+  const $ = function (s) { return document.querySelector(s); };
+  const e = Ui.esc;
+  const LEITOR = 'coletor.html';
+  const u = ctx.usuario || {};
+  const idReq = Api.idReq();
+  ColetorOP.cabecalho(ctx);
+  ColetorOP.telaCelular();
+  $('#bt-voltar').addEventListener('click', function () { location.replace(LEITOR); });
+  const SERV = { TROCA: 'Troca', LIMPEZA: 'Limpeza', VERIFICACAO: 'Inspeção' };
+  let x;
+  try { x = await Api.chamar('manutColetorAbrir', { id: new URLSearchParams(location.search).get('id') || '' }); }
+  catch (er) { $('#carregando').textContent = er.message || 'Não foi possível abrir o item.'; return; }
+  $('#carregando').hidden = true; $('#tela').hidden = false;
+  const kv = function (r, v, cls) { return '<div class="kv"><span>' + e(r) + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + e(v) + '</b></div>'; };
+  $('#f-tit').textContent = x.maquina || 'MANUTENÇÃO';
+  $('#kvs').innerHTML = kv('Item ' + x.item, x.descricao, 'desc') + kv('Serviço', SERV[x.servico] || '—') + kv('Última', x.ultima || '—') +
+    kv('Responsável', x.responsavelNome || '—');
+  if (!x.pode) {
+    document.querySelectorAll('.etapa').forEach(function (s) { s.classList.toggle('ativa', s.id === 'e-sem'); });
+    $('#sem-txt').textContent = 'Quem dá baixa: ' + (x.responsavelNome || 'o PCP') + ' ou o PCP.';
+    return;
+  }
+  const iso = function (br) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br || ''); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+  const hoje = iso(x.hoje);
+  $('#data').value = hoje; $('#data').max = hoje;
+  function erro(t) { $('#msg-g').textContent = t; $('#msg-g').hidden = !t; }
+  $('#bt-salvar').addEventListener('click', function () {
+    const d = $('#data').value;
+    if (!d) { erro('Informe a data em que foi feita.'); return; }
+    if (d > hoje) { erro('A data não pode ser depois de hoje.'); return; }
+    if (x.ultima && d < iso(x.ultima)) { erro('A data é anterior à última manutenção (' + x.ultima + ').'); return; }
+    this.disabled = true;
+    const txt = 'Manutenção · ' + (x.maquina ? x.maquina + ' · ' : '') + 'item ' + x.item;
+    // grava por trás (fila do aparelho) e volta ao leitor na hora
+    ColetorOP.enfileirar({ idReq: idReq, acao: 'manutColetorFeito', texto: txt, ids: [], processo: '', dados: { id: x.id, data: d, obs: $('#obs').value.trim() } });
+    try { sessionStorage.setItem('pm_op_salvo', JSON.stringify({ t: Date.now(), texto: txt })); } catch (er) { /* ignora */ }
+    location.replace(LEITOR);
+  });
+});
+</script>
+</body>
+</html>
