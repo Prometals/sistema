@@ -126,13 +126,16 @@ window.Sucata = (function () {
   // Etiqueta de UM movimento do histórico (carga inicial, entrada, saída, pesagem):
   // o material daquele lançamento, com o que aconteceu e quando no rodapé.
   // Entrada / carga / saída = o peso movimentado; pesagem = o peso que ficou.
-  function imprimirMovimento(r, m) {
+  function svgMovimento(r, m) {
     const peso = m.mov === 'PESAGEM' ? m.depois : Math.abs(m.peso || 0);
     const r2 = { id: r.id, tipo: r.tipo, endereco: r.endereco, classe: m.classe, dono: m.dono, peso: peso,
       lotes: [{ classe: m.classe, liga: m.liga, lote: m.lote, dono: m.dono, peso: peso }] };
     const ev = (NOME_MOV[m.mov] || m.mov) + (m.destinoTipo ? ' ' + (NOME_DESTINO[m.destinoTipo] || '') + (m.destino ? ' ' + m.destino : '') : '') + ' ' + m.data;
-    imprimirSvgs('Etiqueta ' + r.id + ' · ' + (NOME_MOV[m.mov] || m.mov), [svgMaterial(r2, ev)]);
+    return svgMaterial(r2, ev);
   }
+  function imprimirMovimento(r, m) { imprimirSvgs('Etiqueta ' + r.id + ' · ' + (NOME_MOV[m.mov] || m.mov), [svgMovimento(r, m)]); }
+  // Várias de uma vez (ex.: as saídas do período): pares = [{ r: recipiente, m: movimento }]
+  function imprimirMovimentos(pares) { imprimirSvgs('Etiquetas do material · saídas', pares.map(function (p) { return svgMovimento(p.r, p.m); })); }
 
   // Uma etiqueta por página, ocupando o papel escolhido (etiqueta 100 × 50 ou A4 deitada)
   function imprimirSvgs(titulo, svgs) {
@@ -284,6 +287,6 @@ window.Sucata = (function () {
   return {
     TIPOS_REC: TIPOS_REC, NOME_REC: NOME_REC, NOME_CLASSE: NOME_CLASSE, NOME_DESTINO: NOME_DESTINO, NOME_MOV: NOME_MOV, DONO_CASA: DONO_CASA,
     esc: esc, kg: kg, nomeLote: nomeLote, nomeDono: nomeDono, ehCliente: ehCliente, idRec: idRec, partesEnd: partesEnd, totais: totais,
-    svgEtiqueta: svgEtiqueta, imprimirEtiquetas: imprimirEtiquetas, svgMaterial: svgMaterial, imprimirMaterial: imprimirMaterial, imprimirMovimento: imprimirMovimento, imprimirFicha: imprimirFicha, imprimirMapa: imprimirMapa
+    svgEtiqueta: svgEtiqueta, imprimirEtiquetas: imprimirEtiquetas, svgMaterial: svgMaterial, imprimirMaterial: imprimirMaterial, imprimirMovimento: imprimirMovimento, imprimirMovimentos: imprimirMovimentos, imprimirFicha: imprimirFicha, imprimirMapa: imprimirMapa
   };
 })();
