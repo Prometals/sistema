@@ -91,7 +91,7 @@ html.tema-claro .cel.v { color: #1d4ed8; }
 <main class="conteudo">
   <div class="tit-pagina">
     <div><h1>User Auth</h1><p>Quem acessa o quê · o menu mostra todas as páginas, mas só abre as liberadas</p></div>
-    <div class="acoes-pagina so-desk"><button class="btn2" data-acao="ponto" title="Ponto de teste"><svg class="i"><use href="#i-hist"/></svg></button><button class="btn2 pri" data-acao="novo"><svg class="i"><use href="#i-mais"/></svg>Novo usuário</button></div>
+    <div class="acoes-pagina so-desk"><button class="btn2" data-acao="integ" title="Integração · Engenharia (chave da API só leitura)"><svg class="i"><use href="#i-chave"/></svg></button><button class="btn2" data-acao="ponto" title="Ponto de teste"><svg class="i"><use href="#i-hist"/></svg></button><button class="btn2 pri" data-acao="novo"><svg class="i"><use href="#i-mais"/></svg>Novo usuário</button></div>
   </div>
 
   <div class="adm" id="adm"><div class="carregando">Carregando…</div></div>
@@ -142,7 +142,7 @@ Sessao.iniciarPagina('usuarios').then(function (ctx) {
       if (e.codigo === 'SEM_PERMISSAO') {
         $('#adm').innerHTML = '<div class="bloqueio" style="grid-column:1/-1">' + Ui.ic('i-cadeado') +
           '<h2>Só o Administrador</h2><p>Esta página cria usuários e muda permissões. Ela é exclusiva do cargo ADMIN.</p></div>';
-        document.querySelectorAll('[data-acao="novo"], [data-acao="ponto"], .barra-mob').forEach(function (b) { b.hidden = true; });
+        document.querySelectorAll('[data-acao="novo"], [data-acao="ponto"], [data-acao="integ"], .barra-mob').forEach(function (b) { b.hidden = true; });
       } else {
         Ui.erro(e);
         $('#adm').innerHTML = '<div class="vazio">Não foi possível carregar. ' + Ui.esc(e.message) + '</div>';
@@ -253,8 +253,50 @@ Sessao.iniciarPagina('usuarios').then(function (ctx) {
     if (!bt || bt.disabled) return;
     if (bt.dataset.acao === 'novo') abrirUsuario(null);
     if (bt.dataset.acao === 'ponto') abrirPonto();
+    if (bt.dataset.acao === 'integ') abrirInteg();
     if (bt.dataset.acao === 'salvar') salvarMatriz();
   });
+  // ---------- Integração da Engenharia: chave da API só de leitura ----------
+  // A chave aparece UMA vez (o servidor guarda só o hash). Gerar de novo troca a chave; revogar corta na hora.
+  async function abrirInteg() {
+    const e = Ui.esc;
+    let st;
+    try { st = await Api.chamar('integStatus', {}); } catch (er) { Ui.erro(er); return; }
+    const quando = function (v) { return v ? new Date(v).toLocaleString('pt-BR') : 'nunca'; };
+    const corpo = function () {
+      return '<div class="msg-erro"></div><p style="margin:0 0 10px;font-size:13px">O sistema da Engenharia lê <b>só</b> três telas: PCP (cartão Engenharia), Histórico de corridas e Sucata · Mapa. A chave não entra no sistema, não vê usuários nem valores e não grava nada.</p>' +
+        (st.ativa ? '<p data-st style="margin:0;font-size:13px">Chave <b>ativa</b> desde ' + e(quando(st.criada)) + ' (por ' + e(st.por || '') + ') · último uso: ' + e(quando(st.uso)) + '</p>'
+                  : '<p data-st style="margin:0;font-size:13px">Nenhuma chave ativa.</p>') +
+        '<div data-chave></div>';
+    };
+    Ui.janela({
+      titulo: 'Integração · Engenharia', subtitulo: 'Chave da API (só leitura)', largura: 520, corpo: corpo(),
+      botoes: (st.ativa ? [{ texto: 'Revogar', classe: 'esq perigo', valor: 'revogar' }] : []).concat([{ texto: 'Fechar', valor: null }, { texto: st.ativa ? 'Gerar nova chave' : 'Gerar chave', classe: 'pri', valor: 'gerar' }]),
+      antesDeFechar: async function (v, caixa) {
+        try {
+          if (v === 'revogar') {
+            if (!(await Ui.confirmar({ titulo: 'Revogar chave', texto: 'O sistema da Engenharia para de ler na hora. Continuar?', ok: 'Revogar', perigo: true }))) return false;
+            await Api.chamar('integRevogar', {});
+            Ui.toast('Chave revogada.', 'ok');
+            return true;
+          }
+          if (st.ativa && !(await Ui.confirmar({ titulo: 'Gerar nova chave', texto: 'A chave atual para de funcionar. Você vai precisar mandar a nova para a Engenharia.', ok: 'Gerar' }))) return false;
+          const r = await Api.chamar('integGerar', {});
+          st = { ativa: true, criada: new Date(), por: ctx.usuario.login };
+          caixa.querySelector('[data-st]').innerHTML = 'Chave <b>ativa</b> desde agora. A anterior (se havia) já não funciona.';
+          caixa.querySelector('.rodape .pri').hidden = true;   // não gera outra sem querer
+          caixa.querySelector('[data-chave]').innerHTML = '<p style="margin:14px 0 6px;font-size:13px"><b>Copie agora:</b> esta chave não aparece de novo.</p>' +
+            '<div style="display:flex;gap:8px"><input readonly value="' + e(r.chave) + '" style="flex:1;font-family:ui-monospace,Consolas,monospace;font-size:12.5px" data-cp>' +
+            '<button type="button" class="btn2" data-copiar title="Copiar">' + Ui.ic('i-clip') + '</button></div>';
+          caixa.querySelector('[data-copiar]').addEventListener('click', function () {
+            const i = caixa.querySelector('[data-cp]'); i.select();
+            (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () { Ui.toast('Chave copiada.', 'ok'); }).catch(function () { document.execCommand('copy'); });
+          });
+          return false;   // fica aberta para copiar
+        } catch (er) { Ui.msgErro(caixa.querySelector('.msg-erro'), er.message); return false; }
+      }
+    });
+  }
   // ---------- Ponto de teste: foto das abas de produção/sucata antes de testar ----------
   async function abrirPonto() {
     const e = Ui.esc;
