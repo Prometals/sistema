@@ -28,6 +28,10 @@
 .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .op-b { min-height: 92px; border-radius: 14px; border: 1px solid var(--borda); background: var(--painel-2); color: var(--texto); font: inherit; font-weight: 800; font-size: 19px; line-height: 1.2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; text-align: center; padding: 8px; }
 .op-b small { font-size: 14px; font-weight: 800; letter-spacing: .5px; }
+.op-b .seta { font-size: 22px; line-height: 1; }
+#maqs .op-b { min-height: 76px; font-size: 17px; }
+#maqs .op-b.on::after { content: '✓'; font-size: 20px; }
+#maqs .op-b:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .op-b.on { background: color-mix(in srgb, var(--destaque) 22%, var(--painel-2)); border: 2px solid var(--destaque); color: var(--destaque); }
 .qtd { height: 88px; border-radius: 14px; border: 2px solid var(--destaque); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 46px; font-weight: 800; text-align: center; padding: 0 16px; width: 100%; font-variant-numeric: tabular-nums; }
 .qtd:focus { outline: none; }
@@ -87,6 +91,11 @@ html.tema-claro .msg-g { color: #b91c1c; }
       <!-- 1) processo -->
       <section class="etapa ativa" id="e-proc">
         <div class="g2" id="procs"></div>
+      </section>
+
+      <!-- 1b) USINAGEM ▸ máquinas (uma ou mais) -->
+      <section class="etapa" id="e-maq">
+        <div class="g2" id="maqs"></div>
       </section>
 
       <!-- sem departamento -->
@@ -173,7 +182,8 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
   } else {
     cabecalho('PROCESSO', 33);
     $('#procs').innerHTML = op.processos.map(function (p, i) {
-      return '<button type="button" class="op-b" data-i="' + i + '">' + e(p.processo) + '</button>';   // nada vem marcado: o operador escolhe
+      // USINAGEM ▸ abre as máquinas; nada vem marcado: o operador escolhe
+      return '<button type="button" class="op-b" data-i="' + i + '">' + e(p.processo) + (p.etapas ? ' <span class="seta">▸</span>' : '') + '</button>';
     }).join('');
   }
 
@@ -182,12 +192,13 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
   function precisaQtd() { return !!proc.unidade || ehExpedicao(proc); }
 
   // ---------- etapas: processo → quantidade → confirmar (Voltar / Avançar igual à sucata) ----------
-  let etapa = 'e-proc', naoContei = false;
+  let etapa = 'e-proc', naoContei = false, maqs = [];
   function ir(id) {
     etapa = id;
     passo(id);
     $('#bt-avancar').hidden = id === 'e-conf' || id === 'e-sem';
     if (id === 'e-proc') { cabecalho('PROCESSO', 33); marcarProc(); }
+    if (id === 'e-maq') { cabecalho('MÁQUINA', 50); desenharMaqs(); }
     if (id === 'e-qtd') {
       cabecalho(pergunta(), 66);
       $('#bt-naocontei').textContent = ehExpedicao(proc) ? 'TUDO O QUE FALTA' : 'NÃO CONTEI';
@@ -204,7 +215,7 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
     $('#procs').querySelectorAll('.op-b').forEach(function (b) {
       b.addEventListener('click', function () {   // tocou, avançou
         const p = op.processos[Number(b.dataset.i)];
-        if (!proc || proc.processo !== p.processo) { $('#qtd').value = ''; naoContei = false; }
+        if (!proc || proc.processo !== p.processo) { $('#qtd').value = ''; naoContei = false; maqs = []; }
         proc = p; marcarProc(); avancar();
       });
     });
@@ -216,9 +227,21 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
     if (naoContei) return ehExpedicao(proc) ? 'tudo o que falta' : 'não contei';
     return q;
   }
+  // Máquinas da usinagem: toca para marcar (uma ou mais), depois Avançar
+  function desenharMaqs() {
+    $('#maqs').innerHTML = (proc.etapas || []).map(function (m, i) {
+      return '<button type="button" class="op-b' + (maqs.indexOf(m) !== -1 ? ' on' : '') + '" data-m="' + i + '">' + e(m) + '</button>';
+    }).join('');
+  }
+  $('#maqs').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-m]'); if (!b) return;
+    const m = proc.etapas[Number(b.dataset.m)], k = maqs.indexOf(m);
+    if (k === -1) maqs.push(m); else maqs.splice(k, 1);
+    erro(''); desenharMaqs();
+  });
   function desenharConf() {
     const kv = function (r, v, cls) { return '<div class="kv' + (cls ? ' ' + cls : '') + '"><span>' + e(r) + '</span><b>' + e(v) + '</b></div>'; };
-    $('#kvs').innerHTML = kv('OP', op.op) + kv('Processo', proc.processo) + (precisaQtd() ? kv(ehExpedicao(proc) ? 'Expedir' : 'Quantidade', qtdTexto(), 'verde') : '') +
+    $('#kvs').innerHTML = kv('OP', op.op) + kv('Processo', proc.processo) + (maqs.length ? kv(maqs.length === 1 ? 'Máquina' : 'Máquinas', maqs.join(' + ')) : '') + (precisaQtd() ? kv(ehExpedicao(proc) ? 'Expedir' : 'Quantidade', qtdTexto(), 'verde') : '') +
       kv('Apontado por', String(u.nome || u.login || '').split(' ')[0]);
     $('#e-conf').classList.toggle('exp', ehExpedicao(proc));
     $('#bt-salvar').textContent = ehExpedicao(proc) ? 'EXPEDIR (não tem desfazer)' : 'SALVAR';
@@ -227,7 +250,13 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
     erro('');
     if (etapa === 'e-proc') {
       if (!proc) { erro('Toque no processo que você fez.'); return; }
+      if (proc.etapas) { ir('e-maq'); return; }
       ir(precisaQtd() ? 'e-qtd' : 'e-conf');
+      return;
+    }
+    if (etapa === 'e-maq') {
+      if (!maqs.length) { erro('Toque na máquina (ou nas máquinas) em que você trabalhou.'); return; }
+      ir('e-qtd');
       return;
     }
     if (etapa === 'e-qtd') {
@@ -246,9 +275,9 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
     if (salvando) return;
     salvando = true; this.disabled = true;
     const qtd = !precisaQtd() || naoContei ? '' : $('#qtd').value.trim();
-    const txt0 = 'OP ' + op.op + ' · ' + proc.processo + (precisaQtd() ? ' · ' + qtdTexto() : '');
+    const txt0 = 'OP ' + op.op + ' · ' + (maqs.length ? maqs.join(' + ') : proc.processo) + (precisaQtd() ? ' · ' + qtdTexto() : '');
     if (!ehExpedicao(proc)) {   // grava por trás (fila do aparelho) e volta ao leitor na hora
-      ColetorOP.enfileirar({ idReq: idReq, id_item: op.id_item, processo: proc.processo, qtd: qtd, texto: txt0 });
+      ColetorOP.enfileirar({ idReq: idReq, id_item: op.id_item, processo: proc.processo, qtd: qtd, etapas: maqs.slice(), texto: txt0 });
       voltarLeitor({ texto: txt0, fila: idReq });
       return;
     }
@@ -264,7 +293,8 @@ Sessao.iniciarPagina('coletor').then(async function (ctx) {
 
   $('#bt-voltar').addEventListener('click', function () {
     if (etapa === 'e-conf') { ir(precisaQtd() ? 'e-qtd' : 'e-proc'); return; }
-    if (etapa === 'e-qtd') { ir('e-proc'); return; }
+    if (etapa === 'e-qtd') { ir(proc && proc.etapas ? 'e-maq' : 'e-proc'); return; }
+    if (etapa === 'e-maq') { ir('e-proc'); return; }
     location.replace(LEITOR);
   });
   if (op.podeApontar && op.processos.length) ir('e-proc');
