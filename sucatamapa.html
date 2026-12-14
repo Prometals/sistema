@@ -230,7 +230,8 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
       '<div class="rid">' + e(r.id) + '<span>' + (r.classe ? (r.classe === 'RETORNO' ? 'R' : 'S') : '') + '</span></div>' + linhas + '</div>';
   }
   function desenharMapa() {
-    const l = visiveis(), ruas = {}, fora = [];
+    const l = visiveis(), ruas = {};
+    let fora = [];
     l.forEach(function (r) { const p = SC.partesEnd(r.endereco); if (!p) fora.push(r); else (ruas[p.rua] = ruas[p.rua] || []).push(Object.assign({ _p: p }, r)); });
     // ruas inteiras: posições e andares de TODOS os recipientes da rua (o filtro só esconde o conteúdo)
     const todos = {};
@@ -252,6 +253,13 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
       h += '<div class="rua"><h3>RUA ' + n + '<small>' + ruas[n].length + ' recipiente' + (ruas[n].length === 1 ? '' : 's') + ' · ' + kg(kgRua) + ' kg</small></h3>' +
         '<div class="grade-rua" style="grid-template-columns:36px repeat(' + maxPos + ', minmax(110px, 1fr))">' + g + '</div></div>';
     });
+    // esvaziados para o forno: sem lugar até voltarem com o retorno (a entrada pergunta onde ficam)
+    const noForno = fora.filter(function (r) { return !r.endereco && !r.lotes.length; });
+    fora = fora.filter(function (r) { return noForno.indexOf(r) === -1; });
+    if (noForno.length) {
+      h = '<div class="rua"><h3>NO FORNO (VAZIOS)<small>' + noForno.length + ' recipiente' + (noForno.length === 1 ? '' : 's') + ' · voltam com o retorno: a entrada pergunta o lugar</small></h3><div class="grade-rua" style="grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));min-width:0">' +
+        noForno.map(function (r) { return '<div class="gc">' + cartao(r) + '</div>'; }).join('') + '</div></div>' + h;
+    }
     if (fora.length) {
       h += '<div class="rua"><h3>FORA DAS RUAS<small>' + fora.length + ' recipiente' + (fora.length === 1 ? '' : 's') + '</small></h3><div class="grade-rua" style="grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));min-width:0">' +
         fora.map(function (r) { return '<div class="gc"><div class="mut" style="font-size:11px;font-weight:800">' + e(r.endereco || '—') + '</div>' + cartao(r) + '</div>'; }).join('') + '</div></div>';

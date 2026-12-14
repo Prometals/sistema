@@ -133,6 +133,15 @@ const ColetorOP = (function () {
     atualizar().catch(function () {});
     avisar();
   }
+  // ---------- sucata no aparelho (mesmo "modo sucata" da OP) ----------
+  // Os recipientes ficam guardados o dia todo (renovados por trás a cada 1 min).
+  // Enquanto houver lançamento de sucata na fila, a renovação não sobrescreve o
+  // saldo que o aparelho já mostra (o servidor ainda não gravou).
+  const SUC_VALE_MS = 12 * 60 * 60 * 1000;
+  function sucBase() { const g = ler('sucbase'); return g && g.r && Date.now() - g.t < SUC_VALE_MS ? g : null; }
+  function sucPendente() { return fila().some(function (x) { return /^suc/.test(x.acao || '') && x.estado === 'fila'; }); }
+  function sucGravar(r, forcar) { if (!forcar && sucPendente()) return false; gravar('sucbase', { t: Date.now(), r: r }); return true; }
+
   // ---------- contar moldes (etiqueta do molde: M-3112-LD-5 / M-3112-5) ----------
   function lerMolde(txt) {
     let t = String(txt || '').trim();
@@ -233,7 +242,7 @@ const ColetorOP = (function () {
     });
   }
 
-  return { lerMolde: lerMolde, opDoMolde: opDoMolde, moldeBipado: moldeBipado, telaCelular: telaCelular, cabecalho: cabecalho, base: base, atualizar: atualizar, atualizarSeVelha: atualizarSeVelha, acharCodigo: acharCodigo, dadosAbrir: dadosAbrir,
+  return { sucBase: sucBase, sucGravar: sucGravar, sucPendente: sucPendente, lerMolde: lerMolde, opDoMolde: opDoMolde, moldeBipado: moldeBipado, telaCelular: telaCelular, cabecalho: cabecalho, base: base, atualizar: atualizar, atualizarSeVelha: atualizarSeVelha, acharCodigo: acharCodigo, dadosAbrir: dadosAbrir,
            enfileirar: enfileirar, processar: processar, desfazer: desfazer, pendentes: pendentes, erros: erros,
            descartarErro: descartarErro, aoMudar: aoMudar, ocupado: function () { return !!enviando; } };
 })();

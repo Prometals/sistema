@@ -654,22 +654,25 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   });
   irPara('e-r');
 
-  function guardarBase(r) { try { sessionStorage.setItem('pm_sucbase', JSON.stringify({ t: Date.now(), r: r })); } catch (er) { /* ignora */ } }
+  // Dados no aparelho (o dia todo, por usuário): a tela abre na hora; o servidor
+  // renova por trás. forcar = lançamento feito aqui (vale mesmo com a fila andando).
+  function guardarBase(r, forcar) { return ColetorOP.sucGravar(r, forcar); }
+  function usar(r) {
+    recs = r.recipientes || []; sug = r.sugestoes || sug; grupos = r.grupos || []; hoje = r.hoje || [];
+    if (rec && !rec.novo) rec = recs.find(function (x) { return x.id === rec.id; }) || rec;
+  }
   async function carregar(usarGuardado) {
+    const g = ColetorOP.sucBase();
+    if (usarGuardado && g) {
+      usar(g.r);
+      if (Date.now() - g.t > 60000) Api.chamar('sucBase', {}).then(function (r) { if (guardarBase(r)) usar(r); }).catch(function () { /* fica com o que tem */ });
+      return;
+    }
     try {
-      // Vindo do coletor: usa o que o leitor já buscou (até 2 min) — abre sem esperar
-      let r = null;
-      try {
-        const g = JSON.parse(sessionStorage.getItem('pm_sucbase') || 'null');
-        if (usarGuardado && g && Date.now() - g.t < 2 * 60 * 1000) r = g.r;
-      } catch (er) { r = null; }
-      if (!r) {
-        r = await Api.chamar('sucBase', {});
-        guardarBase(r);   // o leitor (coletor) usa estes dados ao voltar
-      }
-      recs = r.recipientes || []; sug = r.sugestoes || sug; grupos = r.grupos || []; hoje = r.hoje || [];
-      if (rec && !rec.novo) rec = recs.find(function (x) { return x.id === rec.id; }) || null;
-    } catch (err) { Ui.erro(err); }
+      const r = await Api.chamar('sucBase', {});
+      guardarBase(r);
+      usar(ColetorOP.sucBase() ? ColetorOP.sucBase().r : r);
+    } catch (err) { if (g) usar(g.r); else Ui.erro(err); }
   }
 
   // ---------- números ----------
@@ -1355,6 +1358,23 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     } else if (acao === 'pesar') {
       rota = 'sucPesar'; d.peso = num($('#peso').value); d.bruto = bruto;
     } else { rota = 'sucMover'; d.endereco = endNovo(); }
+    // Recipiente novo: o código (BER/TAM/BAG) quem gera é o servidor → espera a resposta.
+    // O resto (entrar / tirar / pesar / mover) é na hora: o saldo muda no aparelho,
+    // aparece o "salvo" e a gravação vai por trás (fila; o leitor avisa se não entrar).
+    if (rota !== 'sucNovoRecipiente') {
+      const res = aplicarLocal(rota, d);
+      recs = recs.filter(function (x) { return x.id !== res.nr.id; }).concat(res.descartado ? [] : [res.nr]);
+      guardarBase({ recipientes: recs, sugestoes: sug, grupos: grupos, hoje: hoje }, true);
+      ColetorOP.enfileirar({ idReq: d.idReq, acao: rota, dados: d, texto: res.curto, ids: [], processo: '' });
+      ColetorOP.processar();
+      ultimoRec = res.descartado ? null : res.nr;
+      $('#bt-mat').hidden = !!res.descartado;
+      $('#bt-mestre').hidden = true;
+      mostrarFim({ entrar: 'Entrada salva', tirar: 'Saída salva', pesar: 'Pesagem salva', mover: 'Mudança salva' }[acao], e(res.txt) +
+        (res.descartado ? '<br><b>' + e(res.nr.id) + ' esvaziado e descartado.</b>' : '') + (ficha ? '<br><span class="tg fic">da ficha</span>' : ''));
+      bt.disabled = !ctx.podeEditar;
+      return;
+    }
     try {
       const r = await Api.chamar(rota, d);
       if (r.duplicado) { Ui.toast('Este lançamento já tinha sido salvo.', 'aviso'); return; }
@@ -1371,8 +1391,8 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       // Já mostra o "pronto": atualiza a lista local com o que o servidor devolveu
       // e busca o resto por trás (sem fazer o operador esperar outra chamada)
       recs = recs.filter(function (x) { return x.id !== nr.id; }).concat(r.descartado ? [] : [nr]);
-      guardarBase({ recipientes: recs, sugestoes: sug, grupos: grupos, hoje: hoje });   // leitor já volta com o saldo novo
-      carregar();
+      guardarBase({ recipientes: recs, sugestoes: sug, grupos: grupos, hoje: hoje }, true);   // leitor já volta com o saldo novo
+      carregar(false);
       $('#bt-mat').hidden = !!r.descartado;
       $('#bt-mestre').hidden = rota !== 'sucNovoRecipiente';   // recipiente novo ainda não tem a etiqueta mestre
       mostrarFim({ entrar: 'Entrada salva', tirar: 'Saída salva', pesar: 'Pesagem salva', mover: 'Mudança salva' }[acao], e(txt) +
@@ -1383,6 +1403,50 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     }
     finally { bt.disabled = !ctx.podeEditar; }
   });
+
+  // ---------- Lançamento na hora (o servidor confirma por trás) ----------
+  // Mesmas regras do servidor (28_SucataRetorno.gs): entrada soma no lote
+  // (ou cria), saída divide proporcional, pesagem vira o saldo, recipiente
+  // esvaziado sai do mapa (bag é descartado).
+  function aplicarLocal(rota, d) {
+    const nr = JSON.parse(JSON.stringify(rec));
+    const soma = function () { nr.lotes = nr.lotes.filter(function (l) { return l.peso > 0; }); nr.peso = Math.round(nr.lotes.reduce(function (s, l) { return s + l.peso; }, 0) * 10) / 10; nr.classe = nr.lotes.length ? nr.lotes[0].classe : ''; nr.dono = nr.lotes.length ? nr.lotes[0].dono : ''; };
+    const esvaziou = function () { if (nr.tipo === 'BAG') return true; nr.endereco = ''; return false; };
+    let descartado = false, txt = '', curto = '';
+    if (rota === 'sucEntrar') {
+      const liq = liquido(), a = alvoO();
+      if (d.endereco) nr.endereco = d.endereco;
+      let l = a.existe ? nr.lotes.find(function (x) { return x.id === loteSel; }) : nr.lotes.find(function (x) { return x.classe === a.classe && x.liga === a.liga && (x.lote || '') === (a.lote || '') && x.dono === a.dono; });
+      if (!l) { l = { id: 'novo-' + d.idReq, classe: a.classe, liga: a.liga, lote: a.lote || '', dono: a.dono, peso: 0, entrada: '', fifo: '9' }; nr.lotes.push(l); }
+      l.peso = Math.round((l.peso + liq) * 10) / 10;
+      soma();
+      txt = 'Entrou ' + kg(liq) + ' kg em ' + nr.id + '. Agora tem ' + kg(nr.peso) + ' kg' + (nr.endereco !== rec.endereco ? ', em ' + nr.endereco + (rec.endereco ? ' (estava em ' + rec.endereco + ')' : '') : '') + '.';
+      curto = nr.id + ' · entrou ' + kg(liq) + ' kg';
+    } else if (rota === 'sucTirar') {
+      const p = d.peso, tudo = Math.abs(p - rec.peso) <= 0.05;
+      const partes = tudo ? nr.lotes.map(function (l) { return l.peso; }) : dividir(nr.lotes, p);
+      nr.lotes.forEach(function (l, i) { l.peso = tudo ? 0 : Math.max(Math.round((l.peso - partes[i]) * 10) / 10, 0); });
+      soma();
+      if (tudo) descartado = esvaziou();
+      txt = 'Saiu ' + kg(p) + ' kg de ' + nr.id + ' (' + SC.NOME_DESTINO[d.destino_tipo] + '). Ficou ' + kg(nr.peso) + ' kg.' +
+        (tudo && !descartado ? ' Vazio: saiu do mapa (volta com o retorno e a entrada pergunta o lugar).' : '') +
+        (fifoEsc.rec === rec.id && fifoEsc.escolha === 'aqui' ? ' Registrado fora do FIFO.' : '');
+      curto = nr.id + ' · saiu ' + kg(p) + ' kg';
+    } else if (rota === 'sucPesar') {
+      const m = liquido(), novos = m <= 0 ? nr.lotes.map(function () { return 0; }) : dividir(nr.lotes, m);
+      nr.lotes.forEach(function (l, i) { l.peso = novos[i]; });
+      soma();
+      if (m <= 0) descartado = esvaziou();
+      const v = Math.round((m - rec.peso) * 10) / 10;
+      txt = nr.id + ': ' + kg(rec.peso) + ' → ' + kg(m) + ' kg (diferença ' + (v > 0 ? '+' : '') + kg(v) + ' kg).';
+      curto = nr.id + ' · pesou ' + kg(m) + ' kg';
+    } else {
+      nr.endereco = d.endereco;
+      txt = nr.id + ' agora está em ' + nr.endereco + '.';
+      curto = nr.id + ' · foi para ' + nr.endereco;
+    }
+    return { nr: nr, descartado: descartado, txt: txt, curto: curto };
+  }
 
   // ---------- Pronto ----------
   function mostrarFim(titulo, html) { $('#fim-tit').textContent = titulo; $('#fim-txt').innerHTML = html; irPara('fim'); }

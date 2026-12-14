@@ -163,13 +163,14 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
   // renovados a cada 1 min e depois de cada lançamento). Ler BER/TAM/BAG monta
   // o cartão aqui mesmo; quem confere o saldo e grava continua sendo o servidor.
   // EST, OP, código desconhecido ou recipiente que não está aqui → servidor.
-  const VALE_MS = 2 * 60 * 1000;
+  const VALE_MS = 12 * 60 * 60 * 1000;   // dados no aparelho o dia todo (renovados por trás a cada 1 min)
   let base = null, baseEm = 0, buscandoBase = null;
   const podeSucata = (ctx && ctx.nivelDe ? ctx.nivelDe('sucata') : 'NENHUM') !== 'NENHUM';
   const editaSucata = (ctx && ctx.nivelDe ? ctx.nivelDe('sucata') : '') === 'EDITAR';
-  function guardarBase(r, t) {
-    base = r; baseEm = t || Date.now();
-    try { sessionStorage.setItem('pm_sucbase', JSON.stringify({ t: baseEm, r: r })); } catch (er) { /* ignora */ }
+  function guardarBase(r) {
+    // com lançamento de sucata na fila, fica com o saldo que o aparelho já mostra
+    if (!ColetorOP.sucGravar(r)) { baseEm = Date.now(); return; }
+    base = r; baseEm = Date.now();
   }
   function buscarBase() {
     if (!podeSucata || buscandoBase || document.hidden) return buscandoBase;
@@ -178,11 +179,15 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
       .finally(function () { buscandoBase = null; });
     return buscandoBase;
   }
-  try {   // veio da tela de sucata: ela deixou os dados já atualizados
-    const g = JSON.parse(sessionStorage.getItem('pm_sucbase') || 'null');
-    if (g && g.r && Date.now() - g.t < VALE_MS) { base = g.r; baseEm = g.t; }
-  } catch (er) { /* ignora */ }
+  (function () { const g = ColetorOP.sucBase(); if (g) { base = g.r; baseEm = g.t; } })();   // o que o aparelho já tem (inclusive o que a tela de sucata acabou de lançar)
   if (!base || Date.now() - baseEm > 20000) buscarBase();
+  // a fila de sucata terminou: busca o saldo confirmado pelo servidor
+  let sucNaFila = ColetorOP.sucPendente();
+  ColetorOP.aoMudar(function () {
+    const agora = ColetorOP.sucPendente();
+    if (sucNaFila && !agora) buscarBase();
+    sucNaFila = agora;
+  });
   setInterval(function () { if (Date.now() - baseEm > 60000) buscarBase(); }, 15000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - baseEm > 60000) buscarBase(); });
 
@@ -208,7 +213,7 @@ Sessao.iniciarPagina('coletor').then(function (ctx) {
     const nomeRec = { BERCO: 'Berço', TAMBOR: 'Tambor', BAG: 'Bag' }[r.tipo] || r.tipo;
     const card = {
       tipo: 'SUCATA E RETORNO · ' + String(nomeRec).toUpperCase(), codigo: id, titulo: id,
-      sub: r.endereco + (r.tara !== null && r.tara !== undefined ? ' · tara ' + kg(r.tara) + ' kg' : ''),
+      sub: (r.endereco || (r.lotes.length ? 'sem lugar' : 'no forno · sem lugar')) + (r.tara !== null && r.tara !== undefined ? ' · tara ' + kg(r.tara) + ' kg' : ''),
       linhas: [['Material', kg(r.peso) + ' kg']],
       tabela: r.lotes.map(function (l) {
         return [(l.classe === 'RETORNO' ? 'Retorno' : 'Sucata') + (l.dono && l.dono !== 'PROMETALS' ? ' · ' + l.dono : ''), l.liga, l.lote || 'sem lote', kg(l.peso) + ' kg'];
