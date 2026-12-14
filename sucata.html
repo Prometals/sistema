@@ -110,6 +110,10 @@ html.tema-claro .verde { color: #15803d; } html.tema-claro .verm { color: #b91c1
 .tg.inv { background: color-mix(in srgb, #3b82f6 16%, transparent); color: #3b82f6; }
 .tg.sai { background: color-mix(in srgb, #dc2626 16%, transparent); color: #dc2626; }
 [hidden] { display: none !important; }
+/* corridas da saída para o forno: botões grandes, a sobra da tela vai para eles */
+#dd-corr .op-b { min-height: clamp(76px, 13dvh, 130px); font-size: 24px; }
+#dd-corr .op-b small { font-size: 17px; }
+#dd-corr .op-b:last-child:nth-child(odd) { grid-column: 1 / -1; }
 /* ---------- Sucata e Retorno ---------- */
 .modo .op-b { min-width: 140px; }
 /* ações grandes e coloridas (igual ao coletor); a escolhida fica com contorno, as outras apagadas */
@@ -511,6 +515,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
   <!-- TIRAR · detalhe do destino -->
   <section class="etapa" id="e-dd">
     <div class="cx"><h2 class="perg" id="dd-tit"></h2><p class="ajuda" id="dd-ajuda"></p>
+      <div class="grade g2" id="dd-corr"></div>
       <input id="dest" enterkeyhint="next" autocapitalize="characters" class="op-grande" autocomplete="off" maxlength="120">
       <button type="button" class="op-b enorme" id="bt-dd-pular"></button>
     </div>
@@ -613,12 +618,12 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     vzEsc = rec.endereco ? '' : 'muda';   // sem endereço no cadastro: vai direto para a escolha
   }
   const DET_DEST = {
-    FORNO: { tit: 'Qual é o número da corrida?', ajuda: '', pular: 'NÃO SEI', num: true, ph: 'Nº DA CORRIDA' },
+    FORNO: { tit: 'Para qual corrida?', ajuda: '', pular: 'NÃO SEI', num: false, ph: 'Nº DA CORRIDA' },
     VENDA: { tit: 'Para quem foi vendido?', ajuda: '', pular: '', ph: 'COMPRADOR OU NF' },
     DEVOLUCAO: { tit: 'Para qual cliente voltou?', ajuda: '', pular: 'PULAR', ph: 'CLIENTE' },
     OUTRO: { tit: 'Para onde foi?', ajuda: '', pular: '', ph: 'LUGAR' }
   };
-  let recs = [], sug = { ligas: [], lotes: [], donos: [] }, grupos = [], hoje = [];
+  let recs = [], sug = { ligas: [], lotes: [], donos: [] }, grupos = [], hoje = [], corridas = [];
   let acao = 'entrar', etapa = 'e-r', rec = null;
   // ENTRAR
   let loteSel = '', novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false, donoEsc: false };
@@ -658,7 +663,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   // renova por trás. forcar = lançamento feito aqui (vale mesmo com a fila andando).
   function guardarBase(r, forcar) { return ColetorOP.sucGravar(r, forcar); }
   function usar(r) {
-    recs = r.recipientes || []; sug = r.sugestoes || sug; grupos = r.grupos || []; hoje = r.hoje || [];
+    recs = r.recipientes || []; sug = r.sugestoes || sug; grupos = r.grupos || []; hoje = r.hoje || []; corridas = r.corridas || corridas;
     if (rec && !rec.novo) rec = recs.find(function (x) { return x.id === rec.id; }) || rec;
   }
   async function carregar(usarGuardado) {
@@ -1208,14 +1213,37 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     destTipo = b.dataset.d;
     marcar('#dest-b', 'd', destTipo); escolheuAvanca();
   });
+  // FORNO: escolhe a corrida planejada (FS-0123) — as da mesma liga do material primeiro
+  let ddDigitar = false;
+  function corridasDaSaida() {
+    const ligas = (rec.lotes || []).map(function (l) { return l.liga; });
+    return corridas.slice().sort(function (a, b) { return (ligas.indexOf(b.liga) !== -1) - (ligas.indexOf(a.liga) !== -1) || b.id.localeCompare(a.id); }).slice(0, 6);
+  }
   function desenharDd() {
     const c = DET_DEST[destTipo];
     $('#dd-tit').textContent = c.tit; $('#dd-ajuda').textContent = c.ajuda;
     $('#dest').inputMode = c.num ? 'numeric' : 'text';
     $('#dest').placeholder = c.ph;
     $('#bt-dd-pular').hidden = !c.pular; $('#bt-dd-pular').textContent = c.pular;
+    const lista = destTipo === 'FORNO' ? corridasDaSaida() : [];
+    const botoes = lista.length && !ddDigitar;
+    $('#dd-corr').hidden = !botoes;
+    $('#dest').hidden = !!botoes;
+    if (botoes) {
+      const atual = $('#dest').value.trim();
+      $('#dd-corr').innerHTML = lista.map(function (k) {
+        return '<button type="button" class="op-b grande' + (atual === k.id ? ' on' : '') + '" data-corr="' + e(k.id) + '">' + e(k.id) +
+          '<small>' + e(k.liga) + ' · ' + kg(k.peso) + ' kg' + (k.fusao ? ' · fusão ' + e(k.fusao) : '') + '</small></button>';
+      }).join('') + '<button type="button" class="op-b grande" data-corr="">OUTRA<small>digitar o número</small></button>';
+      return;
+    }
     setTimeout(function () { $('#dest').focus(); }, 30);
   }
+  $('#dd-corr').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-corr]'); if (!b) return;
+    if (!b.dataset.corr) { ddDigitar = true; $('#dest').value = ''; desenharDd(); return; }
+    $('#dest').value = b.dataset.corr; desenharDd(); escolheuAvanca();
+  });
   $('#dest').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') avancar(); });
   $('#bt-dd-pular').addEventListener('click', function () { $('#dest').value = ''; escolheuAvanca(); });
 
@@ -1456,7 +1484,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   // Limpa o que foi escolhido (trocar de ação mantém o recipiente digitado)
   function limparCampos(tudo) {
     loteSel = ''; novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false, donoEsc: false }; bruto = false;
-    destTipo = ''; fifoEsc = { rec: '', escolha: '' }; mv = { rua: '', andar: '', pos: '' }; mvDe = ''; vzEsc = ''; ltTem = ''; ltModo = '';
+    destTipo = ''; ddDigitar = false; fifoEsc = { rec: '', escolha: '' }; mv = { rua: '', andar: '', pos: '' }; mvDe = ''; vzEsc = ''; ltTem = ''; ltModo = '';
     ['#peso', '#tpeso', '#dest', '#m-outro', '#o-liga', '#o-cli', '#lt-cc-in', '#lt-num'].concat(tudo ? ['#rec'] : []).forEach(function (s) { $(s).value = ''; });
     if (tudo) { rec = null; acaoEsc = false; $('#r-msg').textContent = ''; }
   }

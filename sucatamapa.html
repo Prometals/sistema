@@ -388,9 +388,20 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
   function imprimirSaidas(l) {
     const w = window.open('', '_blank');
     if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return; }
-    const porLiga = {};
+    const porLiga = {}, porCorrida = {};
     let total = 0;
-    l.saidas.forEach(function (m) { const k = m.liga || '(sem liga)'; porLiga[k] = (porLiga[k] || 0) + (m.peso || 0); total += m.peso || 0; });
+    l.saidas.forEach(function (m) {
+      const k = m.liga || '(sem liga)'; porLiga[k] = (porLiga[k] || 0) + (m.peso || 0); total += m.peso || 0;
+      // corrida planejada (FS-0123): o que saiu de cada lote para ela
+      const fs = /FS-\d+/.exec(m.destino || '');
+      if (m.destinoTipo === 'FORNO') {
+        const c = porCorrida[fs ? fs[0] : '(sem corrida)'] = porCorrida[fs ? fs[0] : '(sem corrida)'] || { kg: 0, lotes: {} };
+        c.kg += m.peso || 0;
+        const lt = (m.liga || '') + (m.lote ? ' ' + m.lote : '');
+        c.lotes[lt] = (c.lotes[lt] || 0) + (m.peso || 0);
+      }
+    });
+    const corridasKeys = Object.keys(porCorrida).sort();
     const destino = function (m) { return (NOME_DEST[m.destinoTipo] || m.destinoTipo || '-') + (m.destino ? ' · ' + m.destino : ''); };
     w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>SAÍDAS DE SUCATA E RETORNO</title><style>' +
       '@page{size:A4 portrait;margin:10mm}body{font-family:Arial;margin:0;color:#000;background:#fff}h2{font-size:17px;margin:0 0 4px}h3{font-size:13px;margin:16px 0 6px}' +
@@ -407,6 +418,12 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
       '<h3>TOTAL POR LIGA</h3><table style="width:auto;min-width:50%"><thead><tr><th>LIGA</th><th class="n">PESO (KG)</th></tr></thead><tbody>' +
       Object.keys(porLiga).sort().map(function (k) { return '<tr><td>' + e(k) + '</td><td class="n">' + kg(porLiga[k]) + '</td></tr>'; }).join('') +
       '<tr><th>TOTAL GERAL</th><th class="n">' + kg(total) + '</th></tr></tbody></table>' +
+      (corridasKeys.length ? '<h3>TOTAL POR CORRIDA (FORNO)</h3><table style="width:auto;min-width:70%"><thead><tr><th>CORRIDA</th><th>LIGA · LOTE</th><th class="n">PESO (KG)</th></tr></thead><tbody>' +
+        corridasKeys.map(function (k) {
+          const c = porCorrida[k], lts = Object.keys(c.lotes).sort();
+          return lts.map(function (lt, i) { return '<tr>' + (i === 0 ? '<td rowspan="' + (lts.length + 1) + '">' + e(k) + '</td>' : '') + '<td>' + e(lt || '-') + '</td><td class="n">' + kg(c.lotes[lt]) + '</td></tr>'; }).join('') +
+            '<tr><th>Total da corrida</th><th class="n">' + kg(c.kg) + '</th></tr>';
+        }).join('') + '</tbody></table>' : '') +
       '<div class="ass"><div>Entregue por: ____________________________ &nbsp; Data: ___/___/______</div><div>Recebido por (Engenharia): ________________ &nbsp; Data: ___/___/______</div></div>' +
       '<script>window.onload=function(){window.print();};<\/script></body></html>');
     w.document.close();
