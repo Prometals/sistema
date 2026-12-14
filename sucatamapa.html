@@ -134,7 +134,7 @@ table.tab tbody tr[data-id] { cursor: pointer; }
 <script src="js/sessao.js"></script>
 <script src="js/shell.js"></script>
 <script src="js/qrcode.js"></script>
-<script src="js/sucata.js"></script>
+<script src="js/sucata.js?v=27"></script>
 <script>
 Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
   const $ = function (s) { return document.querySelector(s); };
@@ -342,8 +342,10 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
       antesDeFechar: function (v, caixa) {
         if (!lista) { Ui.msgErro(caixa.querySelector('.msg-erro'), 'Aguarde a busca terminar.'); return false; }
         if (!lista.saidas.length) { Ui.msgErro(caixa.querySelector('.msg-erro'), 'Nenhuma saída neste período.'); return false; }
-        if (caixa.querySelector('#s-tipo').value === 'LISTA') imprimirSaidas(lista);
-        else SC.imprimirMovimentos(lista.saidas.map(function (m) { return { r: recs.filter(function (x) { return x.id === m.idRec; })[0] || { id: m.idRec }, m: m }; }));
+        if (caixa.querySelector('#s-tipo').value === 'LISTA') { imprimirSaidas(lista); return true; }
+        // página nova com o js/sucata.js antigo (cópia do navegador): avisa em vez de não fazer nada
+        if (typeof SC.imprimirMovimentos !== 'function') { Ui.msgErro(caixa.querySelector('.msg-erro'), 'A página está desatualizada. Aperte Ctrl+F5 e tente de novo.'); return false; }
+        SC.imprimirMovimentos(lista.saidas.map(function (m) { return { r: recs.filter(function (x) { return x.id === m.idRec; })[0] || { id: m.idRec }, m: m }; }));
         return true;
       }
     });
