@@ -103,8 +103,8 @@ const ColetorOP = (function () {
         try {
           const r = it.acao
             ? await Api.chamar(it.acao, Object.assign({}, it.dados, { idReq: it.idReq }))
-            : await Api.chamar('opColetorApontar', { idReq: it.idReq, id_item: it.id_item, processo: it.processo, qtd: it.qtd });
-          atualizarItem(it.idReq, { estado: 'ok', id: r.id || '', okEm: Date.now() });
+            : await Api.chamar('opColetorApontar', { idReq: it.idReq, id_item: it.id_item, processo: it.processo, qtd: it.qtd, etapas: it.etapas || [] });
+          atualizarItem(it.idReq, { estado: 'ok', id: r.id || '', ids: r.ids || (r.id ? [r.id] : []), okEm: Date.now() });
         } catch (e) {
           if (e.codigo === 'SEM_CONEXAO' || e.codigo === 'ERRO_INTERNO' || e.codigo === 'SESSAO_EXPIRADA') break;   // tenta de novo depois
           atualizarItem(it.idReq, { estado: 'erro', msg: e.message || 'Não foi gravado.' });
@@ -128,7 +128,9 @@ const ColetorOP = (function () {
     const it = fila().filter(function (x) { return x.idReq === idReq; })[0];
     if (!it) throw new Error('Este apontamento não está mais disponível para desfazer.');
     if (it.estado === 'fila' || it.estado === 'erro') { salvarFila(fila().filter(function (x) { return x.idReq !== idReq; })); avisar(); return; }
-    await Api.chamar('opColetorDesfazer', { idReq: Api.idReq(), id: it.id });
+    // várias máquinas = vários apontamentos: desfaz todos
+    const ids = it.ids && it.ids.length ? it.ids : [it.id];
+    for (let i = 0; i < ids.length; i++) await Api.chamar('opColetorDesfazer', { idReq: Api.idReq(), id: ids[i] });
     salvarFila(fila().filter(function (x) { return x.idReq !== idReq; }));
     atualizar().catch(function () {});
     avisar();
