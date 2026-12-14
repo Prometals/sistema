@@ -111,6 +111,7 @@ table.tab tbody tr[data-id] { cursor: pointer; }
     <button class="btn2" id="bt-novo" title="Novo recipiente"><svg class="i"><use href="#i-mais"/></svg>Novo recipiente</button>
     <button class="btn2" id="bt-etq" title="Etiquetas mestre (código e tara) — do filtro"><svg class="i"><use href="#i-tag"/></svg>Etiquetas mestre</button>
     <button class="btn2" id="bt-mat" title="Etiquetas do material (o que tem dentro) — do filtro"><svg class="i"><use href="#i-pacote"/></svg>Etiquetas do material</button>
+    <button class="btn2" id="bt-saidas" title="Imprimir as saídas (baixas) do período, para entregar à Engenharia"><svg class="i"><use href="#i-saida"/></svg>Saídas</button>
     <button class="btn2" id="bt-ficha" title="Imprimir ficha de movimentação"><svg class="i"><use href="#i-lista"/></svg>Ficha</button>
     <button class="btn2" id="bt-imp" title="Imprimir mapa e lista"><svg class="i"><use href="#i-imp"/></svg>Imprimir</button>
   </div>
@@ -322,6 +323,84 @@ Sessao.iniciarPagina('sucatamapa').then(function (ctx) {
     if (l.length > 1 && !(await Ui.confirmar({ titulo: 'Etiquetas do material', texto: 'Imprimir ' + l.length + ' etiquetas do material (o que tem dentro, uma por página)? Na impressão, escolha a impressora de etiqueta (100 × 50) ou A4.', ok: 'Imprimir' }))) return;
     SC.imprimirMaterial(l);
   });
+  // ---------- Saídas do período: lista impressa para entregar à Engenharia ----------
+  const NOME_DEST = { FORNO: 'Forno', VENDA: 'Venda', DEVOLUCAO: 'Devolução', OUTRO: 'Outro' };
+  $('#bt-saidas').addEventListener('click', function () {
+    const iso = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const br = function (s) { return s.split('-').reverse().join('/'); };
+    let lista = null, pedido = 0;
+    Ui.janela({
+      titulo: 'Saídas do período', subtitulo: 'O material que saiu, para entregar à Engenharia', largura: 460,
+      corpo: '<div class="msg-erro"></div><div class="form-rec">' +
+        '<label class="inteiro">PERÍODO<select id="s-per"><option value="hoje">Hoje</option><option value="ontem">Ontem</option><option value="semana">Esta semana</option><option value="P">Escolher de / até</option></select></label>' +
+        '<label class="s-dt" style="display:none">DE<input type="date" id="s-de"></label><label class="s-dt" style="display:none">ATÉ<input type="date" id="s-ate"></label>' +
+        '<label>DESTINO<select id="s-dest"><option value="">Todos</option>' + Object.keys(NOME_DEST).map(function (k) { return '<option value="' + k + '">' + NOME_DEST[k] + '</option>'; }).join('') + '</select></label>' +
+        '<label>LANÇADAS POR<select id="s-quem"><option value="">Todos</option><option value="eu">Só eu</option></select></label>' +
+        '<label class="inteiro">IMPRIMIR<select id="s-tipo"><option value="ETQ">Etiqueta do material (uma por saída)</option><option value="LISTA">Lista A4 com total por liga</option></select></label></div>' +
+        '<p class="mut" id="s-res" style="font-size:13px;margin:12px 0 0">Buscando…</p>',
+      botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Imprimir', classe: 'pri', valor: 'ok' }],
+      antesDeFechar: function (v, caixa) {
+        if (!lista) { Ui.msgErro(caixa.querySelector('.msg-erro'), 'Aguarde a busca terminar.'); return false; }
+        if (!lista.saidas.length) { Ui.msgErro(caixa.querySelector('.msg-erro'), 'Nenhuma saída neste período.'); return false; }
+        if (caixa.querySelector('#s-tipo').value === 'LISTA') imprimirSaidas(lista);
+        else SC.imprimirMovimentos(lista.saidas.map(function (m) { return { r: recs.filter(function (x) { return x.id === m.idRec; })[0] || { id: m.idRec }, m: m }; }));
+        return true;
+      }
+    });
+    const cx = document.querySelector('.modal-caixa');
+    const periodo = function () {
+      const p = cx.querySelector('#s-per').value, h = new Date();
+      if (p === 'hoje') return [iso(h), iso(h), 'Hoje, ' + br(iso(h))];
+      if (p === 'ontem') { const o = new Date(h.getFullYear(), h.getMonth(), h.getDate() - 1); return [iso(o), iso(o), 'Ontem, ' + br(iso(o))]; }
+      if (p === 'semana') { const s = new Date(h.getFullYear(), h.getMonth(), h.getDate() - (h.getDay() + 6) % 7); return [iso(s), iso(h), 'Semana de ' + br(iso(s)) + ' a ' + br(iso(h))]; }
+      const de = cx.querySelector('#s-de').value, ate = cx.querySelector('#s-ate').value;
+      return de && ate ? [de, ate, 'De ' + br(de) + ' a ' + br(ate)] : null;
+    };
+    async function buscar() {
+      cx.querySelectorAll('.s-dt').forEach(function (l) { l.style.display = cx.querySelector('#s-per').value === 'P' ? '' : 'none'; });
+      const per = periodo(), res = cx.querySelector('#s-res');
+      lista = null;
+      if (!per) { res.textContent = 'Escolha as duas datas.'; return; }
+      if (per[0] > per[1]) { res.textContent = 'A data "de" tem que ser antes da data "até".'; return; }
+      const n = ++pedido, dest = cx.querySelector('#s-dest').value;
+      res.textContent = 'Buscando…';
+      try {
+        const r = await Api.chamar('sucSaidas', { de: per[0], ate: per[1], destino: dest, meu: cx.querySelector('#s-quem').value === 'eu' });
+        if (n !== pedido || !cx.isConnected) return;
+        const tot = r.saidas.reduce(function (s, m) { return s + (m.peso || 0); }, 0);
+        lista = { saidas: r.saidas, periodo: per[2], destino: dest ? NOME_DEST[dest] : 'Todos', meu: cx.querySelector('#s-quem').value === 'eu' };
+        res.innerHTML = r.saidas.length ? '<b>' + r.saidas.length + '</b> saída' + (r.saidas.length === 1 ? '' : 's') + ' · <b>' + kg(tot) + ' kg</b>' : 'Nenhuma saída neste período.';
+      } catch (er) { if (n === pedido) res.textContent = er.message || 'Não foi possível buscar.'; }
+    }
+    cx.addEventListener('change', buscar);
+    buscar();
+  });
+  function imprimirSaidas(l) {
+    const w = window.open('', '_blank');
+    if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return; }
+    const porLiga = {};
+    let total = 0;
+    l.saidas.forEach(function (m) { const k = m.liga || '(sem liga)'; porLiga[k] = (porLiga[k] || 0) + (m.peso || 0); total += m.peso || 0; });
+    const destino = function (m) { return (NOME_DEST[m.destinoTipo] || m.destinoTipo || '-') + (m.destino ? ' · ' + m.destino : ''); };
+    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>SAÍDAS DE SUCATA E RETORNO</title><style>' +
+      '@page{size:A4 portrait;margin:10mm}body{font-family:Arial;margin:0;color:#000;background:#fff}h2{font-size:17px;margin:0 0 4px}h3{font-size:13px;margin:16px 0 6px}' +
+      '.sub{font-size:11.5px;margin-bottom:8px;line-height:1.5}table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:4px 5px;font-size:11px;text-align:left;font-weight:normal;vertical-align:top}' +
+      'th{font-weight:bold}.n{text-align:right;white-space:nowrap}.c{text-align:center;white-space:nowrap}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}' +
+      '.ass{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:34px;font-size:11.5px}.ass div{padding-top:4px}</style></head><body>' +
+      '<h2>SAÍDAS DE SUCATA E RETORNO</h2><div class="sub">' + e(l.periodo) + ' &nbsp;|&nbsp; Destino: ' + e(l.destino) + (l.meu ? ' &nbsp;|&nbsp; Só as lançadas por ' + e(ctx.usuario.nome || ctx.usuario.login) : '') +
+        ' &nbsp;|&nbsp; ' + l.saidas.length + ' saída' + (l.saidas.length === 1 ? '' : 's') + ' &nbsp;|&nbsp; Emitido em: ' + new Date().toLocaleString('pt-BR') + '</div>' +
+      '<table><thead><tr><th class="c">DATA / HORA</th><th>RECIPIENTE</th><th>LIGA</th><th>LOTE</th><th>CLIENTE</th><th class="n">PESO (KG)</th><th>DESTINO</th><th>QUEM LANÇOU</th></tr></thead><tbody>' +
+      l.saidas.map(function (m) {
+        return '<tr><td class="c">' + e(m.data) + '</td><td>' + e(m.idRec) + '</td><td>' + e(m.liga || '-') + '</td><td>' + e(m.lote || '-') + '</td><td>' + e(m.dono || '-') + '</td>' +
+          '<td class="n">' + kg(m.peso) + '</td><td>' + e(destino(m)) + '</td><td>' + e(m.usuario) + '</td></tr>';
+      }).join('') + '</tbody></table>' +
+      '<h3>TOTAL POR LIGA</h3><table style="width:auto;min-width:50%"><thead><tr><th>LIGA</th><th class="n">PESO (KG)</th></tr></thead><tbody>' +
+      Object.keys(porLiga).sort().map(function (k) { return '<tr><td>' + e(k) + '</td><td class="n">' + kg(porLiga[k]) + '</td></tr>'; }).join('') +
+      '<tr><th>TOTAL GERAL</th><th class="n">' + kg(total) + '</th></tr></tbody></table>' +
+      '<div class="ass"><div>Entregue por: ____________________________ &nbsp; Data: ___/___/______</div><div>Recebido por (Engenharia): ________________ &nbsp; Data: ___/___/______</div></div>' +
+      '<script>window.onload=function(){window.print();};<\/script></body></html>');
+    w.document.close();
+  }
   $('#bt-ficha').addEventListener('click', function () {
     Ui.janela({
       titulo: 'Ficha de movimentação', largura: 420,
