@@ -1215,9 +1215,11 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   });
   // FORNO: escolhe a corrida planejada (FS-0123) — as da mesma liga do material primeiro
   let ddDigitar = false;
+  // Só corridas da mesma liga do material (ou do mesmo grupo: AÇO CARBONO WCB / 1020 / 1030)
   function corridasDaSaida() {
     const ligas = (rec.lotes || []).map(function (l) { return l.liga; });
-    return corridas.slice().sort(function (a, b) { return (ligas.indexOf(b.liga) !== -1) - (ligas.indexOf(a.liga) !== -1) || b.id.localeCompare(a.id); }).slice(0, 6);
+    return corridas.filter(function (k) { return ligasCompativeis(ligas.concat([k.liga])); })
+      .sort(function (a, b) { return (ligas.indexOf(b.liga) !== -1) - (ligas.indexOf(a.liga) !== -1) || b.id.localeCompare(a.id); }).slice(0, 6);
   }
   function desenharDd() {
     const c = DET_DEST[destTipo];
@@ -1226,7 +1228,11 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     $('#dest').placeholder = c.ph;
     $('#bt-dd-pular').hidden = !c.pular; $('#bt-dd-pular').textContent = c.pular;
     const lista = destTipo === 'FORNO' ? corridasDaSaida() : [];
-    const botoes = lista.length && !ddDigitar;
+    const botoes = destTipo === 'FORNO' && !ddDigitar;
+    if (destTipo === 'FORNO') {
+      const lg = (rec.lotes || []).map(function (l) { return l.liga; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(' / ');
+      $('#dd-ajuda').textContent = lista.length ? '' : 'Nenhuma corrida de ' + lg + ' planejada.';
+    }
     $('#dd-corr').hidden = !botoes;
     $('#dest').hidden = !!botoes;
     if (botoes) {
@@ -1392,7 +1398,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     if (rota !== 'sucNovoRecipiente') {
       const res = aplicarLocal(rota, d);
       recs = recs.filter(function (x) { return x.id !== res.nr.id; }).concat(res.descartado ? [] : [res.nr]);
-      guardarBase({ recipientes: recs, sugestoes: sug, grupos: grupos, hoje: hoje }, true);
+      guardarBase({ recipientes: recs, sugestoes: sug, grupos: grupos, hoje: hoje, corridas: corridas }, true);
       ColetorOP.enfileirar({ idReq: d.idReq, acao: rota, dados: d, texto: res.curto, ids: [], processo: '' });
       ColetorOP.processar();
       ultimoRec = res.descartado ? null : res.nr;
@@ -1419,7 +1425,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       // Já mostra o "pronto": atualiza a lista local com o que o servidor devolveu
       // e busca o resto por trás (sem fazer o operador esperar outra chamada)
       recs = recs.filter(function (x) { return x.id !== nr.id; }).concat(r.descartado ? [] : [nr]);
-      guardarBase({ recipientes: recs, sugestoes: sug, grupos: grupos, hoje: hoje }, true);   // leitor já volta com o saldo novo
+      guardarBase({ recipientes: recs, sugestoes: sug, grupos: grupos, hoje: hoje, corridas: corridas }, true);   // leitor já volta com o saldo novo
       carregar(false);
       $('#bt-mat').hidden = !!r.descartado;
       $('#bt-mestre').hidden = rota !== 'sucNovoRecipiente';   // recipiente novo ainda não tem a etiqueta mestre
