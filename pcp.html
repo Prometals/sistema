@@ -269,8 +269,35 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
       })(),
       largura: 820,
       corpo: '<div class="min-wrap"><table class="tb-min"><thead><tr><th>Código</th><th>Produto · clientes</th><th class="n">Mínimo</th><th class="n">Estoque</th><th class="n">Em OP</th><th class="n">Produzir</th></tr></thead><tbody>' + linhas + '</tbody></table></div>',
-      botoes: [{ texto: 'Fechar', classe: 'pri', valor: null }]
+      botoes: [{ texto: 'Imprimir', classe: 'esq', valor: 'imp' }, { texto: 'Fechar', classe: 'pri', valor: null }],
+      antesDeFechar: function (v) { if (v === 'imp') { imprimirMinimo(); return false; } return true; }
     });
+  }
+  // Lista para imprimir: só os produtos abaixo do mínimo (A4, preto no branco)
+  function imprimirMinimo() {
+    const n = function (v) { return Number(v || 0).toLocaleString('pt-BR'); };
+    const falta = minimo.itens.filter(function (i) { return i.produzir > 0; })
+      .sort(function (a, b) { return String(a.cod).localeCompare(String(b.cod)); });
+    if (!falta.length) { Ui.toast('Nenhum produto abaixo do mínimo.', 'aviso'); return; }
+    const total = falta.reduce(function (t, i) { return t + i.produzir; }, 0);
+    const w = window.open('', '_blank');
+    if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return; }
+    const e = Ui.esc;
+    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ABAIXO DO ESTOQUE MÍNIMO</title><style>' +
+      '@page{size:A4 portrait;margin:10mm}body{font-family:Arial;margin:0;color:#000;background:#fff}h2{font-size:17px;margin:0 0 4px}' +
+      '.sub{font-size:11.5px;margin-bottom:8px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:4px 5px;font-size:11px;text-align:left;font-weight:normal;vertical-align:top}' +
+      'th{font-weight:bold}.n{text-align:right;white-space:nowrap}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}</style></head><body>' +
+      '<h2>ABAIXO DO ESTOQUE MÍNIMO</h2><div class="sub">' + falta.length + (falta.length === 1 ? ' produto' : ' produtos') + ' &nbsp;|&nbsp; Produzir ' + n(total) + (total === 1 ? ' jogo' : ' jogos') +
+        ' &nbsp;|&nbsp; Produzir = mínimo − estoque − OPs de estoque &nbsp;|&nbsp; Emitido em: ' + new Date().toLocaleString('pt-BR') + '</div>' +
+      '<table><thead><tr><th>CÓDIGO</th><th>PRODUTO</th><th>CLIENTES</th><th class="n">MÍNIMO</th><th class="n">ESTOQUE</th><th class="n">EM OP</th><th class="n">PRODUZIR</th></tr></thead><tbody>' +
+      falta.map(function (i) {
+        return '<tr><td>' + e(i.cod) + '</td><td>' + e(i.descricao || '-') + '</td><td>' + e(i.clientes || '-') + '</td>' +
+          '<td class="n">' + n(i.minimo) + '</td><td class="n">' + n(i.estoque) + '</td>' +
+          '<td class="n">' + n(i.emOP) + (i.ops.length ? '<br>OP ' + e(i.ops.map(semZeros).join(', ')) : '') + '</td><td class="n">' + n(i.produzir) + '</td></tr>';
+      }).join('') +
+      '<tr><th colspan="6">TOTAL A PRODUZIR</th><th class="n">' + n(total) + '</th></tr></tbody></table>' +
+      '<script>window.onload=function(){window.print();};<\/script></body></html>');
+    w.document.close();
   }
 
   async function carregarProdutos() {
