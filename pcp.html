@@ -964,7 +964,7 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
         if (!fila.length) break;
         const f = fila[0];
         try {
-          const r = await Api.chamar('etqMoldeReservar', { id_item: f.id_item, faixas: f.faixas });
+          const r = await Api.chamar('etqMoldeReservar', { id_item: f.id_item, faixas: f.faixas, extra: !!f.extra });
           if (r.conflito) Ui.janela({ titulo: 'Etiquetas com número repetido', corpo: '<p style="margin:0">' + Ui.esc(r.conflito) + '</p>', botoes: [{ texto: 'OK', classe: 'pri', valor: 'ok' }] });
           Object.keys(r.ultimos || {}).forEach(function (l) { etqAjustar(f.id_item, l, r.ultimos[l]); });
         } catch (e) {
@@ -991,166 +991,165 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     return r;
   }
 
-  // Etiquetas do molde: cada uma tem um número único por OP e lado (QR M-3112-LD-5).
-  // Impressora (padrão): NOVAS, continua a numeração (extra do gerente vira 21, 22…).
-  // 2ª: reimprime o mesmo número (mesmo QR).
+  // Etiquetas do molde: número fixo por OP e lado (QR M-3112-LD-5).
+  // Quantidade = moldes do PCP → imprime sempre 1..planejado (reimprimir não cria número).
+  // Mudou a quantidade → etiquetas NOVAS depois da última (17, 18…) e a OP passa a ter esses moldes.
+  // 2ª via (header): reimprime um número que já existe (etiqueta perdida).
   function abrirEtiqueta(x) {
     const temLado = itemTemLado(x);
-    const moldes = Number(x.qtdmoldesPlanejados) || 0;   // etiqueta = total planejado (não desconta a fusão)
+    let moldes = Number(x.qtdmoldesPlanejados) || 0;
     const dadosEt = { op: semZeros(x.op), pedido: semZeros(x.pedido), codigo: x.codigo, lote: semZeros(x.op), liga: x.liga, prazo: x.prazo };
     let ultimos = etqUltimos(x.id_item);   // guardado no computador: abre na hora
-    let modo = 'NOVAS';                     // a impressora sempre vem ativa
-    const jaTem = function () { return !!ultimos && Object.keys(ultimos).some(function (l) { return ultimos[l] > 0; }); };
-    // total da etiqueta = moldes planejados (LD + LE: metade para cada lado); só passa disso com extra confirmado
-    const plano = temLado ? Math.ceil(moldes / 2) : moldes;
-    const tot = function (l, n) { return Math.max(plano, n || 0); };
+    let modo = 'OP';                         // OP (padrão) | VIA
     let confirmaExtra = false, confirmaZerar = 0;
+    const jaTem = function () { return !!ultimos && Object.keys(ultimos).some(function (l) { return ultimos[l] > 0; }); };
+    const plano = function () { return temLado ? Math.ceil(moldes / 2) : moldes; };   // por lado
+    const ult = function (l) { return ultimos ? ultimos[l === 'N/A' ? '' : l] || 0 : 0; };
+    const tot = function (l) { return Math.max(plano(), ult(l)); };                   // número de baixo
+    const codigo = function (l, n) { return 'M-' + dadosEt.op + '-' + (l === 'LD' || l === 'LE' ? l + '-' : '') + n; };
     const corpo =
-      '<style>.et-modo{display:flex;gap:8px}.et-modo .ib{width:44px;height:40px}.et-modo .ib svg{width:20px;height:20px}.et-modo .ib b{font-size:15px;font-weight:800}' +
-      '.et-modo .ib.on{background:var(--destaque);border-color:var(--destaque);color:#fff}</style>' +
+      '<style>.et-hd{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:flex;gap:6px}' +
+      '.et-hd .ib{width:34px;height:32px}.et-hd .ib svg{width:16px;height:16px}.et-hd .ib b{font-size:13px;font-weight:800}' +
+      '.et-hd .ib.on{background:var(--destaque);border-color:var(--destaque);color:#fff}</style>' +
       '<div class="msg-erro"></div><div class="et-grade" style="padding-bottom:16px"><div class="fg">' +
       '<label>Ordem de produção<input readonly value="' + Ui.esc(dadosEt.op) + '"></label><label>Pedido<input readonly value="' + Ui.esc(dadosEt.pedido) + '"></label>' +
       '<label class="full">Item (código)<input readonly value="' + Ui.esc(dadosEt.codigo) + '"></label>' +
       '<label>Lote<input readonly value="' + Ui.esc(dadosEt.lote) + '"></label><label>Liga<input readonly value="' + Ui.esc(dadosEt.liga) + '"></label>' +
       '<label class="full">Entrega (prazo)<input readonly value="' + Ui.esc(dadosEt.prazo) + '"></label>' +
-      // imprimir | quantidade (ou números da 2ª via) | lado — tudo na mesma linha
-      '<div class="full et-linha" style="display:grid;grid-template-columns:auto 1fr 1fr;gap:12px;align-items:end">' +
-      '<label>Imprimir<div class="et-modo"><button type="button" class="ib on" data-modo="NOVAS" title="Novas (continua a numeração)">' + Ui.ic('i-imp') + '</button>' +
-        '<button type="button" class="ib" data-modo="VIA" title="2ª via (mesmo número)"><b>2ª</b></button>' +
-        '<button type="button" class="ib" data-zerar title="Zerar a numeração desta OP (só se nenhum molde foi bipado)" style="display:none">' + Ui.ic('i-volta') + '</button></div></label>' +
-      '<label data-q>Quantidade<input name="qtd" type="number" min="1" value="' + (moldes > 0 ? moldes : 1) + '"></label>' +
-      '<label data-v style="display:none">Números<input name="numeros" inputmode="numeric" autocomplete="off" placeholder="5 ou 3-6"></label>' +
+      '<div class="full et-linha" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end">' +
+      '<label data-q>Quantidade<input name="qtd" type="number" min="1"></label>' +
+      '<label data-v style="display:none">Números (2ª via)<input name="numeros" inputmode="numeric" autocomplete="off" placeholder="5 ou 3-6"></label>' +
       '<label style="position:relative">Lado<select name="lado"' + (temLado ? '' : ' disabled') + '>' + (temLado
           ? '<option value="LD+LE">LD + LE</option><option value="LD">LD</option><option value="LE">LE</option>'
           : '<option value="N/A">N/A</option>') + '</select>' +
-        // aviso embaixo do campo, fora do fluxo: não muda a altura nem desalinha as caixas
         '<small data-div style="position:absolute;left:0;top:100%;margin-top:3px;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;white-space:nowrap;color:var(--texto-suave)"></small></label>' +
       '</div></div><div class="previa">PRÉVIA<div class="cx"><div data-previa></div></div></div></div>';
-    const ult = function (l) { return ultimos ? ultimos[l === 'N/A' ? '' : l] || 0 : 0; };
-    const codigo = function (l, n) { return 'M-' + dadosEt.op + '-' + (l === 'LD' || l === 'LE' ? l + '-' : '') + n; };
+
+    // o que vai sair, sem gravar nada: { lista, extra: { de, ate, novoTotal } | null, erro }
+    const montar = function (caixa) {
+      const ladoSel = caixa.querySelector('[name="lado"]').value;
+      const lados = ladoSel === 'LD+LE' ? ['LD', 'LE'] : [ladoSel];
+      const lista = [];
+      if (modo === 'VIA') {
+        const nums = etqNumeros(caixa.querySelector('[name="numeros"]').value);
+        if (!nums.length) return { lista: lista, erro: 'Digite o número da etiqueta perdida (ex.: 5 ou 3-6).' };
+        for (const l of lados) for (const n of nums) {
+          if (n > Math.max(ult(l), plano())) return { lista: lista, erro: 'A etiqueta ' + (l !== 'N/A' ? l + ' ' : '') + n + ' não existe (a OP vai até ' + tot(l) + ').' };
+          lista.push({ n: n, de: tot(l), lado: l, codigo: codigo(l, n), via: true });
+        }
+        return { lista: lista };
+      }
+      const qtd = parseInt(caixa.querySelector('[name="qtd"]').value, 10) || 0;
+      if (!(qtd > 0)) return { lista: lista, erro: 'Digite a quantidade de etiquetas.' };
+      if (lados.length === 2 && qtd % 2) return { lista: lista, erro: 'LD + LE só com quantidade par.' };
+      const porLado = qtd / lados.length;
+      // quantidade do PCP: sempre os mesmos números 1..planejado
+      if (plano() > 0 && porLado === plano()) {
+        lados.forEach(function (l) { for (let n = 1; n <= plano(); n++) lista.push({ n: n, de: tot(l), lado: l, codigo: codigo(l, n), via: false }); });
+        return { lista: lista, faixas: lados.map(function (l) { return { lado: l === 'N/A' ? '' : l, de: 1, ate: plano() }; }) };
+      }
+      // mudou a quantidade: etiquetas novas depois da última
+      const faixas = [], ates = {};
+      lados.forEach(function (l) { const de = Math.max(plano(), ult(l)) + 1; ates[l] = de + porLado - 1; faixas.push({ lado: l === 'N/A' ? '' : l, de: de, ate: ates[l] }); });
+      const ladosOp = temLado ? ['LD', 'LE'] : ['N/A'];
+      const novoTotal = ladosOp.reduce(function (s, l) { return s + (ates[l] || tot(l)); }, 0);
+      faixas.forEach(function (f, i) { const l = lados[i]; for (let n = f.de; n <= f.ate; n++) lista.push({ n: n, de: ates[l], lado: l, codigo: codigo(l, n), via: false }); });
+      return { lista: lista, faixas: faixas, extra: { de: faixas[0].de, ate: faixas[0].ate, novoTotal: Math.max(novoTotal, moldes) } };
+    };
+
     Ui.janela({
       titulo: 'Gerar etiquetas', subtitulo: 'Etiqueta 100 × 50 mm · com QR do molde', largura: 700,
       corpo: corpo,
       botoes: [{ texto: 'Cancelar', valor: null }, { texto: 'Imprimir', classe: 'pri', valor: 'ok' }],
       antesDeFechar: function (v, caixa) {
         const erro = function (t) { Ui.msgErro(caixa.querySelector('.msg-erro'), t); return false; };
-        const qtd = parseInt(caixa.querySelector('[name="qtd"]').value, 10) || 0;
-        const ladoSel = caixa.querySelector('[name="lado"]').value;
-        const lados = ladoSel === 'LD+LE' ? ['LD', 'LE'] : [ladoSel];
-        const lista = [];
-        if (modo === 'VIA') {
-          const nums = etqNumeros(caixa.querySelector('[name="numeros"]').value);
-          if (!nums.length) return erro('Digite os números da 2ª via (ex.: 5 ou 3-6).');
-          for (const l of lados) for (const n of nums) {
-            if (n > ult(l)) return erro('A etiqueta ' + (l !== 'N/A' ? l + ' ' : '') + n + ' ainda não foi impressa (última: ' + ult(l) + ').');
-            lista.push({ n: n, de: tot(l, ult(l)), lado: l, codigo: codigo(l, n), via: true });
-          }
-        } else {
-          if (!(qtd > 0)) return erro('Digite a quantidade de etiquetas.');
-          if (lados.length === 2 && qtd % 2) return false;   // meio a meio só com quantidade par
-          const porLado = qtd / lados.length, faixas = [];
-          // passou do planejado: avisa e só imprime no 2º clique
-          const alem = plano > 0 ? lados.filter(function (l) { return ult(l) + porLado > plano; }) : [];
-          if (alem.length && !confirmaExtra) {
-            confirmaExtra = true;
-            const l = alem[0], de = Math.max(plano, ult(l)) + 1, ate = ult(l) + porLado;
-            return erro('Vai criar etiquetas além das ' + plano + ' planejadas' + (l !== 'N/A' ? ' do ' + l : '') + ' (' + de + (ate > de ? ' a ' + ate : '') + '). Clique em Imprimir de novo para confirmar.');
-          }
-          lados.forEach(function (l) {
-            const de = ult(l) + 1, ate = ult(l) + porLado;
-            for (let n = de; n <= ate; n++) lista.push({ n: n, de: tot(l, ate), lado: l, codigo: codigo(l, n), via: false });
-            faixas.push({ lado: l === 'N/A' ? '' : l, de: de, ate: ate });
-            etqAjustar(x.id_item, l === 'N/A' ? '' : l, ate);
-          });
-          // o servidor fica sabendo por trás (fila no computador)
-          const fila = etqLer(ETQ_FILA) || [];
-          fila.push({ t: Date.now() + Math.random(), id_item: x.id_item, op: dadosEt.op, faixas: faixas });
-          etqGravar(ETQ_FILA, fila);
-          setTimeout(etqEnviar, 0);
+        const m = montar(caixa);
+        if (m.erro) return erro(m.erro);
+        if (m.extra && !confirmaExtra) {
+          confirmaExtra = true;
+          const n = m.lista.length;
+          return erro('Vai criar ' + n + ' etiqueta' + (n === 1 ? '' : 's') + ' nova' + (n === 1 ? '' : 's') + ' (' + m.extra.de + (m.extra.ate > m.extra.de ? ' a ' + m.extra.ate : '') + (m.faixas.length === 2 ? ' em cada lado' : '') + ')' +
+            (moldes > 0 ? '. A OP passa de ' + fmtN(moldes) + ' para ' + fmtN(m.extra.novoTotal) + ' moldes' : '') + '. Clique em Imprimir de novo para confirmar.');
         }
         const w = window.open('', '_blank');
         if (!w) { Ui.toast('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.', 'erro'); return false; }
-        imprimirEtiquetas(dadosEt, lista, w);
+        if (m.faixas) {
+          m.faixas.forEach(function (f) { etqAjustar(x.id_item, f.lado, f.ate); });
+          const fila = etqLer(ETQ_FILA) || [];
+          fila.push({ t: Date.now() + Math.random(), id_item: x.id_item, op: dadosEt.op, faixas: m.faixas, extra: !!m.extra });
+          etqGravar(ETQ_FILA, fila);
+          setTimeout(etqEnviar, 0);
+          if (m.extra && m.extra.novoTotal > moldes) {
+            // a OP passa a ter os moldes novos (o servidor grava junto com a numeração)
+            if (moldes > 0 && Number(x.pesomoldesPlanejado) > 0) x.pesomoldesPlanejado = Math.round(Number(x.pesomoldesPlanejado) / moldes * m.extra.novoTotal * 100) / 100;
+            x.qtdmoldesPlanejados = m.extra.novoTotal;
+            setTimeout(desenharLinhas, 0);
+          }
+        }
+        imprimirEtiquetas(dadosEt, m.lista, w);
         return true;
       }
     });
     const caixa = document.querySelector('.modal-caixa');
     const btImp = caixa.querySelector('.rodape .pri');
+    // 2ª via e zerar: discretos no header, do lado oposto ao título
+    const h3 = caixa.querySelector('h3');
+    h3.style.position = 'relative';
+    h3.insertAdjacentHTML('beforeend', '<div class="et-hd">' +
+      '<button type="button" class="ib" data-via title="2ª via (etiqueta perdida: mesmo número)"><b>2ª</b></button>' +
+      '<button type="button" class="ib" data-zerar title="Zerar a numeração desta OP (só se nenhum molde foi bipado)" style="display:none">' + Ui.ic('i-volta') + '</button></div>');
     const previa = function () {
-      caixa.querySelectorAll('[data-modo]').forEach(function (b) { b.classList.toggle('on', b.dataset.modo === modo); });
-      caixa.querySelector('[data-q]').style.display = modo === 'NOVAS' ? '' : 'none';
+      caixa.querySelector('[data-via]').classList.toggle('on', modo === 'VIA');
+      caixa.querySelector('[data-zerar]').style.display = jaTem() ? '' : 'none';
+      caixa.querySelector('[data-q]').style.display = modo === 'VIA' ? 'none' : '';
       caixa.querySelector('[data-v]').style.display = modo === 'VIA' ? '' : 'none';
       const qtd = parseInt(caixa.querySelector('[name="qtd"]').value, 10) || 1;
-      // LD + LE = meio a meio; com quantidade ímpar a opção fica bloqueada (o usuário imprime LD e LE separado)
       const sel = caixa.querySelector('[name="lado"]');
       const par = sel.querySelector('[value="LD+LE"]');
       if (par) {
-        par.disabled = modo === 'NOVAS' && qtd % 2 !== 0;
+        par.disabled = modo !== 'VIA' && qtd % 2 !== 0;
         if (par.disabled && sel.value === 'LD+LE') sel.value = 'LD';
       }
+      const m = montar(caixa);
       const l1 = sel.value === 'LD+LE' ? 'LD' : sel.value;
-      let e1, total = 0;
-      if (modo === 'NOVAS') {
-        const porLado = sel.value === 'LD+LE' ? qtd / 2 : qtd;
-        e1 = { n: ult(l1) + 1, de: tot(l1, ult(l1) + porLado), lado: l1 };
-        total = qtd;
-        caixa.querySelector('[data-div]').textContent = !temLado ? 'Item sem lado'
-          : sel.value === 'LD+LE' ? (qtd / 2) + ' LD + ' + (qtd / 2) + ' LE'
-          : (par.disabled ? 'LD + LE só com quantidade par' : '');
-      } else {
-        const n = etqNumeros(caixa.querySelector('[name="numeros"]').value)[0] || 1;
-        e1 = { n: n, de: tot(l1, ult(l1)), lado: l1, via: true };
-        caixa.querySelector('[data-div]').textContent = '';
-      }
+      const e1 = m.lista[0] || { n: modo === 'VIA' ? 1 : ult(l1) + 1, de: tot(l1), lado: l1, via: modo === 'VIA' };
+      caixa.querySelector('[data-div]').textContent = modo === 'VIA' ? '' : !temLado ? 'Item sem lado'
+        : sel.value === 'LD+LE' ? (qtd / 2) + ' LD + ' + (qtd / 2) + ' LE'
+        : (par && par.disabled ? 'LD + LE só com quantidade par' : '');
       caixa.querySelector('[data-previa]').innerHTML = htmlEtiqueta(dadosEt, e1.n, e1.de, e1.lado, undefined, false, codigo(e1.lado, e1.n), e1.via);
-      btImp.textContent = modo === 'VIA' ? 'Imprimir 2ª via' : 'Imprimir ' + total + ' etiqueta' + (total === 1 ? '' : 's');
+      const n = m.lista.length;
+      btImp.textContent = modo === 'VIA' ? 'Imprimir 2ª via' : 'Imprimir ' + n + ' etiqueta' + (n === 1 ? '' : 's') + (m.extra ? ' nova' + (n === 1 ? '' : 's') : '');
     };
-    caixa.querySelector('.et-modo').addEventListener('click', function (ev) {
-      const b = ev.target.closest('[data-modo]');
-      if (!b) return;
-      modo = b.dataset.modo; previa();
+    caixa.querySelector('[data-via]').addEventListener('click', function () {
+      modo = modo === 'VIA' ? 'OP' : 'VIA'; confirmaExtra = false;
+      Ui.msgErro(caixa.querySelector('.msg-erro'), '');
+      previa();
       if (modo === 'VIA') caixa.querySelector('[name="numeros"]').focus();
     });
     const mudou = function () { confirmaExtra = false; Ui.msgErro(caixa.querySelector('.msg-erro'), ''); previa(); };
     caixa.addEventListener('input', mudou);
     caixa.addEventListener('change', mudou);
-    // quantidade = o que falta para o planejado; já imprimiu tudo → abre na 2ª via (não cria número novo)
+    // a quantidade sempre vem com o número do PCP
     const padrao = function () {
-      const zerar = caixa.querySelector('[data-zerar]');
-      zerar.style.display = jaTem() ? '' : 'none';
-      if (!plano) { caixa.querySelector('[name="qtd"]').value = 1; modo = 'NOVAS'; return; }
-      const lados = temLado ? ['LD', 'LE'] : ['N/A'];
-      const falta = lados.reduce(function (s, l) { return s + Math.max(0, plano - ult(l)); }, 0);
-      if (falta > 0) {
-        modo = 'NOVAS';
-        caixa.querySelector('[name="qtd"]').value = falta;
-        if (temLado) {
-          const fLD = plano - ult('LD'), fLE = plano - ult('LE');
-          caixa.querySelector('[name="lado"]').value = fLD > 0 && fLE <= 0 ? 'LD' : fLE > 0 && fLD <= 0 ? 'LE' : 'LD+LE';
-        }
-      } else {
-        modo = 'VIA';
-        caixa.querySelector('[name="numeros"]').value = '1-' + plano;
-        if (temLado) caixa.querySelector('[name="lado"]').value = 'LD+LE';
-      }
+      caixa.querySelector('[name="qtd"]').value = moldes > 0 ? moldes : 1;
+      if (temLado) caixa.querySelector('[name="lado"]').value = 'LD+LE';
     };
     caixa.querySelector('[data-zerar]').addEventListener('click', async function () {
       const msg = caixa.querySelector('.msg-erro');
       if (Date.now() - confirmaZerar > 6000) {
         confirmaZerar = Date.now();
-        Ui.msgErro(msg, 'Zerar a numeração da OP ' + dadosEt.op + '? A próxima etiqueta volta a ser a 1. Clique no ícone de novo para confirmar.');
+        Ui.msgErro(msg, 'Zerar a numeração da OP ' + dadosEt.op + '? As etiquetas voltam a começar do 1. Clique no ícone de novo para confirmar.');
         return;
       }
       confirmaZerar = 0;
       const b = this; b.disabled = true;
-      // o que estava na fila desta OP não vale mais
       const fila = etqLer(ETQ_FILA) || [];
       etqGravar(ETQ_FILA, fila.filter(function (f) { return f.id_item !== x.id_item; }));
       try {
         await Api.chamar('etqMoldeZerar', { id_item: x.id_item });
         const c = etqLer(ETQ_CH) || { t: Date.now(), r: {} };
         c.r[x.id_item] = {}; etqGravar(ETQ_CH, c);
-        ultimos = {};
+        ultimos = {}; modo = 'OP';
         Ui.msgErro(msg, '');
         Ui.toast('Numeração da OP ' + dadosEt.op + ' zerada.');
         padrao(); previa();
@@ -1164,8 +1163,8 @@ Sessao.iniciarPagina('pcp').then(function (ctx) {
     // não estava no computador (ex.: primeira vez): pergunta ao servidor
     if (!ultimos) Api.chamar('etqMoldeInfo', { id_item: x.id_item }).then(function (r) {
       ultimos = r.ultimos || {};
-      if (caixa.isConnected) { padrao(); previa(); }
-    }).catch(function () { ultimos = {}; if (caixa.isConnected) { padrao(); previa(); } });
+      if (caixa.isConnected) previa();
+    }).catch(function () { ultimos = {}; if (caixa.isConnected) previa(); });
   }
 
   function emissaoAgora() {
