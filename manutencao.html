@@ -314,7 +314,7 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
         '<label class="campo troca"' + (x && x.servico === 'TROCA' ? '' : ' hidden') + '>Unidade<select id="i-umat">' +
           UN_MAT.map(function (u) { return '<option' + (x && x.unidade === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></label>' +
         // responsável: um usuário do sistema (lista) ou um nome livre (terceiro / externo)
-        '<label class="campo inteira">Responsável<input id="i-resp" list="i-resps" maxlength="60" autocomplete="off" value="' + e(x ? x.responsavelNome || '' : '') + '" placeholder="Escolha um usuário ou digite um nome"></label>' +
+        '<label class="campo inteira">Responsável<input id="i-resp" list="i-resps" maxlength="120" autocomplete="off" value="' + e(x ? x.responsavelNome || '' : '') + '" placeholder="Um ou mais, separados por vírgula (ex.: DAMIÃO, NATHAN)"></label>' +
         '<datalist id="i-resps">' + (dados.usuarios || []).map(function (u) { return '<option value="' + e(u.nome) + '">'; }).join('') + '</datalist>' +
         '<label class="campo">Última manutenção<input id="i-ult" type="date" max="' + hojeISO + '" value="' + e(x ? paraISO(x.ultima) : '') + '"></label>' +
         '<div class="campo"><span>Próxima</span><p class="nova-data" id="i-prox">—</p></div></div>',
@@ -354,10 +354,13 @@ Sessao.iniciarPagina('manutencao').then(function (ctx) {
     };
   }
   // Nome escolhido da lista (ou login digitado) → login do usuário; senão fica o nome livre
+  // vários responsáveis separados por vírgula ou barra: cada nome de usuário vira o login; nome livre fica como está
   function respLogin(v) {
-    if (!v) return '';
-    const u = (dados.usuarios || []).filter(function (x) { return x.nome.toUpperCase() === v.toUpperCase() || x.login === v.toLowerCase(); })[0];
-    return u ? u.login : v;
+    return String(v || '').split(/\s*[,;\/]\s*/).map(function (p) {
+      p = p.trim(); if (!p) return '';
+      const u = (dados.usuarios || []).filter(function (x) { return x.nome.toUpperCase() === p.toUpperCase() || x.login === p.toLowerCase(); })[0];
+      return u ? u.login : p;
+    }).filter(Boolean).join(', ');
   }
   // Próxima data ao vivo na janela do item
   document.addEventListener('input', function (ev) {
