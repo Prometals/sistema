@@ -336,6 +336,23 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
 .etapa .op-b.grande, .etapa .op-b.enorme { position: relative; }
 .etapa .op-b.grande.on::after, .etapa .op-b.enorme.on::after { content: '✓'; position: absolute; top: 8px; right: 12px; font-size: 22px; line-height: 1; }
 .etapa .modo .op-b { border-width: 0; }
+/* teclado aberto (celular): tudo da etapa cabe acima do teclado, sem rolar e sem o Voltar/Avançar cobrir o campo */
+@media (max-width: 900px) {
+  html.teclado main.conteudo { padding-top: 6px !important; }
+  html.teclado .faixa { padding: 8px 14px; margin-bottom: 4px; }
+  html.teclado .faixa b { font-size: 18px; }
+  html.teclado .progresso { padding-bottom: 8px; }
+  html.teclado .etapa .cx, html.teclado .etapa.ativa { gap: 8px; }
+  html.teclado .kv { padding: 4px 2px; }
+  html.teclado .kv b { font-size: 20px; } html.teclado .kv span { font-size: 12.5px; }
+  html.teclado .conv-perg { font-size: 20px; }
+  html.teclado .p-esc, html.teclado .grade { gap: 8px; }
+  html.teclado .op-b.grande, html.teclado .op-b.enorme { min-height: 58px; font-size: 18px; }
+  html.teclado .etapa .op-b.grande.on::after, html.teclado .etapa .op-b.enorme.on::after { font-size: 16px; top: 5px; right: 8px; }
+  html.teclado .peso-g, html.teclado .op-grande, html.teclado .lt-in { height: 58px !important; font-size: 30px !important; }
+  html.teclado .rod { padding: 6px 0 6px; }
+  html.teclado .rod .bn { height: 50px; }
+}
 </style>
 </head>
 <body>
