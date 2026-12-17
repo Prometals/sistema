@@ -306,6 +306,36 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
 .lt-in { height: 76px; border-radius: 14px; border: 2px solid var(--destaque); background: var(--painel-2); color: var(--texto); font: inherit; font-size: 34px; font-weight: 800; text-align: center; letter-spacing: 1px; width: 100%; }
 .lt-in:focus { outline: none; }
 .lt-in::placeholder { font-size: 24px; font-weight: 700; color: var(--texto-suave); letter-spacing: .5px; }
+/* ---------- celular ADAPTATIVO: a tela inteira é usada; o espaço acompanha a altura (e o teclado) ----------
+   --alt = altura livre abaixo do cabeçalho (JS, visualViewport). Voltar/Avançar no pé da tela. */
+@media (max-width: 900px) {
+  main.conteudo { display: flex; flex-direction: column; min-height: var(--alt, calc(100dvh - 60px)); }
+  main.conteudo > .etapa.ativa { flex: 1 0 auto; align-content: start; }
+  .rod { margin-top: auto; padding: clamp(10px, calc(var(--alt, 800px) * .02), 20px) 0 clamp(8px, calc(var(--alt, 800px) * .015), 16px); }
+  .rod .bn { height: clamp(52px, calc(var(--alt, 800px) * .075), 68px); font-size: 18px; }
+  .faixa { padding: clamp(12px, calc(var(--alt, 800px) * .02), 20px) 16px; margin-bottom: clamp(6px, calc(var(--alt, 800px) * .012), 12px); }
+  .faixa b { font-size: clamp(18px, calc(var(--alt, 800px) * .026), 23px); }
+  .faixa span { font-size: clamp(14px, calc(var(--alt, 800px) * .019), 17px); }
+  .progresso { padding-bottom: clamp(12px, calc(var(--alt, 800px) * .03), 30px); }
+  .etapa .cx, .etapa.ativa { gap: clamp(14px, calc(var(--alt, 800px) * .035), 34px); }
+  .grade { gap: clamp(10px, calc(var(--alt, 800px) * .018), 18px); }
+  .conv-perg { font-size: clamp(24px, calc(var(--alt, 800px) * .036), 32px); padding: 0 2px; }
+  .op-b.grande { min-height: clamp(70px, calc(var(--alt, 800px) * .15), 150px); font-size: clamp(20px, calc(var(--alt, 800px) * .03), 26px); }
+  .op-b.enorme { min-height: clamp(76px, calc(var(--alt, 800px) * .17), 160px); font-size: clamp(24px, calc(var(--alt, 800px) * .036), 32px); }
+  .ligas .op-b { min-height: clamp(50px, calc(var(--alt, 800px) * .075), 76px); font-size: clamp(16px, calc(var(--alt, 800px) * .023), 20px); }
+  #s-op .ff-card, #s-op .op-b { min-height: clamp(86px, calc(var(--alt, 800px) * .15), 150px); padding: 18px 18px; gap: 8px; justify-content: center; }
+  .peso-g, .op-grande, .lt-in { height: clamp(68px, calc(var(--alt, 800px) * .11), 104px) !important; font-size: clamp(30px, calc(var(--alt, 800px) * .05), 44px) !important; }
+  .kv { padding: clamp(10px, calc(var(--alt, 800px) * .02), 18px) 2px; }
+  .p-esc { display: grid; gap: clamp(10px, calc(var(--alt, 800px) * .02), 18px); }
+  .p-esc[hidden] { display: none; }
+}
+/* escolha bem visível: não escolhido = borda forte; escolhido = laranja cheio, letra branca e ✓ */
+.etapa .op-b { border-width: 2px; border-color: color-mix(in srgb, var(--texto-suave) 45%, var(--borda)); }
+.etapa .op-b.on { background: var(--destaque); border-color: var(--destaque); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--destaque) 30%, transparent); }
+.etapa .op-b.on small { color: #fff; }
+.etapa .op-b.grande, .etapa .op-b.enorme { position: relative; }
+.etapa .op-b.grande.on::after, .etapa .op-b.enorme.on::after { content: '✓'; position: absolute; top: 8px; right: 12px; font-size: 22px; line-height: 1; }
+.etapa .modo .op-b { border-width: 0; }
 </style>
 </head>
 <body>
@@ -470,12 +500,15 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
     <div class="cx">
       <h2 class="perg" id="p-tit">Quantos kg?</h2><p class="ajuda" id="p-sub"></p>
       <div class="fica" id="p-fica"></div>
+      <div class="p-esc" id="p-esc" hidden>
+        <div class="conv-perg">Como você pesou?</div>
+        <div class="grade g2" id="p-modo">
+          <button type="button" class="op-b grande" data-b="0">SÓ<br>MATERIAL</button>
+          <button type="button" class="op-b grande" data-b="1">COM<br>RECIPIENTE</button>
+        </div>
+      </div>
       <div class="cmp"><div class="rot rot-peso" id="p-rot">Peso (kg)</div>
         <input id="peso" enterkeyhint="next" class="peso-g" type="text" inputmode="decimal" autocomplete="off" placeholder="0,0"></div>
-      <div class="grade g2" id="p-modo" hidden>
-        <button type="button" class="op-b grande on" data-b="0">SÓ<br>MATERIAL</button>
-        <button type="button" class="op-b grande" data-b="1">COM<br>RECIPIENTE</button>
-      </div>
       <div class="msg" id="p-msg"></div>
     </div>
     <div class="cx" id="p-res"></div>
@@ -555,7 +588,7 @@ html.tema-claro .kv.verde b { color: #15803d; } html.tema-claro .kv.verm b { col
 <script src="js/api.js"></script>
 <script src="js/sessao.js"></script>
 <script src="js/shell.js"></script>
-<script src="js/coletor-op.js"></script>
+<script src="js/coletor-op.js?v=2"></script>
 <script src="js/qrcode.js"></script>
 <script src="js/leitor-qr.js"></script>
 <script src="js/sucata.js?v=27"></script>
@@ -627,7 +660,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   let acao = 'entrar', etapa = 'e-r', rec = null;
   // ENTRAR
   let loteSel = '', novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false, donoEsc: false };
-  let bruto = false;           // peso com o recipiente (o sistema tira a tara)
+  let bruto = null;            // peso com o recipiente (o sistema tira a tara) · null = ainda não escolheu
   // TIRAR
   let destTipo = '', fifoEsc = { rec: '', escolha: '' };
   // MOVER
@@ -721,6 +754,23 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     acaoEsc = true; desenharAc(); escolheuAvanca();
   });
 
+
+  // celular: altura livre abaixo do cabeçalho → --alt (o layout se adapta ao aparelho e ao teclado)
+  (function () {
+    const main = document.querySelector('main.conteudo');
+    function medir() {
+      const vv = window.visualViewport, h = vv ? vv.height : window.innerHeight;
+      const topo = main.getBoundingClientRect().top + window.scrollY;
+      const alt = Math.max(360, Math.round(h - topo - 4));
+      document.documentElement.style.setProperty('--alt', alt + 'px');
+    }
+    medir();
+    window.addEventListener('resize', medir);
+    document.addEventListener('focusin', function () { setTimeout(medir, 60); setTimeout(medir, 400); });
+    document.addEventListener('focusout', function () { setTimeout(medir, 220); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', medir);
+  })();
+
   function irPara(id) {
     etapa = id;
     esconderMsg();
@@ -746,7 +796,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
     if (id === 'e-lg') desenharLg();
     if (id === 'e-dn') desenharDn();
     if (id === 'e-lt') desenharLt();
-    if (id === 'e-p') { desenharP(); setTimeout(function () { $('#peso').focus(); }, 30); }
+    if (id === 'e-p') { desenharP(); if (rec.tara === null || bruto !== null) setTimeout(function () { $('#peso').focus(); }, 30); }
     if (id === 'e-ff') desenharFf();
     if (id === 'e-t') { desenharT(); setTimeout(function () { $('#tpeso').focus(); }, 30); }
     if (id === 'e-ds') marcar('#dest-b', 'd', destTipo);
@@ -985,7 +1035,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#rec').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') avancar(); });
   // coletor (celular): cabeçalho de coletor profissional; campo de código só pelo link
   if (Sessao.ehColetor()) ColetorOP.cabecalho(ctx);
-  ColetorOP.telaCelular();   // teclado aberto: tudo cabe acima dele
+  ColetorOP.telaCelular(true);   // teclado aberto: o layout adaptativo (--alt) se ajusta à altura que sobra
 
   if (Sessao.ehCelular()) {
     $('#rec').hidden = true;
@@ -1132,8 +1182,8 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   function desenharP() {
     const temTara = rec.tara !== null;
     if (!temTara) bruto = false;
-    $('#p-modo').hidden = !temTara;
-    $('#p-modo').querySelectorAll('[data-b]').forEach(function (b) { b.classList.toggle('on', (b.dataset.b === '1') === bruto); });
+    $('#p-esc').hidden = !temTara;
+    $('#p-modo').querySelectorAll('[data-b]').forEach(function (b) { b.classList.toggle('on', bruto !== null && (b.dataset.b === '1') === bruto); });
     const nomeR = (SC.NOME_REC[rec.tipo] || '').toLowerCase();
     $('#p-tit').textContent = acao === 'pesar' ? 'Quanto pesa o ' + nomeR + ' agora?' : 'Quantos kg entraram?';
     // mesmo padrão nos dois: a ação em cima, o nome embaixo (a tara fica no cabeçalho)
@@ -1145,6 +1195,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   }
   function erroP() {
     const l = liquido(), p = num($('#peso').value);
+    if (rec.tara !== null && bruto === null) return 'Escolha como pesou: SÓ MATERIAL ou COM RECIPIENTE.';
     if (p === null) return 'Digite o peso em kg.';
     if (p > 5000) return 'Peso acima de 5000 kg: confira o número.';
     if (acao === 'entrar' && !(l > 0)) return bruto ? 'O peso tem que ser maior que a tara do recipiente (' + kg(rec.tara) + ' kg).' : 'O peso tem que ser maior que zero.';
@@ -1380,17 +1431,17 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
       const a = alvoO();
       delete d.id_rec; d.tipo = rec.tipo; d.tara = rec.tara === null ? '' : rec.tara;
       d.endereco = endNovo(); d.classe = a.classe; d.liga = a.liga; d.lote = a.lote; d.dono = a.dono;
-      d.peso = num($('#peso').value); d.bruto = bruto;
+      d.peso = num($('#peso').value); d.bruto = !!bruto;
     } else if (acao === 'entrar') {
       rota = 'sucEntrar';
       const a = alvoO();
       if (entrarVazio()) d.endereco = endNovo();   // vazio: onde ele vai ficar (o servidor só muda se for diferente)
       if (a.existe) d.id_lote = loteSel; else { d.classe = a.classe; d.liga = a.liga; d.lote = a.lote; d.dono = a.dono; }
-      d.peso = num($('#peso').value); d.bruto = bruto;
+      d.peso = num($('#peso').value); d.bruto = !!bruto;
     } else if (acao === 'tirar') {
       rota = 'sucTirar'; d.peso = num($('#tpeso').value); d.destino_tipo = destTipo; d.destino = $('#dest').value.trim();
     } else if (acao === 'pesar') {
-      rota = 'sucPesar'; d.peso = num($('#peso').value); d.bruto = bruto;
+      rota = 'sucPesar'; d.peso = num($('#peso').value); d.bruto = !!bruto;
     } else { rota = 'sucMover'; d.endereco = endNovo(); }
     // Recipiente novo: o código (BER/TAM/BAG) quem gera é o servidor → espera a resposta.
     // O resto (entrar / tirar / pesar / mover) é na hora: o saldo muda no aparelho,
@@ -1489,7 +1540,7 @@ Sessao.iniciarPagina('sucata').then(function (ctx) {
   $('#bt-mestre').addEventListener('click', function () { if (ultimoRec) SC.imprimirEtiquetas([ultimoRec]); });
   // Limpa o que foi escolhido (trocar de ação mantém o recipiente digitado)
   function limparCampos(tudo) {
-    loteSel = ''; novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false, donoEsc: false }; bruto = false;
+    loteSel = ''; novo = { classe: '', liga: '', lote: null, dono: SC.DONO_CASA, cliente: false, donoEsc: false }; bruto = null;
     destTipo = ''; ddDigitar = false; fifoEsc = { rec: '', escolha: '' }; mv = { rua: '', andar: '', pos: '' }; mvDe = ''; vzEsc = ''; ltTem = ''; ltModo = '';
     ['#peso', '#tpeso', '#dest', '#m-outro', '#o-liga', '#o-cli', '#lt-cc-in', '#lt-num'].concat(tudo ? ['#rec'] : []).forEach(function (s) { $(s).value = ''; });
     if (tudo) { rec = null; acaoEsc = false; $('#r-msg').textContent = ''; }
